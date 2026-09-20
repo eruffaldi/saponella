@@ -1,0 +1,23 @@
+{
+  "name": "saponella",
+  "version": "1.11.0",
+  "private": true,
+  "type": "module",
+  "description": "Platform arcade a bolle, single-file HTML in TypeScript",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "tsc --noEmit && vitest run",
+    "build": "tsx scripts/bundle.ts",
+    "package": "tsx scripts/bundle.ts",
+    "dev": "tsx scripts/bundle.ts --watch --serve"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^22.20.2",
+    "esbuild": "^0.28.2",
+    "jsdom": "^30.0.1",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  }
+}

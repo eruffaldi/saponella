@@ -1,0 +1,334 @@
+/**
+ * Tipi e costanti della simulazione. Nessuna dipendenza da DOM, rendering o audio (SR-ARC-01).
+ * Tutte le grandezze spaziali sono interi in sub-pixel: 1 px = SUB unità (SSR-DET-01).
+ */
+export const SUB = 16;
+export const TILE_PX = 8;
+export const TILE = TILE_PX * SUB;
+export const COLS = 32;
+export const ROWS = 26;
+export const ENT_PX = 16;
+export const ENT = ENT_PX * SUB;
+export const FIELD_W = COLS * TILE;
+export const FIELD_H = ROWS * TILE;
+/** Limiti orizzontali per il bordo sinistro di un'entità (muri spessi 2 tile). */
+export const WALL_L = 2 * TILE;
+export const WALL_R = FIELD_W - 2 * TILE - ENT;
+/** Quota minima (sotto il soffitto) per chi sale. */
+export const TOP_Y = TILE;
+export const CENTER_X = (FIELD_W - ENT) / 2;
+export const FLY_MAX_Y = FIELD_H - TILE - ENT;
+
+export const GRAVITY = 3;
+export const MAX_FALL = 32;
+export const JUMP_V = -68;
+export const HOP_V = -56;
+export const BOUNCER_V = -56;
+export const SEED_V = 32;
+/** Tick in cui una pressione di SALTO resta "prenotata" (per terra e per le bolle). */
+export const JUMP_BUFFER = 8;
+export const WALK = 20;
+export const WALK_FAST = 30;
+/** Scudo: 18 tick ≈ 300 ms a 60 Hz. */
+export const SHIELD_TICKS = 18;
+export const SHIELD_START = 2;
+export const SHIELD_MAX = 4;
+/** Raggio d'azione dello scudo, dal centro del giocatore. */
+export const SHIELD_RADIUS = 44 * SUB;
+export const KNOCK_VX = 44;
+export const KNOCK_VY = -40;
+export const KNOCK_TICKS = 24;
+export const STUN_TICKS = 120;
+
+/** Acqua: bolle che salgono dal basso; scoppiate liberano un fiotto che scorre. */
+export const WATER_EVERY = 540;
+export const WATER_MAX = 2;
+export const WATER_RISE = 12;
+export const WATER_DROPS = 7;
+export const WATER_VX = 40;
+export const WATER_LIFE = 420;
+/** Spinta impressa al giocatore travolto, e tick di respiro guadagnati saltando. */
+export const WATER_DRAG = 22;
+export const WATER_FREE = 26;
+
+/** I nemici accelerano col passare del livello: +10% ogni RAMP_STEP, fino a +50%. */
+export const RAMP_STEP = 600;
+export const RAMP_MAX = 5;
+export const BUBBLE_V0 = 72;
+export const BUBBLE_V0_LONG = 96;
+export const BUBBLE_DECEL = 4;
+export const FLOAT_V = 8;
+export const STORM_V = 10;
+export const MAX_BUBBLES = 24;
+export const START_LIVES = 3;
+export const MAX_LIVES = 9;
+export const MAX_POWERUPS = 2;
+
+export const TICKS_PER_SEC = 60;
+
+/** Durate in tick (60 Hz). */
+export const T = {
+  FIRE_CD: 14,
+  /** Dopo un rimbalzo le bolle non scoppiano al contatto per questi tick. */
+  BOUNCE_GRACE: 10,
+  SPIT_CD: 130,
+  SPIT_CD_ANGRY: 70,
+  SEED_LIFE: 300,
+  GHOST_ON: 150,
+  GHOST_OFF: 90,
+  GHOST_OFF_ANGRY: 60,
+  FIRE_CD_RAPID: 7,
+  TRAP_TIME: 480,
+  TRAP_TIME_ANGRY: 300,
+  BUBBLE_LIFE: 600,
+  ITEM_LIFE: 600,
+  /** Il bonus appena nato non è raccoglibile: evita la raccolta nello stesso tick dello scoppio. */
+  ITEM_GRACE: 24,
+  DEATH: 90,
+  INVULN: 150,
+  INTRO: 90,
+  CLEAR: 150,
+  GAMEOVER: 240,
+  VICTORY_LOCK: 90,
+  HURRY: 1800,
+  STORM: 2700,
+  POPUP: 50,
+  POWER_SPAWN: 600,
+  POWER_LIFE: 600,
+  FREEZE: 360,
+  /** Durata della fase d'ingresso a inizio livello (~2,5 s). */
+  SETTLE: 150,
+} as const;
+
+export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost'] as const;
+export type EnemyKind = (typeof ENEMY_KINDS)[number];
+
+export const ITEM_KINDS = ['mela', 'stella', 'diamante'] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number];
+
+/** Power-up: i primi tre sono persistenti fino alla vita persa, gli altri immediati o a tempo. */
+export const POWER_KINDS = ['scarpe', 'gittata', 'raffica', 'clessidra', 'bomba', 'cuore', 'scudo'] as const;
+export type PowerKind = (typeof POWER_KINDS)[number];
+
+export interface Powers {
+  speed: boolean;
+  range: boolean;
+  rapid: boolean;
+  /** Scudo potenziato: oltre a respingere, stordisce i nemici colpiti. */
+  shield: boolean;
+}
+
+export const SFX_NAMES = [
+  'jump', 'shoot', 'trap', 'pop', 'pickup', 'death',
+  'clear', 'hurry', 'escape', 'start', 'bounce', 'powerup', 'spit', 'menu', 'shield', 'empty', 'stun',
+  'water', 'splash',
+] as const;
+export type SfxName = (typeof SFX_NAMES)[number];
+
+export interface Input {
+  left: boolean;
+  right: boolean;
+  jump: boolean;
+  fire: boolean;
+  shield: boolean;
+}
+
+export type Facing = 1 | -1;
+
+export interface Body {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  grounded: boolean;
+}
+
+export interface Player extends Body {
+  facing: Facing;
+  lives: number;
+  invuln: number;
+  /** Tick residui dell'animazione di morte; 0 = vivo. */
+  dead: number;
+  fireCd: number;
+  anim: number;
+  powers: Powers;
+  /** Pressione di SALTO prenotata (tick residui). */
+  jumpBuf: number;
+  /** Tick residui in cui toccare una bolla non la fa scoppiare (dopo un rimbalzo). */
+  bubbleGrace: number;
+  /** Cariche di scudo rimaste (poche: si ricaricano a ogni livello). */
+  shields: number;
+  /** Tick in cui l'acqua non trascina, guadagnati saltando. */
+  waterFree: number;
+  /** Tick residui di scudo attivo. */
+  shieldTicks: number;
+}
+
+export interface Enemy extends Body {
+  id: number;
+  kind: EnemyKind;
+  facing: Facing;
+  angry: boolean;
+  timer: number;
+  /** Spettro in fase incorporea: non intrappolabile e innocuo. */
+  phased: boolean;
+  /** Tick residui di spinta dello scudo: l'IA è sospesa e il nemico non ferisce. */
+  knock: number;
+  knockVx: number;
+  knockVy: number;
+  /** Tick residui di stordimento (scudo potenziato): fermo e innocuo. */
+  stun: number;
+  /** Fase d'ingresso: scende in posizione e resta inerte, catturabile ma innocuo. */
+  asleep: number;
+}
+
+export interface Trapped {
+  kind: EnemyKind;
+  angry: boolean;
+}
+
+export interface Bubble {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  phase: 'shot' | 'float';
+  age: number;
+  trapped: Trapped | null;
+  /** Tick residui di schiacciamento visivo dopo un rimbalzo. */
+  squash: number;
+}
+
+/** Proiettile sputato da Spruzzo. */
+export interface Seed {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  age: number;
+}
+
+export interface Item extends Body {
+  id: number;
+  kind: ItemKind;
+  value: number;
+  age: number;
+}
+
+export interface PowerUp extends Body {
+  id: number;
+  kind: PowerKind;
+  age: number;
+}
+
+export interface Popup {
+  x: number;
+  y: number;
+  text: string;
+  ttl: number;
+}
+
+/** Bolla d'acqua che sale dal basso: scoppiandola si libera il fiotto. */
+export interface WaterBubble {
+  id: number;
+  x: number;
+  y: number;
+  age: number;
+  /** +1 scende dal soffitto, -1 sale dal pavimento. */
+  dir: 1 | -1;
+}
+
+/** Goccia del fiotto: scorre sui ripiani e cade dai bordi. */
+export interface WaterDrop extends Body {
+  id: number;
+  dir: 1 | -1;
+  life: number;
+}
+
+export interface Storm {
+  x: number;
+  y: number;
+}
+
+export interface Spawn {
+  col: number;
+  row: number;
+}
+
+/** Sorgente delle bolle d'acqua di uno schema. */
+export type WaterFrom = 'sotto' | 'sopra';
+
+export interface ParsedLevel {
+  name: string;
+  theme: number;
+  waterFrom: WaterFrom;
+  waterAfter: number;
+  /** ROWS stringhe di COLS caratteri: '#' pieno, '.' vuoto. */
+  grid: string[];
+  player: Spawn;
+  enemies: { kind: EnemyKind; col: number; row: number }[];
+}
+
+export type Mode = 'title' | 'intro' | 'play' | 'clear' | 'gameover' | 'victory';
+
+/**
+ * Modalità sviluppatore: spenta di default, si attiva solo esplicitamente (hash #dev o F1).
+ * Serve a provare un livello preciso senza rigiocare tutto. Una partita con dev attiva non
+ * aggiorna il record (DEC-20) e lo dichiara a schermo.
+ */
+export interface Dev {
+  /** Comandi di sviluppo disponibili. */
+  enabled: boolean;
+  /** Pannello dei comandi visibile. */
+  panel: boolean;
+  /** Invulnerabilità permanente. */
+  godMode: boolean;
+  /** Vero se in questa partita è stato usato un comando che altera l'andamento. */
+  used: boolean;
+  /** Schema forzato nella modalità casuale (null = estratto come di consueto). */
+  forced: { family: string; letter?: string } | null;
+  /** Selettore di livello aperto (solo con i comandi attivi). */
+  select: boolean;
+  /** Voce evidenziata nel selettore. */
+  cursor: number;
+}
+
+/** Classica: i livelli fatti a mano. Casuale: schemi generati all'infinito. */
+export const VARIANTS = ['classic', 'random'] as const;
+export type Variant = (typeof VARIANTS)[number];
+
+export interface GameState {
+  mode: Mode;
+  variant: Variant;
+  /** Voce selezionata nel menu del titolo. */
+  menu: Variant;
+  /** Seme degli schemi casuali della partita in corso. */
+  randSeed: number;
+  modeTimer: number;
+  levelIndex: number;
+  /** Giro completato (0 = primo). Dal secondo giro i nemici partono arrabbiati. */
+  loop: number;
+  level: ParsedLevel;
+  levelTick: number;
+  hurry: boolean;
+  score: number;
+  hiScore: number;
+  player: Player;
+  enemies: Enemy[];
+  bubbles: Bubble[];
+  items: Item[];
+  seeds: Seed[];
+  powerups: PowerUp[];
+  waterBubbles: WaterBubble[];
+  water: WaterDrop[];
+  /** Tick residui di congelamento dei nemici (clessidra). */
+  freeze: number;
+  popups: Popup[];
+  storm: Storm | null;
+  rng: number;
+  nextId: number;
+  prevInput: Input;
+  events: SfxName[];
+  tick: number;
+  dev: Dev;
+}

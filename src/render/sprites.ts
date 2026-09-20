@@ -1,0 +1,173 @@
+/**
+ * Sprite originali 16x16 descritti come metà sinistra (8 colonne) specchiata: sono simmetrici
+ * per costruzione; le pupille, che indicano la direzione, sono disegnate a parte.
+ * Modulo puro (niente DOM) per poterlo verificare nei test (SSR-SPR-01).
+ */
+import type { PowerKind } from '../game/types';
+
+export const SPRITE_NAMES = [
+  'frog', 'frog2', 'walker', 'walker2', 'flier', 'flier2', 'hopper', 'storm',
+  'spitter', 'bouncer', 'ghost', 'seme',
+  'mela', 'stella', 'diamante',
+  'scarpe', 'caramella', 'clessidra', 'bomba', 'cuore', 'scudo',
+] as const;
+export type SpriteName = (typeof SPRITE_NAMES)[number];
+
+/** Colori; 'g' è il colore del corpo, sostituibile per variante. */
+export const PALETTE: Readonly<Record<string, string>> = {
+  k: '#1a1026',
+  w: '#ffffff',
+  g: '#3fbf4f',
+  l: '#e6f7b0',
+  y: '#ffd23f',
+  s: '#c0ccd6',
+  r: '#ff4060',
+  d: '#454a6e',
+  c: '#6fe6ff',
+};
+
+const B = '........';
+
+const FROG_TOP = [
+  B, '...kkkk.', '..kwwwwk', '..kwwwwk', '..kkwwkg', '.kggkkgg', 'kggggggg', 'kggrgggg',
+  'kgggkkkk', '.kggglll', '.kggllll', '.kglllll', '..kgllll',
+] as const;
+
+const WALKER_TOP = [
+  '.......s', '......ss', '.......s', '..kkkkkk', '.kyyyyyy', '.kgggggg', '.kgwwwgg', '.kgwwwgg',
+  '.kgggggg', '.kgkkkkk', '.kgggggg', '..kkkkkk',
+] as const;
+
+const FLIER_BOTTOM = ['...kgggg', '....kggg', '.....kgk', '......k.', B, B] as const;
+
+const POWER_SPRITES = {
+  scarpe: [
+    B, B, B, B, B, '.kkk....', '.krrk...', '.krrrk..', '.krwrrk.', 'kkrrrrrk', 'kwwwwwwk', '.kkkkkk.',
+    B, B, B, B,
+  ],
+  caramella: [
+    B, B, B, B, 'k.......', 'kk...kkk', 'kgk.kggg', 'kggkgwgg', 'kggkgggg', 'kgk.kggg', 'kk...kkk',
+    'k.......', B, B, B, B,
+  ],
+  clessidra: [
+    B, '..kkkkkk', '...kcccc', '...kyyyy', '....kyyy', '.....kyy', '......ky', '......ky', '.....kcc',
+    '....kccc', '...kccyy', '...kyyyy', '..kkkkkk', B, B, B,
+  ],
+  bomba: [
+    '.......y', '.......k', '.......k', '.....kkk', '...kkggg', '..kggggg', '.kgwgggg', '.kgggggg',
+    '.kgggggg', '.kgggggg', '..kggggg', '...kkggg', '.....kkk', B, B, B,
+  ],
+  scudo: [
+    B, B, '....kkkk', '..kkgggg', '.kggwggg', '.kgggggg', '.kgggggg', '.kgkkkgg', '.kgkkkgg',
+    '.kgggggg', '.kgggggg', '..kggggg', '...kgggg', '....kkgg', '......kk', B,
+  ],
+  cuore: [
+    B, B, B, '..kkkk..', '.krrrrk.', 'krwrrrrk', 'krrrrrrr', 'krrrrrrr', '.krrrrrr', '..krrrrr',
+    '...krrrr', '....krrr', '.....krr', '......kk', B, B,
+  ],
+} as const;
+
+const NEW_MONSTERS = {
+  spitter: [
+    B, '..k..k..', '...kkkkk', '..kggggg', '.kgwwggg', '.kgwwggg', '.kgggggg', '.kggggkk',
+    '.kgggkrr', '.kggggkk', '.kgggggg', '..kggggg', '...kkkkk', '...kk...', B, B,
+  ],
+  bouncer: [
+    B, B, '.....kkk', '...kkggg', '..kggggg', '.kggwwgg', '.kggwwgg', 'kggggggg', 'kyyyyyyy',
+    'kggggggg', 'kyyyyyyy', '.kgggggg', '..kggggg', '...kkggg', '.....kkk', B,
+  ],
+  ghost: [
+    B, '.....kkk', '...kkggg', '..kggggg', '.kgggggg', '.kggkkgg', '.kggkkgg', '.kgggggg',
+    '.kgggggk', '.kgggggg', '.kgggggg', '.kgggggg', '.kggkggk', '.kk.kk.k', B, B,
+  ],
+  seme: [B, B, B, B, B, '......kk', '.....kgg', '....kggw', '....kggg', '.....kgg', '......kk', B, B, B, B, B],
+} as const;
+
+export const SPRITES: Readonly<Record<SpriteName, readonly string[]>> = {
+  ...NEW_MONSTERS,
+  frog: [...FROG_TOP, '..kggk..', '.kgggk..', '.kkkkk..'],
+  frog2: [...FROG_TOP, '..kgk...', '..kggk..', '..kkkk..'],
+  walker: [...WALKER_TOP, '...k.k..', '..kk.kk.', B, B],
+  walker2: [...WALKER_TOP, '....k.k.', '...kk.kk', B, B],
+  flier: [
+    B, '......kk', 'k....kgg', 'kk..kggg', 'kwwkgggg', 'kwwkgwwg', 'kwwkgwwg', '.kwkgggg',
+    '..kkgggg', '...kgggg', ...FLIER_BOTTOM,
+  ],
+  flier2: [
+    B, '......kk', '.....kgg', '....kggg', '...kgggg', '..kkgwwg', 'kwwkgwwg', 'kwwkgggg',
+    'kwkkgggg', 'k..kgggg', ...FLIER_BOTTOM,
+  ],
+  hopper: [
+    B, B, B, '....kkkk', '...kgggg', '..kggggg', '.kgwwggg', '.kgwwggg', '.kgggggg', '.kgggggk',
+    '.kgggggg', '..kggggg', '...kkkkk', '......ss', '......s.', '.....sss',
+  ],
+  storm: [
+    B, '....kkkk', '..kkdddd', '.kdddddd', 'kddddddd', 'kdwwdddd', 'kddwdddd', 'kddddddd',
+    '.kdddddd', '..kkkkkk', '.....y..', '....y...', '.....y..', '....y...', B, B,
+  ],
+  mela: [
+    B, B, B, '.......k', '.......k', '...kkk.k', '..krrrkk', '.krwrrrr', '.krrrrrr', '.krrrrrr',
+    '.krrrrrr', '..krrrrr', '...krrrr', '....kkkk', B, B,
+  ],
+  stella: [
+    B, B, '.......k', '......ky', '......ky', '.....kyy', 'kkkkkkyy', '.kyyyyyy', '..kyyyyy',
+    '...kyyyy', '...kyyyy', '..kyyykk', '..kykk..', '..kk....', B, B,
+  ],
+  ...POWER_SPRITES,
+  diamante: [
+    B, B, B, '...kkkkk', '..kcwccc', '.kcccccc', 'kkkkkkkk', '.kcccccc', '..kccccc', '...kcccc',
+    '....kccc', '.....kcc', '......kc', '.......k', B, B,
+  ],
+};
+
+/** Colore del corpo di default per ogni sprite. */
+export const BODY: Readonly<Record<SpriteName, string>> = {
+  frog: '#3fbf4f', frog2: '#3fbf4f',
+  walker: '#ff8c2b', walker2: '#ff8c2b',
+  flier: '#b67cff', flier2: '#b67cff',
+  hopper: '#3fa7ff',
+  storm: '#454a6e',
+  spitter: '#8ad63a', bouncer: '#ff5ad0', ghost: '#e8f0ff', seme: '#d8ff6a',
+  mela: '#ff4060', stella: '#ffd23f', diamante: '#6fe6ff', scudo: '#5ad8ff',
+  scarpe: '#ff4060', caramella: '#ff8fd0', clessidra: '#ffd23f', bomba: '#ff7ab6', cuore: '#ff4060',
+};
+
+/** Aspetto di ogni power-up: sprite + colore del corpo (le due caramelle condividono lo sprite). */
+export const POWER_LOOK: Readonly<Record<PowerKind, { sprite: SpriteName; body: string }>> = {
+  scarpe: { sprite: 'scarpe', body: '#ff4060' },
+  gittata: { sprite: 'caramella', body: '#ff8fd0' },
+  raffica: { sprite: 'caramella', body: '#5aa8ff' },
+  clessidra: { sprite: 'clessidra', body: '#ffd23f' },
+  bomba: { sprite: 'bomba', body: '#ff7ab6' },
+  cuore: { sprite: 'cuore', body: '#ff4060' },
+  scudo: { sprite: 'scudo', body: '#5ad8ff' },
+};
+
+export const FROZEN_BODY = '#bfefff';
+
+export const ANGRY_BODY = '#ff3050';
+
+/** Pupille (x per sguardo a destra / a sinistra, y, dimensioni) per gli sprite con occhi. */
+export interface Eyes {
+  y: number;
+  w: number;
+  h: number;
+  right: readonly [number, number];
+  left: readonly [number, number];
+}
+export const EYES: Readonly<Partial<Record<SpriteName, Eyes>>> = {
+  frog: { y: 2, w: 2, h: 2, right: [5, 11], left: [3, 9] },
+  frog2: { y: 2, w: 2, h: 2, right: [5, 11], left: [3, 9] },
+  walker: { y: 6, w: 1, h: 2, right: [5, 12], left: [3, 10] },
+  walker2: { y: 6, w: 1, h: 2, right: [5, 12], left: [3, 10] },
+  flier: { y: 5, w: 1, h: 2, right: [6, 10], left: [5, 9] },
+  flier2: { y: 5, w: 1, h: 2, right: [6, 10], left: [5, 9] },
+  hopper: { y: 6, w: 1, h: 2, right: [4, 12], left: [3, 11] },
+  spitter: { y: 4, w: 1, h: 2, right: [4, 12], left: [3, 11] },
+  bouncer: { y: 5, w: 1, h: 2, right: [5, 11], left: [4, 10] },
+};
+
+/** Espande la metà sinistra in righe complete da 16 caratteri. */
+export function expand(half: readonly string[]): string[] {
+  return half.map((row) => row + [...row].reverse().join(''));
+}

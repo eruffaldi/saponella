@@ -1,0 +1,185 @@
+/**
+ * Modello di raggiungibilità (approssimato, conservativo) usato dal generatore e dai test.
+ * Nodi: posizioni 2x2 libere e appoggiate. Archi:
+ *   - camminata verso la posizione adiacente sulla stessa superficie;
+ *   - caduta da un bordo (spostamento orizzontale ≤ FALL_COLS) fino al primo appoggio, anche
+ *     rientrando dall'alto dal varco del pavimento;
+ *   - salto verso una superficie fino a JUMP_ROWS righe più in alto, alla stessa quota o più in
+ *     basso, con portata orizzontale jumpReach(dislivello) ricavata simulando la traiettoria con le
+ *     costanti di fisica (1 colonna di margine). Il salto non vale se, sulla colonna d'arrivo, una
+ *     superficie fra l'apice e l'obiettivo fermerebbe prima la discesa.
+ * Le piattaforme sono attraversabili dal basso. I rimbalzi sulle bolle non sono considerati.
+ * La portata è verificata contro la simulazione reale nei test (SSR-REACH-02).
+ */
+import { COLS, GRAVITY, JUMP_V, MAX_FALL, ROWS, TILE, WALK, type ParsedLevel, type Spawn } from './types';
+import { freeBox, standableSpots, supported } from './levels';
+
+/** Traiettoria del salto: altezza dei piedi (sub) a ogni tick, finché si è 8 righe sotto il via. */
+function trajectory(): number[] {
+  const rise: number[] = [];
+  let vy = JUMP_V;
+  let h = 0;
+  while (h > -8 * TILE) {
+    vy = Math.min(vy + GRAVITY, MAX_FALL);
+    h -= vy;
+    rise.push(h);
+  }
+  return rise;
+}
+const TRAJ = trajectory();
+const MAX_RISE = Math.max(...TRAJ);
+
+/** Massimo dislivello superabile (righe): i piedi devono superare strettamente il bordo. */
+export const JUMP_ROWS = Math.floor((MAX_RISE - 1) / TILE);
+/** Righe sopra la partenza raggiunte dall'angolo alto dell'entità all'apice. */
+const APEX_ROWS = Math.floor(MAX_RISE / TILE);
+
+/**
+ * Colonne di portata orizzontale per atterrare dr righe più in alto (dr ≤ 0: stessa quota o sotto).
+ * -1 se impossibile. Tempo di volo fino a quando, in discesa, i piedi ripassano la quota d'arrivo.
+ */
+export function jumpReach(dr: number): number {
+  if (dr > JUMP_ROWS) return -1;
+  const target = dr * TILE;
+  let apex = false;
+  for (let t = 0; t < TRAJ.length; t++) {
+    const h = TRAJ[t] ?? 0;
+    if (h === MAX_RISE) apex = true;
+    if (apex && h <= target) return Math.min(8, Math.floor(((t + 1) * WALK) / TILE) - 1);
+  }
+  return -1;
+}
+
+export const REACH = { JUMP_ROWS, FALL_COLS: 5 } as const;
+
+const key = (col: number, row: number): number => row * COLS + col;
+
+/** Primo appoggio cadendo da (col,row) in aria; null se si cadrebbe per sempre. */
+function landing(grid: readonly string[], col: number, row: number): Spawn | null {
+  for (let r = row + 1; r <= ROWS - 3; r++) {
+    if (supported(grid, col, r)) return freeBox(grid, col, r) ? { col, row: r } : null;
+  }
+  // uscita dal fondo: rientro dall'alto (y = -2 righe) solo se sotto non c'è pavimento
+  if (supported(grid, col, ROWS - 2)) return null;
+  for (let r = -2; r < row; r++) {
+    if (r >= 0 && supported(grid, col, r)) return freeBox(grid, col, r) ? { col, row: r } : null;
+  }
+  return null;
+}
+
+export interface ReachResult {
+  spots: Spawn[];
+  reached: Set<number>;
+}
+
+/** Archi del grafo: per ogni posizione, quelle raggiungibili con una sola mossa. */
+export function graph(level: ParsedLevel): { spots: Spawn[]; edges: Map<number, number[]> } {
+  const grid = level.grid;
+  const spots = standableSpots(grid);
+  const isSpot = new Set(spots.map((s) => key(s.col, s.row)));
+  const edges = new Map<number, number[]>();
+  for (const cur of spots) {
+    const { col, row } = cur;
+    const out: number[] = [];
+    const add = (sp: Spawn): void => {
+      const k = key(sp.col, sp.row);
+      if (isSpot.has(k) && !out.includes(k)) out.push(k);
+    };
+    add({ col: col - 1, row });
+    add({ col: col + 1, row });
+    for (let dc = -REACH.FALL_COLS; dc <= REACH.FALL_COLS; dc++) {
+      const c2 = col + dc;
+      if (c2 < 2 || c2 > COLS - 4) continue;
+      if (!freeBox(grid, c2, row) || supported(grid, c2, row)) continue;
+      const l = landing(grid, c2, row);
+      if (l) {
+        add(l);
+        continue;
+      }
+      // pozzo senza appoggi: si esce dal fondo e si rientra dall'alto, e durante la caduta ci si
+      // sposta di lato. Si atterra sul primo appoggio della colonna in cui si è derivati.
+      for (let dc2 = -REACH.FALL_COLS; dc2 <= REACH.FALL_COLS; dc2++) {
+        const c3 = c2 + dc2;
+        if (c3 < 2 || c3 > COLS - 4) continue;
+        const top = landing(grid, c3, -1);
+        if (top) add(top);
+      }
+    }
+    for (const t of spots) {
+      if (t.col === col && t.row === row) continue;
+      const dr = row - t.row;
+      const reach = jumpReach(dr);
+      if (reach < 0 || Math.abs(t.col - col) > reach) continue;
+      // una superficie fra l'apice e l'obiettivo, sulla colonna d'arrivo, fermerebbe prima la discesa
+      let caught = false;
+      for (let rr = row - APEX_ROWS; rr < t.row && !caught; rr++) {
+        if (rr >= 0 && supported(grid, t.col, rr) && freeBox(grid, t.col, rr)) caught = true;
+      }
+      if (!caught) add(t);
+    }
+    edges.set(key(col, row), out);
+  }
+  return { spots, edges };
+}
+
+function flood(from: number[], edges: Map<number, number[]>): Set<number> {
+  const seen = new Set<number>(from);
+  const queue = [...from];
+  for (let i = 0; i < queue.length; i++) {
+    for (const n of edges.get(queue[i]!) ?? []) {
+      if (!seen.has(n)) {
+        seen.add(n);
+        queue.push(n);
+      }
+    }
+  }
+  return seen;
+}
+
+export function reachability(level: ParsedLevel): ReachResult {
+  const { spots, edges } = graph(level);
+  const start = key(level.player.col, level.player.row);
+  const reached = spots.some((s) => key(s.col, s.row) === start) ? flood([start], edges) : new Set<number>();
+  return { spots, reached };
+}
+
+/** Posizioni non raggiungibili (vuoto = livello interamente percorribile secondo il modello). */
+export function unreachable(level: ParsedLevel): Spawn[] {
+  const { spots, reached } = reachability(level);
+  return spots.filter((s) => !reached.has(key(s.col, s.row)));
+}
+
+/**
+ * Camere chiuse (SR-SCH-POCKET). Nel genere esistono zone che i soli salti non raggiungono e in cui
+ * si entra con le bolle: si sale rimbalzandoci sopra, quindi con le bolle si può guadagnare quota
+ * quasi ovunque. Quello che conta davvero è che non siano trappole: da una camera si deve poter
+ * tornare indietro con i soli salti e cadute, altrimenti il livello resta bloccato per sempre.
+ *
+ * `reachable` sono le posizioni raggiungibili a salti dallo spawn; `pockets` il resto, raggruppato
+ * in camere (componenti connesse); `trapped` le camere da cui non si torna: quelle sono difetti.
+ */
+export interface PocketReport {
+  reachable: Spawn[];
+  pockets: Spawn[];
+  /** Camere senza via d'uscita verso la zona principale: devono essere sempre zero. */
+  trapped: Spawn[];
+}
+
+export function pockets(level: ParsedLevel): PocketReport {
+  const { spots, edges } = graph(level);
+  const start = key(level.player.col, level.player.row);
+  const reached = flood([start], edges);
+  const reachable = spots.filter((s) => reached.has(key(s.col, s.row)));
+  const pocketSpots = spots.filter((s) => !reached.has(key(s.col, s.row)));
+  // grafo inverso: da dove si torna nella zona raggiungibile
+  const back = new Map<number, number[]>();
+  for (const [from, outs] of edges) {
+    for (const to of outs) back.set(to, [...(back.get(to) ?? []), from]);
+  }
+  // si deve poter tornare allo spawn: il flood inverso parte da lì, non dall'intera zona
+  const canReturn = flood([start], back);
+  // trappola: posizione da cui non si torna indietro, raggiungibile o no
+  const trapped = spots.filter((s) => !canReturn.has(key(s.col, s.row)));
+  return { reachable, pockets: pocketSpots, trapped };
+}
+

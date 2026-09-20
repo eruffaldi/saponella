@@ -1,0 +1,1236 @@
+/**
+ * Simulazione a passo fisso (60 Hz), interamente intera e deterministica dato seed + input.
+ * Nessun import da render/ o audio/ (SR-ARC-01): gli effetti sonori escono come eventi.
+ */
+import {
+  BUBBLE_DECEL, BUBBLE_V0, BUBBLE_V0_LONG, CENTER_X, COLS, ENT, FIELD_H, FLOAT_V, FLY_MAX_Y,
+  GRAVITY, ROWS,
+  HOP_V, JUMP_V, MAX_BUBBLES, MAX_FALL, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, BOUNCER_V, SEED_V,
+  JUMP_BUFFER, KNOCK_TICKS, KNOCK_VX, KNOCK_VY, SHIELD_MAX, SHIELD_RADIUS, SHIELD_START,
+  RAMP_MAX, RAMP_STEP, SHIELD_TICKS, START_LIVES, STORM_V, STUN_TICKS, SUB, T, TILE, TOP_Y,
+  WATER_DROPS, WATER_EVERY, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
+  WALK, WALK_FAST, WALL_L,
+  WALL_R,
+  type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
+  type Dev, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
+  type Variant, VARIANTS,
+} from './types';
+import { FAMILIES, generate, generateLevel, type Family } from './generator';
+import { LEVELS, blockAt, parseLevel, solidAt, standableSpots, type LevelDef } from './levels';
+import { CAMPAGNA } from './campaign';
+import { randInt } from './rng';
+
+export const NO_INPUT: Readonly<Input> = { left: false, right: false, jump: false, fire: false, shield: false };
+
+interface EnemySpec {
+  speed: number;
+  angrySpeed: number;
+  item: ItemKind;
+  value: number;
+  /** Ignora la gravità (spawn valido anche senza appoggio). */
+  flies: boolean;
+}
+
+/** Tabella esaustiva: un tipo nemico senza voce non compila (SSR-ENM-02). */
+export const ENEMY_SPEC: Readonly<Record<EnemyKind, EnemySpec>> = {
+  walker: { speed: 12, angrySpeed: 20, item: 'mela', value: 500, flies: false },
+  flier: { speed: 10, angrySpeed: 18, item: 'stella', value: 700, flies: true },
+  hopper: { speed: 14, angrySpeed: 22, item: 'diamante', value: 1000, flies: false },
+  spitter: { speed: 8, angrySpeed: 14, item: 'mela', value: 800, flies: false },
+  bouncer: { speed: 12, angrySpeed: 20, item: 'stella', value: 1200, flies: false },
+  ghost: { speed: 8, angrySpeed: 14, item: 'diamante', value: 1500, flies: true },
+};
+
+/** Punti per nemico in una catena di k nemici: 1000·2^(k-1), max 64000 (SSR-BUB-04). */
+export function chainValue(k: number): number {
+  return Math.min(1000 * 2 ** Math.max(0, k - 1), 64000);
+}
+
+interface PowerSpec {
+  /** Peso nell'estrazione casuale. */
+  weight: number;
+  label: string;
+}
+
+/** Tabella esaustiva dei power-up (SSR-PWR-01). */
+export const POWER_SPEC: Readonly<Record<PowerKind, PowerSpec>> = {
+  scarpe: { weight: 3, label: 'VELOCE!' },
+  gittata: { weight: 3, label: 'GITTATA!' },
+  raffica: { weight: 3, label: 'RAFFICA!' },
+  clessidra: { weight: 2, label: 'STOP!' },
+  bomba: { weight: 1, label: 'BOOM!' },
+  cuore: { weight: 1, label: '+1 VITA!' },
+  scudo: { weight: 2, label: 'SCUDO+!' },
+};
+
+const NO_POWERS: Readonly<Powers> = { speed: false, range: false, rapid: false, shield: false };
+
+/** Insieme di livelli disegnati a mano della variante (la casuale non ne ha). */
+export function levelSet(variant: Variant): readonly LevelDef[] {
+  return variant === 'random' ? LEVELS : CAMPAGNA;
+}
+
+function parsedLevel(variant: Variant, idx: number): ParsedLevel {
+  const def = levelSet(variant)[idx];
+  if (!def) throw new RangeError(`livello ${idx} inesistente`);
+  return parseLevel(def);
+}
+
+function newPlayer(level: ParsedLevel): Player {
+  return {
+    x: level.player.col * TILE,
+    y: level.player.row * TILE,
+    vx: 0, vy: 0, grounded: false,
+    facing: 1, lives: START_LIVES, invuln: 0, dead: 0, fireCd: 0, anim: 0,
+    powers: { ...NO_POWERS },
+    shields: SHIELD_START, shieldTicks: 0, jumpBuf: 0, bubbleGrace: 0, waterFree: 0,
+  };
+}
+
+export function createGame(seed: number): GameState {
+  const level = parsedLevel('classic', 0);
+  return {
+    mode: 'title', variant: 'classic', menu: 'classic', randSeed: 0, modeTimer: 0, levelIndex: 0, loop: 0, level,
+    levelTick: 0, hurry: false, score: 0, hiScore: 0,
+    player: newPlayer(level),
+    enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
+    freeze: 0, popups: [], storm: null,
+    rng: seed | 0, nextId: 1,
+    prevInput: { ...NO_INPUT }, events: [], tick: 0,
+    dev: { enabled: false, panel: false, godMode: false, used: false, forced: null, select: false, cursor: 0 },
+  };
+}
+
+/** Il record non registra le partite toccate dai comandi di sviluppo (SSR-DEV-06). */
+function recordScore(s: GameState): void {
+  if (!s.dev.used) s.hiScore = Math.max(s.hiScore, s.score);
+}
+
+function emit(s: GameState, e: SfxName): void {
+  if (!s.events.includes(e)) s.events.push(e);
+}
+
+function popup(s: GameState, x: number, y: number, text: string): void {
+  s.popups.push({ x, y, text, ttl: T.POPUP });
+}
+
+function makeEnemy(s: GameState, kind: EnemyKind, x: number, y: number, angry: boolean): Enemy {
+  const spec = ENEMY_SPEC[kind];
+  const spd = angry ? spec.angrySpeed : spec.speed;
+  const facing: Facing = randInt(s, 2) === 0 ? 1 : -1;
+  const timer = kind === 'hopper' ? 30 + randInt(s, 30)
+    : kind === 'spitter' ? 60 + randInt(s, 60)
+      : kind === 'ghost' ? T.GHOST_ON + randInt(s, 60) : 0;
+  return {
+    id: s.nextId++, kind, x, y, facing, angry,
+    vx: facing * spd, vy: kind === 'flier' ? spd : 0,
+    grounded: false, timer, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 0,
+  };
+}
+
+export function startGame(s: GameState, variant: Variant = 'classic'): void {
+  s.score = 0;
+  s.loop = 0;
+  s.dev.used = false;
+  s.variant = variant;
+  s.randSeed = randInt(s, 0x7fffffff);
+  loadLevel(s, 0);
+  s.player.lives = START_LIVES;
+  s.player.powers = { ...NO_POWERS };
+  emit(s, 'start');
+}
+
+/** Nel giro 2+ della classica, o dallo schema 13 della casuale, i nemici partono arrabbiati. */
+function startsAngry(s: GameState): boolean {
+  return s.variant === 'random' ? s.levelIndex >= 12 : s.loop > 0;
+}
+
+export function loadLevel(s: GameState, idx: number): void {
+  const forced = s.dev.enabled ? s.dev.forced : null;
+  const level = s.variant !== 'random' ? parsedLevel(s.variant, idx)
+    : forced ? generate(s.randSeed, idx, { family: forced.family as Family, ...(forced.letter ? { letter: forced.letter } : {}) }).level
+      : generateLevel(s.randSeed, idx);
+  s.levelIndex = idx;
+  s.level = level;
+  s.bubbles = [];
+  s.items = [];
+  s.seeds = [];
+  s.powerups = [];
+  s.waterBubbles = [];
+  s.water = [];
+  s.freeze = 0;
+  s.popups = [];
+  s.storm = null;
+  s.levelTick = 0;
+  s.hurry = false;
+  s.enemies = level.enemies.map((sp) => {
+    const e = makeEnemy(s, sp.kind, sp.col * TILE, sp.row * TILE, startsAngry(s));
+    // entrano dall'alto e si posano: qualche secondo per studiare lo schema e prepararsi
+    e.y = Math.max(TOP_Y, e.y - 3 * TILE);
+    e.vy = 0;
+    e.asleep = T.SETTLE;
+    return e;
+  });
+  respawn(s);
+  s.player.invuln = 0;
+  s.mode = 'intro';
+  s.modeTimer = T.INTRO;
+}
+
+function respawn(s: GameState): void {
+  const p = s.player;
+  p.x = s.level.player.col * TILE;
+  p.y = s.level.player.row * TILE;
+  p.vx = 0;
+  p.vy = 0;
+  p.grounded = false;
+  p.facing = 1;
+  p.dead = 0;
+  p.fireCd = 0;
+  p.jumpBuf = 0;
+  p.bubbleGrace = 0;
+  p.shieldTicks = 0;
+  p.shields = Math.max(p.shields, SHIELD_START);
+  p.invuln = T.INVULN;
+}
+
+// ---------------------------------------------------------------- fisica
+
+function footSolid(grid: readonly string[], x: number, row: number): boolean {
+  const cl = Math.floor((x + 3 * SUB) / TILE);
+  const cr = Math.floor((x + 12 * SUB) / TILE);
+  return solidAt(grid, cl, row) || solidAt(grid, cr, row);
+}
+
+/**
+ * Piattaforme monodirezionali: si atterra solo scendendo e attraversando il bordo superiore
+ * del tile in questo tick (SSR-PHY-01..03). MAX_FALL < TILE garantisce l'assenza di tunneling.
+ * Uscendo dal fondo si rientra dall'alto (SSR-PHY-04).
+ */
+function moveVertical(b: Body, grid: readonly string[]): void {
+  const prevBottom = b.y + ENT;
+  let ny = b.y + b.vy;
+  b.grounded = false;
+  if (b.vy >= 0) {
+    const newBottom = ny + ENT;
+    const row = Math.floor(newBottom / TILE);
+    const top = row * TILE;
+    if (prevBottom <= top && newBottom >= top && footSolid(grid, b.x, row)) {
+      ny = top - ENT;
+      b.vy = 0;
+      b.grounded = true;
+    }
+  } else {
+    // salendo, un blocco pieno ferma la testa (i ripiani invece si attraversano dal basso)
+    const row = Math.floor(ny / TILE);
+    const cl = Math.floor((b.x + 3 * SUB) / TILE);
+    const cr = Math.floor((b.x + 12 * SUB) / TILE);
+    if (blockAt(grid, cl, row) || blockAt(grid, cr, row)) {
+      ny = (row + 1) * TILE;
+      b.vy = 0;
+    }
+    if (ny < TOP_Y) {
+      ny = TOP_Y;
+      b.vy = 0;
+    }
+  }
+  b.y = ny;
+  if (b.y >= FIELD_H) b.y -= FIELD_H + ENT;
+}
+
+/** Ritorna true se l'entità ha toccato un muro laterale o un blocco pieno (SSR-PHY-05, SSR-BLK-01). */
+function moveHorizontal(b: Body, grid: readonly string[]): boolean {
+  b.x += b.vx;
+  if (b.x < WALL_L) {
+    b.x = WALL_L;
+    return true;
+  }
+  if (b.x > WALL_R) {
+    b.x = WALL_R;
+    return true;
+  }
+  if (b.vx === 0) return false;
+  // righe occupate, con un margine sopra e sotto per non incastrarsi stando in piedi su un blocco
+  const rTop = Math.floor((b.y + 2 * SUB) / TILE);
+  const rBot = Math.floor((b.y + ENT - 3 * SUB) / TILE);
+  if (b.vx > 0) {
+    const col = Math.floor((b.x + ENT - SUB) / TILE);
+    for (let r = rTop; r <= rBot; r++) {
+      if (blockAt(grid, col, r)) {
+        b.x = col * TILE - ENT + SUB;
+        return true;
+      }
+    }
+  } else {
+    const col = Math.floor(b.x / TILE);
+    for (let r = rTop; r <= rBot; r++) {
+      if (blockAt(grid, col, r)) {
+        b.x = (col + 1) * TILE;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function moveBody(b: Body, grid: readonly string[]): boolean {
+  b.vy = Math.min(b.vy + GRAVITY, MAX_FALL);
+  moveVertical(b, grid);
+  return moveHorizontal(b, grid);
+}
+
+function overlap(a: { x: number; y: number }, b: { x: number; y: number }, inset: number): boolean {
+  const lim = ENT - 2 * inset;
+  return Math.abs(a.x - b.x) < lim && Math.abs(a.y - b.y) < lim;
+}
+
+function clampX(x: number): number {
+  return Math.max(WALL_L, Math.min(WALL_R, x));
+}
+
+// ---------------------------------------------------------------- giocatore
+
+function killPlayer(s: GameState): void {
+  const p = s.player;
+  p.dead = T.DEATH;
+  p.lives -= 1;
+  p.vx = 0;
+  p.vy = 0;
+  p.powers = { ...NO_POWERS };
+  s.storm = null;
+  s.seeds = [];
+  s.freeze = 0;
+  s.levelTick = 0;
+  s.hurry = false;
+  emit(s, 'death');
+}
+
+function updatePlayer(s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean): void {
+  const p = s.player;
+  if (p.dead > 0) {
+    p.dead -= 1;
+    if (p.dead === 0) {
+      if (p.lives <= 0) {
+        s.mode = 'gameover';
+        s.modeTimer = T.GAMEOVER;
+        recordScore(s);
+      } else {
+        respawn(s);
+      }
+    }
+    return;
+  }
+  if (p.invuln > 0) p.invuln -= 1;
+  if (p.fireCd > 0) p.fireCd -= 1;
+  if (p.bubbleGrace > 0) p.bubbleGrace -= 1;
+  if (p.shieldTicks > 0) p.shieldTicks -= 1;
+  if (pressedJump) p.jumpBuf = JUMP_BUFFER;
+  else if (p.jumpBuf > 0) p.jumpBuf -= 1;
+  const walk = p.powers.speed ? WALK_FAST : WALK;
+  p.vx = (input.right ? walk : 0) - (input.left ? walk : 0);
+  if (p.vx > 0) p.facing = 1;
+  else if (p.vx < 0) p.facing = -1;
+  if (p.jumpBuf > 0 && p.grounded) {
+    p.vy = JUMP_V;
+    p.jumpBuf = 0;
+    emit(s, 'jump');
+  }
+  if (pressedFire && p.fireCd === 0 && s.bubbles.length < MAX_BUBBLES) {
+    s.bubbles.push({
+      id: s.nextId++,
+      x: clampX(p.x + p.facing * 6 * SUB),
+      y: p.y,
+      vx: p.facing * (p.powers.range ? BUBBLE_V0_LONG : BUBBLE_V0),
+      phase: 'shot',
+      age: 0,
+      trapped: null,
+      squash: 0,
+    });
+    p.fireCd = p.powers.rapid ? T.FIRE_CD_RAPID : T.FIRE_CD;
+    emit(s, 'shoot');
+  }
+  moveBody(p, s.level.grid);
+  if (p.grounded && p.vx !== 0) p.anim += 1;
+}
+
+// ---------------------------------------------------------------- bolle
+
+function trapLimit(b: Bubble): number {
+  return b.trapped?.angry ? T.TRAP_TIME_ANGRY : T.TRAP_TIME;
+}
+
+function updateBubbles(s: GameState): void {
+  for (const b of s.bubbles) {
+    b.age += 1;
+    if (b.squash > 0) b.squash -= 1;
+    if (b.phase === 'shot') {
+      b.x += b.vx;
+      if (b.x <= WALL_L || b.x >= WALL_R) {
+        b.x = clampX(b.x);
+        b.vx = 0;
+      }
+      b.vx = b.vx > 0 ? Math.max(0, b.vx - BUBBLE_DECEL) : Math.min(0, b.vx + BUBBLE_DECEL);
+      if (b.trapped === null) {
+        const idx = s.enemies.findIndex((e) => !e.phased && overlap(e, b, 2 * SUB));
+        const e = s.enemies[idx];
+        if (e) {
+          s.enemies.splice(idx, 1);
+          b.trapped = { kind: e.kind, angry: e.angry };
+          b.x = clampX(e.x);
+          b.y = Math.max(TOP_Y, e.y);
+          b.vx = 0;
+          b.age = 0;
+          emit(s, 'trap');
+        }
+      }
+      if (Math.abs(b.vx) <= 8) b.phase = 'float';
+    } else if (b.y > TOP_Y) {
+      b.y = Math.max(TOP_Y, b.y - FLOAT_V);
+      b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
+    } else if (b.x < CENTER_X) {
+      b.x = Math.min(CENTER_X, b.x + 4);
+    } else if (b.x > CENTER_X) {
+      b.x = Math.max(CENTER_X, b.x - 4);
+    }
+  }
+  // separazione orizzontale fra bolle fluttuanti (ordine stabile per id)
+  const fl = s.bubbles.filter((b) => b.phase === 'float');
+  for (let i = 0; i < fl.length; i++) {
+    for (let j = i + 1; j < fl.length; j++) {
+      const a = fl[i];
+      const c = fl[j];
+      if (!a || !c) continue;
+      const dx = c.x - a.x;
+      if (Math.abs(dx) < 14 * SUB && Math.abs(c.y - a.y) < 14 * SUB) {
+        const dir = dx > 0 || (dx === 0 && c.id > a.id) ? 1 : -1;
+        a.x = clampX(a.x - dir * 6);
+        c.x = clampX(c.x + dir * 6);
+      }
+    }
+  }
+  // scadenze: fuga del nemico o bolla vuota che svanisce (SSR-BUB-05)
+  for (let i = s.bubbles.length - 1; i >= 0; i--) {
+    const b = s.bubbles[i];
+    if (!b) continue;
+    if (b.trapped) {
+      if (b.age >= trapLimit(b)) {
+        const e = makeEnemy(s, b.trapped.kind, b.x, b.y, true);
+        e.facing = s.player.x >= e.x ? 1 : -1;
+        s.enemies.push(e);
+        s.bubbles.splice(i, 1);
+        emit(s, 'escape');
+      }
+    } else if (b.age >= T.BUBBLE_LIFE) {
+      s.bubbles.splice(i, 1);
+    }
+  }
+}
+
+/** Scoppio a catena: ogni bolla fluttuante entro 18 px da una scoppiata scoppia a sua volta. */
+function popChain(s: GameState, start: Bubble): void {
+  const chain: Bubble[] = [start];
+  const inChain = new Set<number>([start.id]);
+  for (let i = 0; i < chain.length; i++) {
+    const cur = chain[i];
+    if (!cur) continue;
+    for (const b of s.bubbles) {
+      if (inChain.has(b.id) || b.phase !== 'float') continue;
+      if (Math.abs(b.x - cur.x) <= 18 * SUB && Math.abs(b.y - cur.y) <= 18 * SUB) {
+        inChain.add(b.id);
+        chain.push(b);
+      }
+    }
+  }
+  const k = chain.filter((b) => b.trapped).length;
+  const each = chainValue(k);
+  for (const b of chain) {
+    if (b.trapped) {
+      const spec = ENEMY_SPEC[b.trapped.kind];
+      s.score += each;
+      popup(s, b.x, b.y, String(each));
+      s.items.push({
+        id: s.nextId++, kind: spec.item, value: spec.value, age: 0,
+        x: b.x, y: b.y, vx: (randInt(s, 2) === 0 ? -1 : 1) * (8 + randInt(s, 16)), vy: -40, grounded: false,
+      });
+    } else {
+      s.score += 10;
+    }
+  }
+  s.bubbles = s.bubbles.filter((b) => !inChain.has(b.id));
+  if (k >= 2) spawnPowerUp(s, { x: start.x, y: start.y });
+  emit(s, 'pop');
+}
+
+/**
+ * Rimbalzo (SSR-BUB-06/08/09): cadendo su una bolla con SALTO tenuto, o premuto da poco
+ * (buffer), si rimbalza; la finestra è più larga di quella di scoppio. Dopo un rimbalzo le
+ * bolle non scoppiano al contatto per BOUNCE_GRACE tick, così si possono scalare in catena.
+ */
+function playerBubbles(s: GameState, input: Input): void {
+  const p = s.player;
+  if (p.dead > 0) return;
+  const wantBounce = input.jump || p.jumpBuf > 0;
+  if (p.vy > 0 && wantBounce) {
+    for (const b of s.bubbles) {
+      if (b.phase !== 'float' || p.y + 3 * SUB >= b.y || !overlap(p, b, SUB)) continue;
+      p.vy = JUMP_V;
+      p.jumpBuf = 0;
+      p.bubbleGrace = T.BOUNCE_GRACE;
+      b.squash = 10;
+      b.y += 2 * SUB;
+      emit(s, 'bounce');
+      return;
+    }
+  }
+  if (p.bubbleGrace > 0) return;
+  for (const b of s.bubbles) {
+    if (b.phase !== 'float' || !overlap(p, b, 3 * SUB)) continue;
+    popChain(s, b);
+    return;
+  }
+}
+
+// ---------------------------------------------------------------- acqua
+
+/** Passi di accelerazione già maturati nel livello (0..RAMP_MAX). */
+export function rampStep(s: GameState): number {
+  return Math.min(RAMP_MAX, Math.floor(s.levelTick / RAMP_STEP));
+}
+
+/** Colonne dei varchi del pavimento: da lì salgono le bolle d'acqua. */
+/**
+ * Colonne da cui entrano le bolle d'acqua. Dal basso: i varchi del pavimento. Dall'alto: le aperture
+ * del soffitto, preferendo quelle dedicate — cioè quelle che il pavimento non ha, e che quindi non
+ * sono il pozzo del wrap (SSR-WAT-06).
+ */
+function gapCols(s: GameState): number[] {
+  const dalSoffitto = s.level.waterFrom === 'sopra';
+  const riga = s.level.grid[dalSoffitto ? 0 : ROWS - 1] ?? '';
+  const opposta = s.level.grid[dalSoffitto ? ROWS - 1 : 0] ?? '';
+  const tutte: number[] = [];
+  const dedicate: number[] = [];
+  for (let c = 2; c < COLS - 3; c++) {
+    if (riga.charAt(c) !== '.' || riga.charAt(c + 1) !== '.') continue;
+    tutte.push(c);
+    if (opposta.charAt(c) === '#' && opposta.charAt(c + 1) === '#') dedicate.push(c);
+  }
+  return dalSoffitto && dedicate.length > 0 ? dedicate : tutte;
+}
+
+/**
+ * Acqua (SR-WATER). Ogni tanto una bolla d'acqua entra da un varco del pavimento e sale. Toccandola
+ * si rompe e libera un fiotto che scorre sui ripiani e cade dai bordi: travolge i nemici, che lasciano
+ * un diamante, e trascina anche il giocatore — che si libera saltando.
+ */
+function updateWater(s: GameState, pressedJump: boolean): void {
+  const p = s.player;
+  if (pressedJump) p.waterFree = WATER_FREE;
+  else if (p.waterFree > 0) p.waterFree -= 1;
+
+  // cadenza regolare, ma solo dopo l'attesa dichiarata dallo schema
+  const atteso = s.levelTick - s.level.waterAfter;
+  if (atteso > 0 && atteso % WATER_EVERY === 0 && s.waterBubbles.length < WATER_MAX) {
+    const cols = gapCols(s);
+    const col = cols[randInt(s, cols.length)];
+    if (col !== undefined) {
+      const dalSoffitto = s.level.waterFrom === 'sopra';
+      s.waterBubbles.push({
+        id: s.nextId++, x: col * TILE, y: dalSoffitto ? -ENT : FIELD_H, age: 0,
+        dir: dalSoffitto ? 1 : -1,
+      });
+      emit(s, 'water');
+    }
+  }
+
+  for (let i = s.waterBubbles.length - 1; i >= 0; i--) {
+    const wb = s.waterBubbles[i];
+    if (!wb) continue;
+    wb.age += 1;
+    wb.y += wb.dir * WATER_RISE;
+    // esce dal lato opposto a quello d'ingresso senza rompersi
+    if (wb.dir < 0 ? wb.y <= TOP_Y : wb.y >= FIELD_H) {
+      s.waterBubbles.splice(i, 1);
+      continue;
+    }
+    if (p.dead === 0 && overlap(p, wb, 3 * SUB)) {
+      breakWater(s, wb.x, wb.y);
+      s.waterBubbles.splice(i, 1);
+    }
+  }
+
+  for (let i = s.water.length - 1; i >= 0; i--) {
+    const d = s.water[i];
+    if (!d) continue;
+    d.life -= 1;
+    d.vx = d.dir * (d.grounded ? WATER_VX : WATER_VX / 2);
+    if (moveBody(d, s.level.grid)) d.dir = d.dir === 1 ? -1 : 1;
+    // travolge i nemici: spariscono lasciando un diamante
+    for (let k = s.enemies.length - 1; k >= 0; k--) {
+      const e = s.enemies[k];
+      if (!e || !overlap(e, d, 4 * SUB)) continue;
+      const valore = ENEMY_SPEC[e.kind].value;
+      s.items.push({
+        id: s.nextId++, kind: 'diamante', value: valore, age: 0,
+        x: e.x, y: e.y, vx: 0, vy: -32, grounded: false,
+      });
+      s.enemies.splice(k, 1);
+      s.score += valore;
+      popup(s, e.x, e.y, String(valore));
+      emit(s, 'splash');
+    }
+    if (p.dead === 0 && p.waterFree === 0 && overlap(p, d, 4 * SUB)) {
+      p.x = clampX(p.x + d.dir * WATER_DRAG);
+    }
+    if (d.life <= 0 || d.y < 0) s.water.splice(i, 1);
+  }
+}
+
+/** Rompe una bolla d'acqua: il fiotto parte verso il lato con più spazio. */
+export function breakWater(s: GameState, x: number, y: number): void {
+  const dir: 1 | -1 = x < CENTER_X ? 1 : -1;
+  for (let k = 0; k < WATER_DROPS; k++) {
+    s.water.push({
+      id: s.nextId++, dir, life: WATER_LIFE,
+      // distribuite all'indietro lungo il flusso: formano una scia continua che scorre
+      x: clampX(x - dir * k * 7 * SUB), y: Math.max(TOP_Y, y),
+      vx: dir * WATER_VX, vy: 0, grounded: false,
+    });
+  }
+  emit(s, 'splash');
+}
+
+// ---------------------------------------------------------------- scudo
+
+/**
+ * Scudo (SR-SHD): poche cariche, 300 ms di attivazione. Respinge i nemici vicini e devia i semi;
+ * mentre è attivo il giocatore è invulnerabile. Con lo scudo potenziato i nemici colpiti restano
+ * anche storditi. Chi è respinto o stordito non ferisce: altrimenti lo scudo ucciderebbe al termine.
+ */
+export function activateShield(s: GameState): void {
+  const p = s.player;
+  if (p.dead > 0 || p.shieldTicks > 0) return;
+  if (p.shields <= 0) {
+    emit(s, 'empty');
+    return;
+  }
+  p.shields -= 1;
+  p.shieldTicks = SHIELD_TICKS;
+  emit(s, 'shield');
+  shieldSweep(s);
+}
+
+/** Colpisce quanto si trova nel raggio: vale all'attivazione e per chi entra mentre è attivo. */
+function shieldSweep(s: GameState): void {
+  const p = s.player;
+  const potenziato = p.powers.shield;
+  let stunned = false;
+  for (const e of s.enemies) {
+    if (e.knock > 0 || e.stun > 0) continue;
+    const dx = e.x - p.x;
+    const dy = e.y - p.y;
+    if (Math.abs(dx) > SHIELD_RADIUS || Math.abs(dy) > SHIELD_RADIUS) continue;
+    const dir = dx === 0 ? (p.facing === 1 ? -1 : 1) : dx > 0 ? 1 : -1;
+    e.knock = KNOCK_TICKS;
+    e.knockVx = dir * KNOCK_VX;
+    e.knockVy = (dy > 0 ? 1 : -1) * (KNOCK_VX / 2);
+    e.vy = KNOCK_VY;
+    e.facing = dir === 1 ? -1 : 1;
+    e.phased = false;
+    if (potenziato) {
+      e.stun = STUN_TICKS;
+      stunned = true;
+    }
+  }
+  if (stunned) emit(s, 'stun');
+  s.seeds = s.seeds.filter(
+    (sd) => Math.abs(sd.x - p.x) > SHIELD_RADIUS || Math.abs(sd.y - p.y) > SHIELD_RADIUS,
+  );
+}
+
+// ---------------------------------------------------------------- nemici
+
+function towardPlayer(s: GameState, e: Enemy): Facing {
+  return s.player.x >= e.x ? 1 : -1;
+}
+
+function flip(f: Facing): Facing {
+  return f === 1 ? -1 : 1;
+}
+
+/** Vero se davanti ai piedi non c'è appoggio. */
+function edgeAhead(grid: readonly string[], e: Enemy): boolean {
+  const row = Math.floor((e.y + ENT) / TILE);
+  const aheadX = e.facing > 0 ? e.x + ENT + SUB : e.x - SUB;
+  return !solidAt(grid, Math.floor(aheadX / TILE), row);
+}
+
+/** Nemico spinto o stordito: l'IA resta sospesa, il moto è quello impresso dallo scudo. */
+function updateKnocked(s: GameState, e: Enemy): void {
+  if (e.stun > 0) {
+    e.stun -= 1;
+    return;
+  }
+  e.knock -= 1;
+  if (e.kind === 'flier' || e.kind === 'ghost') {
+    e.x = clampX(e.x + e.knockVx);
+    e.y = Math.max(TOP_Y, Math.min(FLY_MAX_Y, e.y + e.knockVy));
+  } else {
+    e.vx = e.knockVx;
+    if (moveBody(e, s.level.grid)) {
+      e.knockVx = -e.knockVx;
+      e.facing = e.facing === 1 ? -1 : 1;
+    }
+  }
+}
+
+function updateEnemy(s: GameState, e: Enemy): void {
+  if (e.asleep > 0) {
+    // fase d'ingresso: scende in posizione e aspetta, senza inseguire e senza ferire (SR-SETTLE)
+    e.asleep -= 1;
+    e.vx = 0;
+    if (e.kind === 'flier' || e.kind === 'ghost') e.grounded = false;
+    else moveBody(e, s.level.grid);
+    return;
+  }
+  if (e.stun > 0 || e.knock > 0) {
+    updateKnocked(s, e);
+    return;
+  }
+  const spec = ENEMY_SPEC[e.kind];
+  // più il livello dura, più i nemici sono svelti: +10% ogni RAMP_STEP, fino a +50% (SR-RAMP)
+  const base = e.angry ? spec.angrySpeed : spec.speed;
+  const spd = Math.floor((base * (10 + rampStep(s))) / 10);
+  const p = s.player;
+  const grid = s.level.grid;
+  const alive = p.dead === 0;
+  switch (e.kind) {
+    case 'walker': {
+      if (e.timer > 0) e.timer -= 1;
+      if (e.grounded) {
+        if (alive && randInt(s, 120) === 0) e.facing = towardPlayer(s, e);
+        const voglia = Math.max(8, (e.angry ? 20 : 40) - rampStep(s) * 5);
+        if (alive && p.y + 8 * SUB < e.y && Math.abs(p.x - e.x) < 64 * SUB && randInt(s, voglia) === 0) {
+          e.vy = JUMP_V;
+        } else if (e.timer === 0 && edgeAhead(grid, e)) {
+          if (randInt(s, 2) === 0) e.facing = flip(e.facing);
+          else e.timer = 24;
+        }
+      }
+      e.vx = e.facing * spd;
+      if (moveBody(e, grid)) e.facing = e.facing === 1 ? -1 : 1;
+      break;
+    }
+    case 'hopper': {
+      if (e.grounded) {
+        e.vx = 0;
+        if (e.timer > 0) {
+          e.timer -= 1;
+        } else {
+          if (alive) e.facing = towardPlayer(s, e);
+          e.vy = alive && p.y < e.y - 16 * SUB ? JUMP_V : HOP_V;
+          e.vx = e.facing * spd;
+          e.timer = e.angry ? 20 : 45;
+        }
+      }
+      if (moveBody(e, grid)) {
+        e.facing = e.facing === 1 ? -1 : 1;
+        e.vx = -e.vx;
+      }
+      break;
+    }
+    case 'flier': {
+      e.vx = e.facing * spd;
+      e.vy = (e.vy >= 0 ? 1 : -1) * spd;
+      e.x += e.vx;
+      e.y += e.vy;
+      if (e.x <= WALL_L) {
+        e.x = WALL_L;
+        e.facing = 1;
+      } else if (e.x >= WALL_R) {
+        e.x = WALL_R;
+        e.facing = -1;
+      }
+      if (e.y <= TOP_Y) {
+        e.y = TOP_Y;
+        e.vy = spd;
+      } else if (e.y >= FLY_MAX_Y) {
+        e.y = FLY_MAX_Y;
+        e.vy = -spd;
+      }
+      e.grounded = false;
+      break;
+    }
+    case 'spitter': {
+      // cammina senza cadere; se il giocatore è sulla stessa riga davanti a sé, si ferma e sputa
+      if (e.timer > 0) e.timer -= 1;
+      const cd = e.angry ? T.SPIT_CD_ANGRY : T.SPIT_CD;
+      const pausing = e.timer > cd - 24;
+      if (e.grounded && !pausing) {
+        if (edgeAhead(grid, e)) e.facing = flip(e.facing);
+        const aligned = Math.abs(p.y - e.y) < 12 * SUB && (p.x >= e.x ? 1 : -1) === e.facing;
+        if (alive && e.timer === 0 && aligned) {
+          s.seeds.push({ id: s.nextId++, x: e.x + e.facing * 8 * SUB, y: e.y, vx: e.facing * SEED_V, age: 0 });
+          e.timer = cd;
+          emit(s, 'spit');
+        } else if (alive && randInt(s, 150) === 0) {
+          e.facing = towardPlayer(s, e);
+        }
+      }
+      e.vx = pausing ? 0 : e.facing * spd;
+      if (moveBody(e, grid)) e.facing = flip(e.facing);
+      break;
+    }
+    case 'bouncer': {
+      // rimbalza senza sosta come una palla di gomma
+      if (e.grounded) {
+        e.vy = e.angry ? BOUNCER_V - 6 : BOUNCER_V;
+        if (alive && randInt(s, 6) === 0) e.facing = towardPlayer(s, e);
+      }
+      e.vx = e.facing * spd;
+      if (moveBody(e, grid)) e.facing = flip(e.facing);
+      break;
+    }
+    case 'ghost': {
+      // insegue il giocatore attraverso le piattaforme; alterna fase visibile e incorporea
+      e.timer -= 1;
+      if (e.timer <= 0) {
+        e.phased = !e.phased;
+        e.timer = e.phased ? (e.angry ? T.GHOST_OFF_ANGRY : T.GHOST_OFF) : T.GHOST_ON;
+      }
+      if (alive) {
+        e.x += Math.sign(p.x - e.x) * Math.min(spd, Math.abs(p.x - e.x));
+        e.y += Math.sign(p.y - e.y) * Math.min(spd, Math.abs(p.y - e.y));
+        e.facing = towardPlayer(s, e);
+      }
+      e.x = clampX(e.x);
+      e.y = Math.max(TOP_Y, Math.min(FLY_MAX_Y, e.y));
+      e.vx = e.facing * spd;
+      e.grounded = false;
+      break;
+    }
+    default: {
+      const never: never = e.kind;
+      throw new Error(`nemico sconosciuto ${String(never)}`);
+    }
+  }
+}
+
+function updateSeeds(s: GameState): void {
+  for (let i = s.seeds.length - 1; i >= 0; i--) {
+    const sd = s.seeds[i];
+    if (!sd) continue;
+    sd.age += 1;
+    sd.x += sd.vx;
+    const out = sd.x < WALL_L - 8 * SUB || sd.x > WALL_R + 8 * SUB || sd.age >= T.SEED_LIFE;
+    const blocked = s.bubbles.some((b) => overlap(sd, b, 4 * SUB));
+    if (out || blocked) s.seeds.splice(i, 1);
+  }
+}
+
+function updateStorm(s: GameState): void {
+  const st = s.storm;
+  if (!st) return;
+  const p = s.player;
+  st.x += Math.sign(p.x - st.x) * Math.min(STORM_V, Math.abs(p.x - st.x));
+  st.y += Math.sign(p.y - st.y) * Math.min(STORM_V, Math.abs(p.y - st.y));
+}
+
+function collisions(s: GameState): void {
+  const p = s.player;
+  if (p.dead > 0 || p.invuln > 0 || s.dev.godMode || p.shieldTicks > 0) return;
+  if (s.freeze > 0) return;
+  const hit = s.enemies.some((e) => !e.phased && e.knock === 0 && e.stun === 0 && e.asleep === 0 && overlap(p, e, 4 * SUB))
+    || s.seeds.some((sd) => overlap(p, sd, 5 * SUB))
+    || (s.storm !== null && overlap(p, s.storm, 4 * SUB));
+  if (hit) killPlayer(s);
+}
+
+function updateItems(s: GameState): void {
+  const p = s.player;
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (!it) continue;
+    it.age += 1;
+    if (it.grounded) it.vx = 0;
+    if (moveBody(it, s.level.grid)) it.vx = -it.vx;
+    if (p.dead === 0 && it.age >= T.ITEM_GRACE && overlap(p, it, 2 * SUB)) {
+      s.score += it.value;
+      popup(s, it.x, it.y, String(it.value));
+      s.items.splice(i, 1);
+      emit(s, 'pickup');
+    } else if (it.age >= T.ITEM_LIFE) {
+      s.items.splice(i, 1);
+    }
+  }
+}
+
+function updatePopups(s: GameState): void {
+  for (const pu of s.popups) {
+    pu.ttl -= 1;
+    pu.y -= 6;
+  }
+  s.popups = s.popups.filter((pu) => pu.ttl > 0);
+}
+
+function updateWorld(
+  s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean, pressedShield: boolean,
+): void {
+  updatePlayer(s, input, pressedJump, pressedFire);
+  if (pressedShield) activateShield(s);
+  else if (s.player.shieldTicks > 0) shieldSweep(s);
+  updateBubbles(s);
+  playerBubbles(s, input);
+  if (s.freeze > 0) {
+    s.freeze -= 1;
+  } else {
+    for (const e of s.enemies) updateEnemy(s, e);
+    updateSeeds(s);
+    updateStorm(s);
+  }
+  updateWater(s, pressedJump);
+  collisions(s);
+  updateItems(s);
+  updatePowerUps(s);
+  updatePopups(s);
+}
+
+// ---------------------------------------------------------------- power-up
+
+export { standableSpots };
+
+function pickPower(s: GameState): PowerKind {
+  const pool = POWER_KINDS.filter((k) => k !== 'cuore' || s.player.lives < MAX_LIVES);
+  const total = pool.reduce((n, k) => n + POWER_SPEC[k].weight, 0);
+  let r = randInt(s, total);
+  for (const k of pool) {
+    r -= POWER_SPEC[k].weight;
+    if (r < 0) return k;
+  }
+  return 'scarpe';
+}
+
+/** Genera un power-up: in `at` (cade da lì) o, se null, su un punto libero casuale (SSR-PWR-02). */
+export function spawnPowerUp(s: GameState, at: { x: number; y: number } | null, kind?: PowerKind): void {
+  if (s.powerups.length >= MAX_POWERUPS) return;
+  let x: number;
+  let y: number;
+  let vy = 0;
+  if (at) {
+    x = at.x;
+    y = at.y;
+    vy = -48;
+  } else {
+    const spots = standableSpots(s.level.grid);
+    const sp = spots[randInt(s, spots.length)];
+    if (!sp) return;
+    x = sp.col * TILE;
+    y = sp.row * TILE;
+  }
+  s.powerups.push({ id: s.nextId++, kind: kind ?? pickPower(s), x, y, vx: 0, vy, grounded: false, age: 0 });
+}
+
+function applyPower(s: GameState, kind: PowerKind): void {
+  const p = s.player;
+  switch (kind) {
+    case 'scarpe':
+      p.powers.speed = true;
+      break;
+    case 'gittata':
+      p.powers.range = true;
+      break;
+    case 'raffica':
+      p.powers.rapid = true;
+      break;
+    case 'clessidra':
+      s.freeze = T.FREEZE;
+      break;
+    case 'bomba':
+      for (const e of s.enemies) {
+        s.bubbles.push({
+          id: s.nextId++, x: clampX(e.x), y: Math.max(TOP_Y, Math.min(e.y, FLY_MAX_Y)), vx: 0,
+          phase: 'float', age: 0, trapped: { kind: e.kind, angry: e.angry }, squash: 0,
+        });
+      }
+      if (s.enemies.length > 0) emit(s, 'trap');
+      s.enemies = [];
+      s.seeds = [];
+      break;
+    case 'cuore':
+      p.lives = Math.min(MAX_LIVES, p.lives + 1);
+      break;
+    case 'scudo':
+      p.powers.shield = true;
+      p.shields = Math.min(SHIELD_MAX, p.shields + 1);
+      break;
+  }
+}
+
+function updatePowerUps(s: GameState): void {
+  const p = s.player;
+  for (let i = s.powerups.length - 1; i >= 0; i--) {
+    const pu = s.powerups[i];
+    if (!pu) continue;
+    pu.age += 1;
+    moveBody(pu, s.level.grid);
+    if (pu.grounded) pu.vx = 0;
+    if (p.dead === 0 && pu.age >= T.ITEM_GRACE && overlap(p, pu, 2 * SUB)) {
+      applyPower(s, pu.kind);
+      popup(s, pu.x, pu.y, POWER_SPEC[pu.kind].label);
+      s.score += 100;
+      s.powerups.splice(i, 1);
+      emit(s, 'powerup');
+    } else if (pu.age >= T.POWER_LIFE) {
+      s.powerups.splice(i, 1);
+    }
+  }
+}
+
+function makeAllAngry(s: GameState): void {
+  for (const e of s.enemies) e.angry = true;
+  for (const b of s.bubbles) if (b.trapped) b.trapped.angry = true;
+}
+
+function levelRules(s: GameState): void {
+  s.levelTick += 1;
+  if (!s.hurry && s.levelTick >= T.HURRY) {
+    s.hurry = true;
+    makeAllAngry(s);
+    popup(s, CENTER_X - 8 * SUB, 96 * SUB, 'SBRIGATI!');
+    emit(s, 'hurry');
+  }
+  if (s.levelTick === T.POWER_SPAWN) spawnPowerUp(s, null);
+  if (s.levelTick >= T.STORM && s.storm === null && s.player.dead === 0) {
+    s.storm = { x: CENTER_X, y: -ENT };
+  }
+  if (s.enemies.length === 0 && !s.bubbles.some((b) => b.trapped)) {
+    s.mode = 'clear';
+    s.modeTimer = T.CLEAR;
+    s.storm = null;
+    s.seeds = [];
+    emit(s, 'clear');
+  }
+}
+
+/** Avanza la simulazione di un tick. Muta lo stato; gli eventi sonori del tick sono in s.events. */
+export function step(s: GameState, input: Input): void {
+  s.events.length = 0;
+  if (s.dev.enabled && s.dev.select) {
+    // col selettore aperto il gioco resta fermo: si sceglie e si conferma
+    if (input.left && !s.prevInput.left) devMoveCursor(s, -1);
+    if (input.right && !s.prevInput.right) devMoveCursor(s, 1);
+    if (input.jump && !s.prevInput.jump) devMoveCursor(s, -4);
+    if (input.shield && !s.prevInput.shield) devMoveCursor(s, 4);
+    if (input.fire && !s.prevInput.fire) devConfirmSelect(s);
+    s.prevInput = { ...input };
+    s.tick += 1;
+    return;
+  }
+  const pressedJump = input.jump && !s.prevInput.jump;
+  const pressedFire = input.fire && !s.prevInput.fire;
+  const pressedShield = input.shield && !s.prevInput.shield;
+  const pressedAny = pressedJump || pressedFire;
+  switch (s.mode) {
+    case 'title': {
+      const pl = input.left && !s.prevInput.left;
+      const pr = input.right && !s.prevInput.right;
+      if (pl || pr) {
+        const d = pr ? 1 : VARIANTS.length - 1;
+        s.menu = VARIANTS[(VARIANTS.indexOf(s.menu) + d) % VARIANTS.length] ?? 'classic';
+        emit(s, 'menu');
+      }
+      if (pressedAny) startGame(s, s.menu);
+      break;
+    }
+    case 'intro':
+      s.modeTimer -= 1;
+      if (s.modeTimer <= 0) s.mode = 'play';
+      break;
+    case 'play':
+      updateWorld(s, input, pressedJump, pressedFire, pressedShield);
+      if (s.mode === 'play') levelRules(s);
+      break;
+    case 'clear':
+      updateWorld(s, input, pressedJump, pressedFire, pressedShield);
+      if (s.mode === 'clear') {
+        s.modeTimer -= 1;
+        if (s.modeTimer <= 0) {
+          if (s.variant === 'random' || s.levelIndex + 1 < levelSet(s.variant).length) {
+            loadLevel(s, s.levelIndex + 1);
+          } else {
+            s.mode = 'victory';
+            s.modeTimer = 0;
+            recordScore(s);
+          }
+        }
+      }
+      break;
+    case 'gameover':
+      s.modeTimer -= 1;
+      if (s.modeTimer <= 0 || (s.modeTimer < T.GAMEOVER - 60 && pressedAny)) s.mode = 'title';
+      break;
+    case 'victory':
+      s.modeTimer += 1;
+      updatePopups(s);
+      if (s.modeTimer > T.VICTORY_LOCK && pressedAny) {
+        s.loop += 1;
+        loadLevel(s, 0);
+        emit(s, 'start');
+      }
+      break;
+  }
+  s.prevInput = { ...input };
+  s.tick += 1;
+}
+
+// ---------------------------------------------------------------- modalità sviluppatore
+
+/**
+ * Comandi di sviluppo (SR-DEV). Sono funzioni esplicite, non scorciatoie dentro `step`: la
+ * simulazione normale resta identica quando `dev.enabled` è falso, e ogni comando che altera
+ * l'andamento marca `dev.used` per escludere la partita dal record.
+ */
+export const DEV_MAX_LEVEL = 99;
+
+function devTouch(s: GameState): void {
+  s.dev.used = true;
+}
+
+/** Accende o spegne i comandi di sviluppo. Spegnendoli si azzera anche ciò che avevano attivato. */
+export function devEnable(s: GameState, on: boolean): void {
+  s.dev.enabled = on;
+  if (!on) {
+    s.dev.select = false;
+    s.dev.panel = false;
+    s.dev.godMode = false;
+    s.dev.forced = null;
+  }
+}
+
+/** Numero di livelli selezionabili nella variante corrente. */
+export function levelCount(s: GameState): number {
+  return s.variant === 'random' ? DEV_MAX_LEVEL + 1 : levelSet(s.variant).length;
+}
+
+/** Salta al livello indicato (indice 0-based), limitato all'intervallo valido. */
+export function devGoToLevel(s: GameState, idx: number): void {
+  if (!s.dev.enabled) return;
+  const max = levelCount(s) - 1;
+  const target = Math.max(0, Math.min(max, idx));
+  // startGame azzera dev.used: va chiamata PRIMA di marcare la partita (SSR-DEV-10)
+  if (s.mode === 'title') startGame(s, s.menu);
+  devTouch(s);
+  loadLevel(s, target);
+}
+
+export function devStepLevel(s: GameState, delta: number): void {
+  devGoToLevel(s, s.levelIndex + delta);
+}
+
+/** Cambia variante (classica/casuale) ricominciando dal livello equivalente. */
+export function devSetVariant(s: GameState, variant: Variant): void {
+  if (!s.dev.enabled || s.variant === variant) return;
+  devTouch(s);
+  s.variant = variant;
+  s.menu = variant;
+  loadLevel(s, Math.min(s.levelIndex, levelCount(s) - 1));
+}
+
+/** Forza la famiglia di schema nella casuale; `null` torna all'estrazione normale. */
+export function devForce(s: GameState, forced: Dev['forced']): void {
+  if (!s.dev.enabled) return;
+  devTouch(s);
+  s.dev.forced = forced;
+  if (s.variant === 'random') loadLevel(s, s.levelIndex);
+}
+
+/** Scorre le lettere A–Z come schema forzato (solo casuale). */
+export function devCycleLetter(s: GameState, delta: number): void {
+  if (!s.dev.enabled) return;
+  const cur = s.dev.forced?.letter;
+  const i = cur ? cur.charCodeAt(0) - 65 : -1;
+  const next = String.fromCharCode(65 + ((i + delta + 26 * 2) % 26));
+  devForce(s, { family: 'lettera', letter: next });
+}
+
+/** Scorre le famiglie di schema (l'ultimo passo torna all'estrazione normale). */
+export function devCycleFamily(s: GameState): void {
+  if (!s.dev.enabled) return;
+  const cur = s.dev.forced?.family;
+  const i = cur ? FAMILIES.indexOf(cur as Family) : -1;
+  const next = FAMILIES[i + 1];
+  devForce(s, next ? { family: next } : null);
+}
+
+/** Apre/chiude il selettore di livello (SSR-SEL). Il cursore parte dal livello in corso. */
+export function devToggleSelect(s: GameState): void {
+  if (!s.dev.enabled) return;
+  s.dev.select = !s.dev.select;
+  if (s.dev.select) s.dev.cursor = Math.min(s.levelIndex, selectCount(s) - 1);
+}
+
+/** Quante voci mostra il selettore: i livelli della variante, o i primi 24 schemi casuali. */
+export function selectCount(s: GameState): number {
+  return s.variant === 'random' ? 24 : levelSet(s.variant).length;
+}
+
+export function devMoveCursor(s: GameState, delta: number): void {
+  if (!s.dev.enabled || !s.dev.select) return;
+  const n = selectCount(s);
+  s.dev.cursor = (s.dev.cursor + delta + n) % n;
+}
+
+/** Conferma la voce evidenziata: carica quel livello e chiude il selettore. */
+export function devConfirmSelect(s: GameState): void {
+  if (!s.dev.enabled || !s.dev.select) return;
+  s.dev.select = false;
+  devGoToLevel(s, s.dev.cursor);
+}
+
+/** Nome della voce del selettore, per il rendering. */
+export function selectLabel(s: GameState, idx: number): string {
+  if (s.variant === 'random') return `SCHEMA ${idx + 1}`;
+  return levelSet(s.variant)[idx]?.name ?? '?';
+}
+
+export function devToggleGod(s: GameState): void {
+  if (!s.dev.enabled) return;
+  devTouch(s);
+  s.dev.godMode = !s.dev.godMode;
+  if (s.dev.godMode) s.player.invuln = 0;
+}
+
+export function devTogglePanel(s: GameState): void {
+  if (!s.dev.enabled) return;
+  s.dev.panel = !s.dev.panel;
+}
+
+/** Elimina i nemici a schermo: serve a raggiungere in fretta il livello successivo. */
+export function devClearEnemies(s: GameState): void {
+  if (!s.dev.enabled) return;
+  devTouch(s);
+  s.enemies = [];
+  s.bubbles = s.bubbles.filter((b) => !b.trapped);
+  s.seeds = [];
+}
+
+/** Ricarica il livello corrente da capo. */
+export function devRestart(s: GameState): void {
+  if (!s.dev.enabled) return;
+  devTouch(s);
+  loadLevel(s, s.levelIndex);
+}
+
+/** Fa comparire un power-up (ciclando i tipi) sul giocatore. */
+export function devGivePower(s: GameState, kind?: PowerKind): void {
+  if (!s.dev.enabled) return;
+  devTouch(s);
+  const k = kind ?? POWER_KINDS[randInt(s, POWER_KINDS.length)] ?? 'scarpe';
+  s.powerups = [];
+  spawnPowerUp(s, { x: s.player.x, y: s.player.y }, k);
+}
+
+export function devAddLife(s: GameState): void {
+  if (!s.dev.enabled) return;
+  devTouch(s);
+  s.player.lives = Math.min(MAX_LIVES, s.player.lives + 1);
+}
