@@ -1,12 +1,37 @@
 # Saponella
 
-Platform arcade a schermata singola: sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle
-bolle, poi falle scoppiare (anche a catena, per moltiplicare i punti) prima che si liberino più arrabbiati.
-Ventidue schemi disegnati a mano in ordine di difficoltà, sei tipi di nemici, bonus, sei power-up, scudo,
-SBRIGATI! e una tempesta inseguitrice se te la prendi comoda. In più una modalità **CASUALE** con schemi
-infiniti, alcuni a forma di lettera dell'alfabeto.
+![Saponella: la Statua in grafica a pixel, Mais in grafica Matrix, Camere di notte](docs/screenshot.png)
 
-Output: **un solo file HTML** (`dist/saponella.html`, ~85 KiB), offline, apribile anche da `file://`.
+**Gioca:** <https://eruffaldi.github.io/saponella/> — gira nel browser, anche da telefono, senza installare nulla.
+
+## Il progetto
+
+Saponella è un omaggio ai platform arcade a bolle degli anni '80, scritto da zero in TypeScript e
+consegnato come **un solo file HTML**: niente server, niente dipendenze a runtime, funziona anche offline
+e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del genere si riprendono le
+meccaniche, non i contenuti.
+
+Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, poi falle scoppiare (anche a
+catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **26 schemi** disegnati a
+mano in ordine di difficoltà — alcuni a più stanze collegate da porte, alcuni al buio — sette tipi di
+nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
+comoda. In più una modalità **CASUALE** con schemi infiniti, alcuni a forma di lettera dell'alfabeto, e una
+seconda grafica a caratteri ispirata a Matrix.
+
+È anche un esercizio di metodo, portato avanti come un software regolato:
+
+- **Simulazione deterministica** a passo fisso, in interi, separata da grafica, audio e input: la stessa
+  partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
+- **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
+  rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
+- **Test verificati per mutazione**: 145 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (85 su 85 intercettati).
+- **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
+  entra in campagna se ha zone da cui non si torna indietro.
+
+Il sorgente sta in questo branch; il gioco compilato è pubblicato separatamente sul branch `gh-pages`.
+
+Output della build: **un solo file HTML** (`dist/saponella.html`, ~120 KiB).
 
 ## Come si gioca
 
@@ -17,6 +42,7 @@ Output: **un solo file HTML** (`dist/saponella.html`, ~85 KiB), offline, apribil
 | Bolla | X · Invio · J · Ctrl | BOLLA |
 | Scudo | C · Shift · ↓ | SCUDO |
 | Pausa / Audio | P · Esc / M | icone in alto a destra |
+| Grafica | T | pulsante `01` / `▦` in alto a destra |
 
 - Le piattaforme si attraversano dal basso; cadendo dal varco del pavimento si rientra dall'alto.
 - Tieni premuto SALTO mentre cadi su una bolla per rimbalzarci sopra invece di romperla: si possono scalare
@@ -39,16 +65,47 @@ All'inizio di ogni schema i nemici **entrano dall'alto, si posano e restano ferm
 mezzo**: non inseguono e non fanno male, ma si possono già imbottigliare. È la finestra per studiare lo
 schema, piazzarsi e aprire con una cattura — come nell'originale.
 
+### Schemi a più stanze
+
+Alcuni schemi sono fatti di più stanze, collegate da **porte** aperte nei muri laterali a una certa altezza
+(una freccia gialla le segnala). Per passare, mettiti sul davanzale della porta e spingi verso il muro: si
+passa con un sipario, e solo tu attraversi — mostri e bolle restano dove sono. La stanza che lasci **resta
+ferma** esattamente com'era finché non torni; il tempo dello schema invece è uno solo, quindi SBRIGATI e la
+tempesta ti seguono. Lo schema è finito solo quando tutte le stanze sono vuote. Nell'HUD, accanto al numero
+del livello, c'è la stanza in cui sei (per esempio `L12 2/3`). Il primo schema così è **Tre stanze**.
+
+### Notte
+
+Alcuni schemi sono **al buio** (in campagna Nicchie, Camere e Cattedrale; nella casuale uno ogni cinque).
+Si vede solo attorno alla rana, la cui luce è costante, e attorno alle **bolle**: ogni bolla fa luce, ma si
+spegne man mano che invecchia, quindi a volte conviene sparare solo per illuminare. Una bolla con un
+nemico dentro si spegne mentre si avvicina il momento della fuga. Coi comandi di sviluppo, **N** accende e
+spegne la notte su qualunque schema.
+
+### Grafica Matrix
+
+Oltre alla grafica a pixel c'è un secondo backend ispirato all'**ASCII art e a Matrix**: pioggia di glifi
+verdi sullo sfondo, schema disegnato a caratteri (`=` i ripiani, `▓` i blocchi), personaggi e mostri
+come piccola ASCII art 2×2, rosso per il pericolo. Stessi schemi, stesso gioco: si cambia in qualunque
+momento con **T** o col pulsante in alto a destra, e aprendo il file con `#matrix` nell'indirizzo si
+parte già così (si combina con `#dev`: `saponella.html#matrix&dev`).
+
 ### Ripiani e blocchi
 
-I ripiani si attraversano dal basso e di lato: ci si sale saltandoci dentro. I **blocchi** sono invece
-pieni in tutte le direzioni — fermano chi li tocca di lato e non si attraversano dal basso, ma ci si può
-stare sopra e scavalcarli con un salto pieno. Agli estremi di un ripiano servono a tenere i camminatori
-sul posto: rimbalzano avanti e indietro senza cadere, e diventano un ostacolo anche per te.
+Come nel genere, **da sotto si passa attraverso tutto**: saltando si sale da un livello a quello di sopra
+attraversando qualunque ripiano, o pila di ripiani e blocchi. Scendendo, ci si posa in cima a una pila o
+a un ripiano **solo se sopra c'è spazio per tutto il corpo**: altrimenti si continua a cadere. Vale per te
+e per i mostri: dentro una massa di tasselli, o con mezzo corpo in un blocco, non ci si ferma mai.
+
+I **blocchi** si comportano come i ripiani, con una differenza: **fermano di lato**. Agli estremi di un
+ripiano tengono i camminatori sul posto — rimbalzano avanti e indietro senza cadere — e per te sono un
+ostacolo da scavalcare o da aggirare passando da sotto.
 
 ### Acqua
 
-Ogni tanto una **bolla d'acqua** entra da un varco del pavimento e sale. Toccandola si rompe e libera un
+Ogni tanto una **bolla d'acqua** attraversa lo schema: di solito sale da un varco del pavimento, ma uno
+schema può farla **scendere da aperture nel soffitto** e farla arrivare solo dopo un po' (la
+**Piramide** aspetta quindici secondi). Toccandola si rompe e libera un
 **fiotto** che scorre sui ripiani e cade a cascata dai bordi: travolge i nemici, che lasciano un
 **diamante**, e trascina anche te. Per liberarti dalla corrente basta **saltare**.
 
@@ -64,11 +121,12 @@ tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
 | Saltarello | salta verso di te a intervalli | 1000 |
 | Spruzzo | si ferma e sputa un seme quando sei allineato davanti a lui; una bolla ferma il seme | 800 |
 | Gommolo | palla di gomma che rimbalza senza sosta e ti punta | 1200 |
+| Chicco | cammina come la Molla, ma resta nella bolla solo 3 secondi: se non lo scoppi in tempo **esce in due** (finché a schermo c'è posto) | 900 |
 | Spettro | attraversa le piattaforme e ti insegue; a tratti diventa incorporeo, e allora non ferisce ma non si cattura | 1500 |
 
 ### Modalità
 
-- **CAMPAGNA**: 22 schemi disegnati a mano in un unico elenco, **dal più facile al più duro**, poi un
+- **CAMPAGNA**: 26 schemi disegnati a mano in un unico elenco, **dal più facile al più duro**, poi un
   giro nuovo con tutti i nemici arrabbiati. L'ordine non è scritto a mano: viene da una metrica
   (pericolosità dei nemici presenti + quanto lo schema è stretto), e un test verifica che l'elenco sia
   ordinato, così aggiungere uno schema lo colloca da sé.
@@ -76,6 +134,11 @@ tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
   accesso sopra e sotto, un camminatore per ripiano) e si chiude con
   **Cattedrale** (22°, undici nemici); in mezzo gli altri due schemi più ampi, **Anello** e **Corona**.
   Sono tutti originali: l'impianto del genere, non il ricalco dei livelli di un gioco esistente.
+  La **Piramide** (12ª) ha i mostri sui gradoni, trattenuti da blocchi finché non li scavalcano.
+  In **Mais** la parola è scritta in blocchi, sotto c'è una fila di pioli e in basso una vasca piena di
+  Chicchi: vanno scoppiati in fretta. Nella vasca si entra solo dall'alto, dopo aver scalato i gradini.
+  La **Statua** è la sagoma dello Spettro scolpita in blocchi al centro dello schermo: è troppo alta per
+  attraversarla saltando, quindi si scala dai ripiani sui fianchi.
   Qualche schema ha una **camera** che i soli salti non raggiungono: ci si entra guadagnando quota
   rimbalzando sulle bolle, come nell'originale. Da ogni camera si può sempre tornare indietro, e
   né il giocatore né i nemici ci compaiono dentro.
@@ -112,14 +175,20 @@ a pausa e audio. Un secondo tocco li spegne. F1 apre e chiude il pannello con l'
 | Tasto | Comando | Tasto | Comando |
 |---|---|---|---|
 | `[` `]` | livello precedente/successivo | `1`–`9` | salta al livello N |
-| `F2` / `Tab` | elenco livelli con i nomi | | |
+| `F2` / `Tab` | elenco livelli con i nomi | `0` | palestra |
 | `V` | passa classica ⇄ casuale | `F` | cambia famiglia di schema |
 | `L` `;` | lettera precedente/successiva | `R` | ricarica il livello |
 | `G` | invulnerabilità | `K` | svuota i nemici |
 | `B` | power-up a caso | `H` | vita extra |
-| `.` | avanza di un fotogramma | | |
+| `.` | avanza di un fotogramma | `N` | notte sì/no |
 
-Su telefono compare una barra di pulsanti con gli stessi comandi, **SCEGLI** compreso.
+Su telefono compare una barra di pulsanti con gli stessi comandi, **SCEGLI** e **GYM** compresi.
+
+La **palestra** (`0` o GYM) è uno schema di prova di due stanze fuori dalla campagna: non finisce mai e non
+mette fretta. Nella prima stanza ci sono ripiani a 2, 3, 4, 5 e 6 righe dal pavimento (fino a 5 si sale, a 6
+no), un ripiano largo da attraversare dal basso, una pila di blocchi con spazio sopra e una di ripiani senza,
+e il varco del wrap; nella seconda, oltre la porta, fossi di 2, 3, 4 e 5 colonne e un recinto con due
+camminatori per provare bolle e scudo.
 
 Il selettore (`F2`) mostra l'elenco con i nomi: ← → scorrono, SALTO e SCUDO saltano di quattro voci,
 BOLLA conferma. Mentre è aperto il gioco resta fermo. Elenca i 12 schemi, i 6 livelli classici o i
@@ -134,7 +203,7 @@ simulazione è identica a quella di una build senza codice di sviluppo (verifica
 Unica interfaccia richiesta: `make` + Docker.
 
 ```
-make test    # tsc --noEmit + 111 test (unitari e smoke jsdom sul file impacchettato)
+make test    # tsc --noEmit + 145 test (unitari e smoke jsdom sul file impacchettato)
 make build   # test, poi dist/saponella.html (si ferma se un test fallisce)
 make dev     # ricompila a ogni modifica di src/*.ts, serve su http://localhost:3000
 make check   # solo type-check
@@ -150,7 +219,8 @@ src/game/      simulazione pura: tipi, livelli ASCII, fisica, IA, regole (nessun
                reach.ts  modello di raggiungibilità (grafo di posizioni, portata del salto dalle costanti reali)
                generator.ts  schemi casuali: font 5x7 per le lettere + tre famiglie geometriche
                schemi.ts  i 12 schemi disegnati a mano
-src/render/    sprite ASCII + renderer Canvas 2D (logica 256×224, disegno a ×3)
+src/render/    backend a pixel (sprite ASCII → Canvas 2D, logica 256×224 a ×3), backend Matrix
+               (matrix.ts) e testi condivisi fra i due (texts.ts)
 src/audio/     effetti sintetizzati con Web Audio
 src/input.ts   tastiera + touch multi-tocco
 src/index.ts   loop a passo fisso 60 Hz

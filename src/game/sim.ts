@@ -6,17 +6,18 @@ import {
   BUBBLE_DECEL, BUBBLE_V0, BUBBLE_V0_LONG, CENTER_X, COLS, ENT, FIELD_H, FLOAT_V, FLY_MAX_Y,
   GRAVITY, ROWS,
   HOP_V, JUMP_V, MAX_BUBBLES, MAX_FALL, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, BOUNCER_V, SEED_V,
-  JUMP_BUFFER, KNOCK_TICKS, KNOCK_VX, KNOCK_VY, SHIELD_MAX, SHIELD_RADIUS, SHIELD_START,
+  JUMP_BUFFER, KNOCK_TICKS, KNOCK_VX, KNOCK_VY, MAX_ENEMIES, SHIELD_MAX, SHIELD_RADIUS, SHIELD_START,
   RAMP_MAX, RAMP_STEP, SHIELD_TICKS, START_LIVES, STORM_V, STUN_TICKS, SUB, T, TILE, TOP_Y,
   WATER_DROPS, WATER_EVERY, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
   WALK, WALK_FAST, WALL_L,
   WALL_R,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
-  type Dev, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
+  type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
   type Variant, VARIANTS,
 } from './types';
 import { FAMILIES, generate, generateLevel, type Family } from './generator';
-import { LEVELS, blockAt, parseLevel, solidAt, standableSpots, type LevelDef } from './levels';
+import { LEVELS, blockAt, parseLevel, parseRooms, solidAt, standableSpots, type LevelDef } from './levels';
+import { PALESTRA } from './palestra';
 import { CAMPAGNA } from './campaign';
 import { randInt } from './rng';
 
@@ -39,6 +40,7 @@ export const ENEMY_SPEC: Readonly<Record<EnemyKind, EnemySpec>> = {
   spitter: { speed: 8, angrySpeed: 14, item: 'mela', value: 800, flies: false },
   bouncer: { speed: 12, angrySpeed: 20, item: 'stella', value: 1200, flies: false },
   ghost: { speed: 8, angrySpeed: 14, item: 'diamante', value: 1500, flies: true },
+  popper: { speed: 12, angrySpeed: 20, item: 'stella', value: 900, flies: false },
 };
 
 /** Punti per nemico in una catena di k nemici: 1000·2^(k-1), max 64000 (SSR-BUB-04). */
@@ -94,6 +96,7 @@ export function createGame(seed: number): GameState {
     levelTick: 0, hurry: false, score: 0, hiScore: 0,
     player: newPlayer(level),
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
+    room: 0, rooms: [], transit: null,
     freeze: 0, popups: [], storm: null,
     rng: seed | 0, nextId: 1,
     prevInput: { ...NO_INPUT }, events: [], tick: 0,
@@ -147,34 +150,109 @@ function startsAngry(s: GameState): boolean {
 
 export function loadLevel(s: GameState, idx: number): void {
   const forced = s.dev.enabled ? s.dev.forced : null;
-  const level = s.variant !== 'random' ? parsedLevel(s.variant, idx)
-    : forced ? generate(s.randSeed, idx, { family: forced.family as Family, ...(forced.letter ? { letter: forced.letter } : {}) }).level
-      : generateLevel(s.randSeed, idx);
+  const def = s.variant !== 'random' ? levelSet(s.variant)[idx] : undefined;
+  if (s.variant !== 'random' && !def) throw new RangeError(`livello ${idx} inesistente`);
+  const casuale = (lv: ParsedLevel): ParsedLevel => ({ ...lv, notte: idx % 5 === 4 }); // nella casuale, notte ogni cinque schemi
+  const stanze = def ? parseRooms(def)
+    : [casuale(forced ? generate(s.randSeed, idx, { family: forced.family as Family, ...(forced.letter ? { letter: forced.letter } : {}) }).level
+      : generateLevel(s.randSeed, idx))];
   s.levelIndex = idx;
-  s.level = level;
-  s.bubbles = [];
-  s.items = [];
-  s.seeds = [];
-  s.powerups = [];
-  s.waterBubbles = [];
-  s.water = [];
-  s.freeze = 0;
-  s.popups = [];
-  s.storm = null;
-  s.levelTick = 0;
-  s.hurry = false;
-  s.enemies = level.enemies.map((sp) => {
+  startRooms(s, stanze);
+}
+
+/** Nemici di una stanza: entrano dall'alto e si posano, inerti per la fase d'ingresso. */
+function spawnEnemies(s: GameState, level: ParsedLevel): Enemy[] {
+  return level.enemies.map((sp) => {
     const e = makeEnemy(s, sp.kind, sp.col * TILE, sp.row * TILE, startsAngry(s));
-    // entrano dall'alto e si posano: qualche secondo per studiare lo schema e prepararsi
     e.y = Math.max(TOP_Y, e.y - 3 * TILE);
     e.vy = 0;
     e.asleep = T.SETTLE;
     return e;
   });
+}
+
+/**
+ * Avvia uno schema di una o più stanze (SR-ROOMS). Ogni stanza ha il suo contenuto; i nemici delle
+ * stanze non ancora visitate compiono la fase d'ingresso quando ci si arriva, perché finché il
+ * giocatore è altrove la loro stanza resta ferma.
+ */
+function startRooms(s: GameState, stanze: ParsedLevel[]): void {
+  s.rooms = stanze.map((level) => ({
+    level, enemies: spawnEnemies(s, level), bubbles: [], items: [], powerups: [], seeds: [], waterBubbles: [], water: [],
+  }));
+  s.room = 0;
+  loadRoom(s, 0);
+  s.transit = null;
+  s.freeze = 0;
+  s.popups = [];
+  s.storm = null;
+  s.levelTick = 0;
+  s.hurry = false;
   respawn(s);
   s.player.invuln = 0;
   s.mode = 'intro';
   s.modeTimer = T.INTRO;
+}
+
+/** Salva la stanza corrente: da qui in poi è congelata. */
+function stashRoom(s: GameState): void {
+  s.rooms[s.room] = {
+    level: s.level, enemies: s.enemies, bubbles: s.bubbles, items: s.items, powerups: s.powerups,
+    seeds: s.seeds, waterBubbles: s.waterBubbles, water: s.water,
+  };
+}
+
+function loadRoom(s: GameState, i: number): void {
+  const r = s.rooms[i];
+  if (!r) throw new RangeError(`stanza ${i} inesistente`);
+  s.room = i;
+  s.level = r.level;
+  s.enemies = r.enemies;
+  s.bubbles = r.bubbles;
+  s.items = r.items;
+  s.powerups = r.powerups;
+  s.seeds = r.seeds;
+  s.waterBubbles = r.waterBubbles;
+  s.water = r.water;
+}
+
+/** Passa per una porta: solo il giocatore attraversa, il resto resta nella stanza lasciata. */
+function enterRoom(s: GameState, d: Door): void {
+  const da = s.room;
+  stashRoom(s);
+  loadRoom(s, d.to);
+  const arrivo = s.level.doors.find((x) => x.side !== d.side && x.to === da);
+  if (!arrivo) throw new Error(`stanza ${d.to + 1}: manca la porta di ritorno`);
+  const p = s.player;
+  p.x = arrivo.side === 'sx' ? WALL_L : WALL_R;
+  p.y = (arrivo.row + 3) * TILE - ENT;
+  p.vx = 0;
+  p.vy = 0;
+  p.grounded = true;
+  p.facing = arrivo.side === 'sx' ? 1 : -1;
+  s.storm = null; // la tempesta, se è ora, ricompare nella stanza nuova
+  s.popups = [];
+  s.transit = { dir: d.side === 'dx' ? 1 : -1, t: T.DOOR };
+  emit(s, 'door');
+}
+
+/** Il giocatore in piedi sul davanzale di una porta che spinge verso il muro la attraversa. */
+function doorCheck(s: GameState, input: Input): void {
+  const p = s.player;
+  if (p.dead > 0 || !p.grounded) return;
+  for (const d of s.level.doors) {
+    const spinge = d.side === 'sx' ? input.left && p.x <= WALL_L : input.right && p.x >= WALL_R;
+    if (spinge && p.y + ENT === (d.row + 3) * TILE) {
+      enterRoom(s, d);
+      return;
+    }
+  }
+}
+
+/** Lo schema è finito solo quando tutte le stanze sono vuote, non solo quella corrente. */
+function tuttoVuoto(s: GameState): boolean {
+  if (s.enemies.length > 0 || s.bubbles.some((b) => b.trapped)) return false;
+  return s.rooms.every((r, i) => i === s.room || (r.enemies.length === 0 && !r.bubbles.some((b) => b.trapped)));
 }
 
 function respawn(s: GameState): void {
@@ -196,10 +274,34 @@ function respawn(s: GameState): void {
 
 // ---------------------------------------------------------------- fisica
 
-function footSolid(grid: readonly string[], x: number, row: number): boolean {
+/**
+ * Atterraggio (SR-ONEWAY, regola 3): ci si posa su una pila o su un ripiano, di qualunque altezza e
+ * tipo, solo se scendendo sopra c'è spazio per tutto il corpo. Serve (a) un tassello sotto almeno un
+ * piede e (b) nessun tassello nelle due righe sopra, su tutte le colonne occupate dal corpo.
+ * Così non ci si ferma a metà di una massa, né con mezzo corpo dentro un blocco accanto.
+ */
+/** Un tassello sotto almeno un piede, senza chiedere spazio sopra: per chi è già appoggiato. */
+function supportAt(grid: readonly string[], x: number, row: number): boolean {
   const cl = Math.floor((x + 3 * SUB) / TILE);
   const cr = Math.floor((x + 12 * SUB) / TILE);
   return solidAt(grid, cl, row) || solidAt(grid, cr, row);
+}
+
+function footSolid(grid: readonly string[], x: number, row: number): boolean {
+  const cl = Math.floor((x + 3 * SUB) / TILE);
+  const cr = Math.floor((x + 12 * SUB) / TILE);
+  if (!solidAt(grid, cl, row) && !solidAt(grid, cr, row)) return false;
+  return spaceAbove(grid, x, row);
+}
+
+/** Le due righe sopra la superficie sono libere su tutta la larghezza del corpo. */
+function spaceAbove(grid: readonly string[], x: number, row: number): boolean {
+  const c0 = Math.floor((x + 2 * SUB) / TILE);
+  const c1 = Math.floor((x + ENT - 3 * SUB) / TILE);
+  for (let c = c0; c <= c1; c++) {
+    if (solidAt(grid, c, row - 1) || solidAt(grid, c, row - 2)) return false;
+  }
+  return true;
 }
 
 /**
@@ -210,29 +312,24 @@ function footSolid(grid: readonly string[], x: number, row: number): boolean {
 function moveVertical(b: Body, grid: readonly string[]): void {
   const prevBottom = b.y + ENT;
   let ny = b.y + b.vy;
+  // chi era già appoggiato su questa stessa superficie ci resta: la regola dello spazio vale per
+  // l'atterraggio in discesa, non per chi cammina sotto una sporgenza (SR-ONEWAY, regola 3)
+  const giaAppoggiato = b.grounded;
   b.grounded = false;
   if (b.vy >= 0) {
     const newBottom = ny + ENT;
     const row = Math.floor(newBottom / TILE);
     const top = row * TILE;
-    if (prevBottom <= top && newBottom >= top && footSolid(grid, b.x, row)) {
+    const regge = giaAppoggiato && prevBottom === top ? supportAt(grid, b.x, row) : footSolid(grid, b.x, row);
+    if (prevBottom <= top && newBottom >= top && regge) {
       ny = top - ENT;
       b.vy = 0;
       b.grounded = true;
     }
-  } else {
-    // salendo, un blocco pieno ferma la testa (i ripiani invece si attraversano dal basso)
-    const row = Math.floor(ny / TILE);
-    const cl = Math.floor((b.x + 3 * SUB) / TILE);
-    const cr = Math.floor((b.x + 12 * SUB) / TILE);
-    if (blockAt(grid, cl, row) || blockAt(grid, cr, row)) {
-      ny = (row + 1) * TILE;
-      b.vy = 0;
-    }
-    if (ny < TOP_Y) {
-      ny = TOP_Y;
-      b.vy = 0;
-    }
+  } else if (ny < TOP_Y) {
+    // salendo nulla ferma la testa, blocchi compresi: nel genere si sale attraverso tutto (SR-ONEWAY)
+    ny = TOP_Y;
+    b.vy = 0;
   }
   b.y = ny;
   if (b.y >= FIELD_H) b.y -= FIELD_H + ENT;
@@ -356,6 +453,7 @@ function updatePlayer(s: GameState, input: Input, pressedJump: boolean, pressedF
 // ---------------------------------------------------------------- bolle
 
 function trapLimit(b: Bubble): number {
+  if (b.trapped?.kind === 'popper') return T.TRAP_TIME_POPPER;
   return b.trapped?.angry ? T.TRAP_TIME_ANGRY : T.TRAP_TIME;
 }
 
@@ -417,6 +515,14 @@ function updateBubbles(s: GameState): void {
         const e = makeEnemy(s, b.trapped.kind, b.x, b.y, true);
         e.facing = s.player.x >= e.x ? 1 : -1;
         s.enemies.push(e);
+        // il Chicco che sfugge si raddoppia, finché c'è posto a schermo (SR-POPPER)
+        if (b.trapped.kind === 'popper' && s.enemies.length < MAX_ENEMIES) {
+          const gemello = makeEnemy(s, 'popper', clampX(b.x + (e.facing === 1 ? -1 : 1) * 10 * SUB), b.y, true);
+          gemello.facing = e.facing === 1 ? -1 : 1;
+          gemello.vy = JUMP_V / 2;
+          s.enemies.push(gemello);
+          emit(s, 'split');
+        }
         s.bubbles.splice(i, 1);
         emit(s, 'escape');
       }
@@ -526,6 +632,7 @@ function updateWater(s: GameState, pressedJump: boolean): void {
   const p = s.player;
   if (pressedJump) p.waterFree = WATER_FREE;
   else if (p.waterFree > 0) p.waterFree -= 1;
+  if (s.level.palestra) return;
 
   // cadenza regolare, ma solo dopo l'attesa dichiarata dallo schema
   const atteso = s.levelTick - s.level.waterAfter;
@@ -704,7 +811,9 @@ function updateEnemy(s: GameState, e: Enemy): void {
   const grid = s.level.grid;
   const alive = p.dead === 0;
   switch (e.kind) {
-    case 'walker': {
+    // il Chicco cammina come la Molla: la sua particolarità è nella bolla (SR-POPPER)
+    case 'walker':
+    case 'popper': {
       if (e.timer > 0) e.timer -= 1;
       if (e.grounded) {
         if (alive && randInt(s, 120) === 0) e.facing = towardPlayer(s, e);
@@ -876,6 +985,8 @@ function updateWorld(
   s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean, pressedShield: boolean,
 ): void {
   updatePlayer(s, input, pressedJump, pressedFire);
+  doorCheck(s, input);
+  if (s.transit) return; // appena passati per una porta: la stanza nuova parte dal prossimo tick
   if (pressedShield) activateShield(s);
   else if (s.player.shieldTicks > 0) shieldSweep(s);
   updateBubbles(s);
@@ -992,17 +1103,18 @@ function makeAllAngry(s: GameState): void {
 
 function levelRules(s: GameState): void {
   s.levelTick += 1;
-  if (!s.hurry && s.levelTick >= T.HURRY) {
+  // la palestra è un banco di prova: niente pressione di tempo (SR-GYM)
+  if (!s.hurry && !s.level.palestra && s.levelTick >= T.HURRY) {
     s.hurry = true;
     makeAllAngry(s);
     popup(s, CENTER_X - 8 * SUB, 96 * SUB, 'SBRIGATI!');
     emit(s, 'hurry');
   }
   if (s.levelTick === T.POWER_SPAWN) spawnPowerUp(s, null);
-  if (s.levelTick >= T.STORM && s.storm === null && s.player.dead === 0) {
+  if (!s.level.palestra && s.levelTick >= T.STORM && s.storm === null && s.player.dead === 0) {
     s.storm = { x: CENTER_X, y: -ENT };
   }
-  if (s.enemies.length === 0 && !s.bubbles.some((b) => b.trapped)) {
+  if (!s.level.palestra && tuttoVuoto(s)) {
     s.mode = 'clear';
     s.modeTimer = T.CLEAR;
     s.storm = null;
@@ -1021,6 +1133,14 @@ export function step(s: GameState, input: Input): void {
     if (input.jump && !s.prevInput.jump) devMoveCursor(s, -4);
     if (input.shield && !s.prevInput.shield) devMoveCursor(s, 4);
     if (input.fire && !s.prevInput.fire) devConfirmSelect(s);
+    s.prevInput = { ...input };
+    s.tick += 1;
+    return;
+  }
+  if (s.transit) {
+    // passaggio fra stanze: tutto fermo, cronometro compreso, finché la transizione non finisce
+    s.transit.t -= 1;
+    if (s.transit.t <= 0) s.transit = null;
     s.prevInput = { ...input };
     s.tick += 1;
     return;
@@ -1213,11 +1333,29 @@ export function devClearEnemies(s: GameState): void {
   s.seeds = [];
 }
 
+/** Apre la palestra (SR-GYM): schema di prova fuori campagna, solo coi comandi di sviluppo. */
+export function devGoToGym(s: GameState): void {
+  if (!s.dev.enabled) return;
+  if (s.mode === 'title') startGame(s, 'classic');
+  devTouch(s);
+  s.dev.select = false;
+  startRooms(s, parseRooms(PALESTRA));
+}
+
+/** Accende o spegne la notte sullo schema corrente, tutte le stanze (solo presentazione). */
+export function devToggleNight(s: GameState): void {
+  if (!s.dev.enabled) return;
+  const notte = !s.level.notte;
+  s.level = { ...s.level, notte };
+  s.rooms = s.rooms.map((r, i) => (i === s.room ? { ...r, level: s.level } : { ...r, level: { ...r.level, notte } }));
+}
+
 /** Ricarica il livello corrente da capo. */
 export function devRestart(s: GameState): void {
   if (!s.dev.enabled) return;
   devTouch(s);
-  loadLevel(s, s.levelIndex);
+  if (s.level.palestra) startRooms(s, parseRooms(PALESTRA));
+  else loadLevel(s, s.levelIndex);
 }
 
 /** Fa comparire un power-up (ciclando i tipi) sul giocatore. */

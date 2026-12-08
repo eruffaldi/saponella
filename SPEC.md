@@ -1,7 +1,7 @@
-# SPEC — Saponella v1.10.0
+# SPEC — Saponella v1.17.1
 
 Specifica dei requisiti, tracciabilità verso i test e analisi dei rischi.
-Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **111/111 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 51 difetti iniettati in totale, 51 intercettati (2 al primo giro erano sopravvissuti e hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06).
+Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **145/145 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 85 difetti iniettati in totale, 85 intercettati (2 al primo giro erano sopravvissuti e hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06).
 
 ## 1. Requisiti utente (UR)
 
@@ -24,6 +24,16 @@ Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **111/11
 | UR-17 | Un unico elenco di schemi, ordinato per difficoltà. *(v1.7)* |
 | UR-18 | Tre schemi "traguardo" più ampi, come i livelli-pietra miliare del genere. *(v1.7)* |
 | UR-20 | Uno schema d'apertura a ripiani, sul modello di un livello iniziale del genere: quattro ripiani della stessa larghezza, doppio accesso sopra e sotto. *(v1.8, rifatto in v1.9)* |
+| UR-33 | Modalità notte per alcuni schemi: buio, con luce attorno al personaggio e attorno alle bolle, che svanisce nel tempo. *(v1.17)* |
+| UR-31 | Uno schema di prova (palestra), raggiungibile dalla modalità sviluppatore, per provare movimenti e salti. *(v1.16)* |
+| UR-32 | Schemi a più stanze collegate da porte nei muri laterali, a una certa altezza. Solo il personaggio attraversa le porte, con una transizione visiva; lo stato di bolle e mostri della stanza lasciata resta congelato; il tempo dello schema è uno solo. *(v1.16)* |
+| UR-30 | Pile di tasselli (due o più, blocchi e ripiani): si attraversano saltando, e ci si atterra in cima solo se scendendo c'è spazio per il corpo. Vale per il giocatore e per i mostri. *(v1.15.1)* |
+| UR-29 | Come nel genere, dal basso si sale attraverso qualunque ripiano per raggiungere il livello superiore. *(v1.15)* |
+| UR-27 | Un nemico che resta poco nella bolla e, se ne esce, si raddoppia. *(v1.14)* |
+| UR-28 | Uno schema con una parola scritta in blocchi, una fila di pioli e una vasca piena di nemici. *(v1.14)* |
+| UR-26 | Un secondo backend grafico ispirato all'ASCII art e a Matrix, con gli stessi schemi e lo stesso gioco. *(v1.13)* |
+| UR-25 | Uno schema a forma di mostro, sul modello dei livelli-scultura del genere, usando la silhouette di un mostro di Saponella. *(v1.12)* |
+| UR-24 | Schema a piramide con la punta in alto al centro, giocatore in basso a sinistra, mostri sui gradoni laterali trattenuti da blocchi, e acqua che scende da aperture nel soffitto solo dopo un po'. *(v1.11)* |
 | UR-23 | Blocchi agli estremi dei ripiani del primo schema: i camminatori rimbalzano senza cadere, e salirci è più difficile. *(v1.10)* |
 | UR-21 | I camminatori accelerano col passare del tempo e tentano sempre più spesso di saltare fra i ripiani. *(v1.9)* |
 | UR-22 | Bolle d'acqua che salgono dal basso: rotte liberano un fiotto che scorre, travolge i nemici lasciando diamanti e trascina anche il giocatore, che si libera saltando. *(v1.9)* |
@@ -49,13 +59,23 @@ Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **111/11
 | SR-BOUNCE | Rimbalzo sulle bolle come meccanica di movimento: finestra di contatto più larga dello scoppio, buffer di pressione, grazia post-rimbalzo per scalare più bolle. | UR-08 |
 | SR-GEN | Modalità CASUALE: schemi infiniti deterministici dal seme di partita, in quattro famiglie (lettera, specchio, gradinata, arcipelago), ognuno validato prima dell'uso. | UR-09 |
 | SR-REACH | Modello di raggiungibilità costruito sulle costanti di fisica reali; nessuno schema viene proposto se contiene posizioni irraggiungibili. | UR-09 |
-| SR-BLOCK | Nuovo tipo di tassello 'B', pieno in tutte le direzioni: ferma il movimento laterale e quello verso l'alto, mentre i ripiani '#' restano attraversabili di lato e dal basso. Ci si può stare sopra e scavalcarlo con un salto. | UR-23 |
+| SR-ONEWAY | **Regola di collisione dei tasselli.** (1) *Da sotto* non collide nessun tassello, né ripiano `#` né blocco `B`: saltando si sale sempre attraverso, anche attraverso pile di qualunque altezza. (2) *Di lato* collidono solo i muri esterni e i blocchi `B`; i ripiani `#` no. (3) *Da sopra* ci si posa in cima a una pila o a un ripiano — di qualunque altezza e tipo — **solo se scendendo sopra c'è spazio per tutto il corpo**: un tassello sotto almeno un piede e nessun tassello nelle due righe sopra, su tutte le colonne occupate dal corpo. Altrimenti si continua a cadere. La regola vale per l'**atterraggio in discesa**: chi è già appoggiato su una superficie ci resta anche passando sotto una sporgenza bassa. Vale per giocatore, mostri, bonus e power-up (stessa fisica); il modello di raggiungibilità usa la stessa definizione di posizione valida. | UR-29, UR-30 |
+| SR-ROOMS | **Schemi a più stanze.** Ogni stanza è una mappa completa con il suo punto di ripartenza. Le porte sono aperture alte tre tasselli nei muri laterali, con un davanzale sotto; ogni porta ha la sua porta di ritorno sul lato opposto della stanza collegata (verificato dal parser). Si passa stando in piedi sul davanzale e spingendo verso il muro; **solo il giocatore** attraversa, mostri, bolle e oggetti si fermano al muro. Il passaggio dura T.DOOR tick con un sipario che si ritira nel verso del cammino, e intanto il mondo è fermo. La stanza lasciata resta **congelata** esattamente com'era; il cronometro dello schema è **unico** (SBRIGATI e tempesta valgono ovunque; la tempesta ricompare nella stanza nuova). Morendo si riparte nella stanza in cui si è. Lo schema si completa solo quando **tutte** le stanze sono vuote. | UR-32 |
+| SR-NIGHT | **Notte.** Proprietà di schema, solo di presentazione: la simulazione non la vede. Buio sopra la scena (sotto l'HUD e il sipario delle porte), con fori di luce sfumati: attorno alla rana, a raggio **costante** (lieve respiro; più stretto durante la morte); attorno a ogni bolla, con raggio proporzionale alla vita rimasta, quindi la luce **svanisce** man mano che la bolla invecchia. Per le bolle con un nemico dentro la vita è il tempo alla fuga (più breve per il Chicco): lo spegnersi è anche un avviso. Notturni in campagna: Nicchie, Camere, Cattedrale; nella casuale uno schema ogni cinque; coi comandi di sviluppo il tasto N accende e spegne la notte su qualunque schema. La notte aggiunge NIGHT_DIFFICULTY alla difficoltà dello schema. Stessa resa nei due backend (velo blu nel pixel, verde nel Matrix). | UR-33 |
+| SR-GYM | **Palestra.** Schema di due stanze fuori dalla campagna, aperto solo coi comandi di sviluppo (tasto 0 o pulsante GYM). Non si completa mai e non mette fretta (niente SBRIGATI, tempesta né acqua). Stanza 1: ripiani a 2, 3, 4, 5 e 6 righe dal pavimento (il 6 è fuori portata per costruzione), ripiano largo da attraversare dal basso, pila di 2 blocchi con spazio sopra e pila di 3 ripiani senza, varco nel pavimento per il wrap, porta a destra. Stanza 2: fossi di 2, 3, 4 e 5 colonne e un recinto con due camminatori per bolle e scudo, porta a sinistra. | UR-31 |
+| SR-POPPER | Chicco: cammina come la Molla, resta nella bolla TRAP_TIME_POPPER (3 s invece di 8) e, se sfugge, ne esce in due, arrabbiati e in direzioni opposte. Il raddoppio si ferma a MAX_ENEMIES nemici a schermo. | UR-27 |
+| SR-MAIS | Schema "Mais": la parola MAIS in blocchi col font 5×7 del gioco, una fila di pioli, una vasca con pareti di blocchi e sei Chicchi, gradini a destra. Pavimento e soffitto senza varchi: nessuna scorciatoia col wrap sotto la vasca. | UR-28 |
+| SR-GFX | Due backend grafici con la stessa interfaccia `draw(stato, pausa)`: "pixel" (sprite) e "matrix" (caratteri su pioggia di glifi). Si cambiano in partita con T o col pulsante accanto a pausa e audio, e con `#matrix` nell'indirizzo si parte già in grafica Matrix. Nessuno dei due modifica lo stato; i testi a schermo condivisi stanno in un solo modulo. | UR-26 |
+| SR-STATUA | Lo schema "Statua" è la silhouette dello sprite dello Spettro, un tassello per pixel, in blocchi. Di lato non si attraversa; da sotto sì, ma è alta 13 righe e ci si posa solo sulle superfici (SR-ONEWAY), quindi la si scala dall'esterno lungo i ripiani laterali. Occhi e bocca restano cavi ma alti una riga. | UR-25 |
+| SR-REACH-BLK | Il modello di raggiungibilità scarta i salti il cui corridoio contiene un blocco pieno (chiude RISK-45). | UR-25 |
+| SR-WATER-SRC | Ogni schema dichiara da dove entra l'acqua ('sotto' dal pavimento, 'sopra' dal soffitto) e dopo quanti tick arriva la prima bolla. Dall'alto le bolle preferiscono le aperture dedicate del soffitto, cioè quelle che il pavimento non ha. | UR-24 |
+| SR-BLOCK | Tipo di tassello `B`: ferma il movimento **laterale** (tiene i mostri nel loro tratto) ed è una superficie d'appoggio, ma come ogni tassello **si attraversa dal basso** (SR-ONEWAY). Fino alla v1.14 fermava anche verso l'alto: ribaltato in v1.15, vedi DEC-60. | UR-23 |
 | SR-RAMP | La velocità dei nemici cresce del 10% ogni RAMP_STEP fino a +50%, e con essa la frequenza dei tentativi di salto: la pressione aumenta anche prima di SBRIGATI. | UR-21 |
 | SR-WATER | Bolle d'acqua che entrano da un varco del pavimento e salgono; al contatto col giocatore si rompono in un fiotto di gocce che scorre sui ripiani, cade dai bordi, travolge i nemici (che lasciano un diamante) e trascina il giocatore finché non salta. | UR-22 |
 | SR-CAMP | Campagna unica: i 6 livelli iniziali più i 15 schemi in un solo elenco, ordinato per difficoltà crescente da una metrica esplicita (pericolosità dei nemici + quanto lo schema è stretto). Le modalità diventano CAMPAGNA e CASUALE. | UR-17, UR-18 |
 | SR-SETTLE | All'ingresso in uno schema i nemici entrano dall'alto, si posano e restano inerti per T.SETTLE: non inseguono e non feriscono, ma si possono già imbottigliare. | UR-19 |
 | SR-DEV-TOUCH | Attivazione dei comandi di sviluppo da touch: pulsante DEV fra le icone di servizio (pausa, audio), che accende e spegne. | UR-16 |
-| SR-UI | Fila dei comandi a larghezze frazionarie (mai assolute), con i tre comandi di gioco in primo piano e audio/pausa come icone fuori dalla fila. | UR-14 |
+| SR-UI | Controlli touch a larghezze frazionarie, mai assolute. A sinistra la croce direzionale con frecce grandi (34–52 px); a destra le azioni **a triangolo**: SCUDO sopra, SALTO e BOLLA sotto, in una griglia a due colonne. Audio, pausa, grafica e DEV sono icone fuori dalla fila. | UR-14 |
 | SR-SCH-POCKET | Il modello distingue zona raggiungibile a salti, camere (solo con le bolle) e trappole. Le camere sono ammesse; le trappole — posizioni da cui non si torna allo spawn — no, e non ci si può far comparire giocatore o nemici. | UR-15 |
 | SR-SCH | Terza modalità SCHEMI: 12 livelli disegnati a mano, giocati in fila fino alla vittoria, selezionabili dal titolo. | UR-12 |
 | SR-SEL | Selettore di livello nei comandi di sviluppo: elenco con nomi, navigabile da tastiera e da touch, che carica la voce scelta e congela il gioco mentre è aperto. | UR-13 |
@@ -126,14 +146,48 @@ Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **111/11
 | SSR-GEN-04 | Compaiono tutte e quattro le famiglie | `SSR-GEN-04` |
 | SSR-GAME-06 | Nel titolo ← → cambiano modalità; CASUALE prosegue senza fine | `SSR-GAME-06` |
 | SSR-DEV-11 | Nel file impacchettato: il pulsante DEV accende e spegne, fa comparire la barra e la scelta del livello funziona | `SSR-DEV-11` |
-| SSR-UI-01 | I tre comandi di gioco nella fila, audio/pausa fuori; colonne e pulsanti a frazione, nessuna larghezza fissa in vw | `SSR-UI-01` |
+| SSR-UI-01 | Comandi di gioco nella fila, audio/pausa fuori; colonne frazionarie, azioni a triangolo (SCUDO sopra), pulsanti larghi quanto la colonna, frecce della croce ≥ 30 px, nessuna larghezza fissa in vw | `SSR-UI-01` |
 | SSR-SCH-06 | Almeno uno schema ha una camera raggiungibile solo con le bolle | `SSR-SCH-06` |
 | SSR-REACH-04 | Il modello riconosce una camera senza uscita (livello campione difettoso) | `SSR-REACH-04` |
-| SSR-SCH-01 | Diciassette schemi, nomi distinti, struttura valida, varchi del pavimento coperti dal soffitto | `SSR-SCH-01` |
+| SSR-SCH-01 | Diciotto schemi, nomi distinti, struttura valida, varchi del pavimento coperti dal soffitto | `SSR-SCH-01` |
+| SSR-NIGHT-01 | Di giorno nessuna luce; di notte luce della rana costante anche dopo 5000 tick, e una luce per bolla | `SSR-NIGHT-01` |
+| SSR-NIGHT-02 | La luce di una bolla decresce con l'età e si spegne a fine vita; con un nemico dentro segue il tempo alla fuga | `SSR-NIGHT-02` |
+| SSR-NIGHT-03 | La partita è identica di giorno e di notte, disegnando nel frattempo | `SSR-NIGHT-03` |
+| SSR-NIGHT-04 | Il backend Matrix stende il buio e apre esattamente un foro per luce | `SSR-NIGHT-04` |
+| SSR-NIGHT-05 | Almeno tre schemi notturni in campagna, con il loro peso sulla difficoltà; nella casuale notte ogni cinque | `SSR-NIGHT-05` |
+| SSR-NIGHT-06 | Il tasto N (solo coi comandi attivi) accende e spegne la notte in tutte le stanze | `SSR-NIGHT-06` |
+| SSR-ROOM-01 | Le porte aprono il muro per tre righe e solo lì; porta senza ritorno o verso una stanza inesistente rifiutata | `SSR-ROOM-01` |
+| SSR-ROOM-02 | Dal davanzale spingendo si passa nella stanza accanto, arrivando alla porta opposta rivolti verso l'interno; durante il passaggio mondo e cronometro sono fermi; si torna dalla stessa porta | `SSR-ROOM-02` |
+| SSR-ROOM-03 | Mostri e bolle non attraversano le porte | `SSR-ROOM-03` |
+| SSR-ROOM-04 | La stanza lasciata è ritrovata identica dopo 400 tick altrove | `SSR-ROOM-04` |
+| SSR-ROOM-05 | Cronometro unico (SBRIGATI scatta in un'altra stanza); completamento solo con tutte le stanze vuote | `SSR-ROOM-05` |
+| SSR-ROOM-06 | Ogni stanza di ogni schema multi-stanza, palestra compresa: nessuna trappola e davanzali raggiungibili | `SSR-ROOM-06` |
+| SSR-ROOM-07 | Morendo in una stanza si riparte in quella stanza | `SSR-ROOM-07` |
+| SSR-GYM-01 | Palestra solo coi comandi attivi, fuori campagna, senza completamento, SBRIGATI né tempesta | `SSR-GYM-01` |
+| SSR-GYM-02 | Scala delle altezze: dal pavimento si sale fino a 5 righe, a 6 no (fisica reale) | `SSR-GYM-02` |
+| SSR-POP-01 | Il Chicco esce dalla bolla prima di qualunque altro nemico | `SSR-POP-01` |
+| SSR-POP-02 | Sfuggendo si raddoppia: due Chicchi arrabbiati, versi opposti, suono dedicato | `SSR-POP-02` |
+| SSR-POP-03 | Scoppiato in tempo muore normalmente, senza raddoppio | `SSR-POP-03` |
+| SSR-POP-04 | Al tetto di nemici a schermo il raddoppio non avviene | `SSR-POP-04` |
+| SSR-MAIS-02 | Nessun varco nel pavimento sotto la vasca; il fondo della vasca è un ripiano e ci si sale da sotto, come nel genere | `SSR-MAIS-02` |
+| SSR-MAIS-01 | Lettere conformi al font, pioli, vasca con ≥6 Chicchi fra pareti di blocchi, nessuna trappola | `SSR-MAIS-01` |
+| SSR-GFX-01 | Tabelle esaustive: ASCII art 2×2 per ogni nemico, un glifo per ogni oggetto e power-up; nemici distinguibili | `SSR-GFX-01` |
+| SSR-GFX-02 | Il backend Matrix disegna ogni tipo di entità e non modifica lo stato | `SSR-GFX-02` |
+| SSR-GFX-03 | Disegno deterministico: stesso stato, stesse chiamate; pioggia funzione pura; niente `Math.random` nel codice | `SSR-GFX-03` |
+| SSR-GFX-04 | Stessi schemi e stesso gioco: 900 tick con gli stessi input danno lo stesso stato con o senza il backend Matrix | `SSR-GFX-04` |
+| SSR-GFX-05 | Nel file impacchettato T e il pulsante cambiano grafica senza fermare il gioco; `#matrix` parte già così | `SSR-GFX-05` |
+| SSR-STA-01 | Ogni pixel di corpo dello sprite dello Spettro è un blocco della Statua; nessuna camera, nessuna trappola | `SSR-STA-01` |
+| SSR-BLK-05 | Il modello nega un salto entro portata se un muro di blocchi è nel mezzo, e lo ammette togliendo il muro | `SSR-BLK-05` |
+| SSR-WAT-06 | Nella Piramide l'acqua arriva solo dopo l'attesa dichiarata, entra da un'apertura del solo soffitto e scende | `SSR-WAT-06` |
+| SSR-PIR-01 | Gradoni via via più larghi e centrati, blocchi a entrambe le estremità, giocatore in basso a sinistra, mostri su entrambi i lati | `SSR-PIR-01` |
 | SSR-BLK-01 | Ogni ripiano del primo schema ha due blocchi, uno per estremo, alti due tasselli | `SSR-BLK-01` |
 | SSR-BLK-02 | Un camminatore rimbalza fra i blocchi e non lascia mai il proprio ripiano (900 tick) | `SSR-BLK-02` |
 | SSR-BLK-03 | Il blocco ferma il giocatore di lato; saltandoci sopra lo si scavalca | `SSR-BLK-03` |
-| SSR-BLK-04 | Da sotto il blocco non si attraversa, a differenza dei ripiani | `SSR-BLK-04` |
+| SSR-BLK-04 | Il blocco si attraversa dal basso come ogni tassello (era l'opposto fino alla v1.14) | `SSR-BLK-04` |
+| SSR-BLK-06 | Modello e fisica concordano: si sale attraverso un ripiano di blocchi e ci si posa sopra | `SSR-BLK-06` |
+| SSR-ONE-02 | Pile di `#` e di `B` alte 2 e 3: in discesa ci si posa in cima se c'è spazio, non ci si posa se resta una riga sola, né con mezza sagoma dentro un blocco accanto | `SSR-ONE-02` |
+| SSR-ONE-03 | Chi è già appoggiato resta sul pavimento camminando sotto una sporgenza a due righe | `SSR-ONE-03` |
+| SSR-ONE-01 | Ci si posa solo sulle superfici: salendo dentro una massa di `#` o di `B` alta quattro righe non ci si ferma negli strati interni | `SSR-ONE-01` |
 | SSR-WAT-01 | La bolla d'acqua compare a cadenza, entra da un varco del pavimento, sale e se non viene rotta esce dall'alto | `SSR-WAT-01` |
 | SSR-WAT-02 | Al contatto si rompe in WATER_DROPS gocce che scorrono e cadono dai bordi | `SSR-WAT-02` |
 | SSR-WAT-03 | Il fiotto travolge i nemici, che lasciano un diamante, con punti | `SSR-WAT-03` |
@@ -212,7 +266,26 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | RISK-25 | Record falsato da una partita giocata con i comandi | SR-DEV-SAFE | 2 | 4 | 3 | 24 | Ogni comando che altera l'andamento marca la partita, che viene esclusa; badge DEV a schermo | 2·1·1 = 2 |
 | RISK-26 | `startGame` azzera il marcatore ⇒ salto dal titolo non tracciato (trovato dai test) | SSR-DEV-10 | 2 | 4 | 4 | 32 | Ordine corretto: prima `startGame`, poi la marcatura | 2·1·1 = 2 |
 | RISK-32 | Schema con una zona da cui non si può più tornare indietro (livello bloccato) | SR-SCH-POCKET | 5 | 4 | 5 | 100 | Controllo sul grafo inverso: ogni posizione deve poter tornare allo spawn. Ha trovato un difetto reale in tutti gli schemi a piattaforme da muro a pozzo, corretto con corsie di discesa laterali | 5·1·1 = 5 |
-| RISK-45 | Il modello di raggiungibilità ignora i blocchi nelle traiettorie di salto | SR-BLOCK, SR-REACH | 3 | 2 | 4 | 24 | I blocchi escludono le posizioni che occupano (entrano in `solidAt`), quindi camminate e appoggi sono corretti; restano ottimistici solo i salti che sfiorano un blocco. Oggi i blocchi stanno agli estremi dei ripiani, dove non intercettano traiettorie utili | aperto: da chiudere se i blocchi verranno usati al centro di uno schema |
+| RISK-45 | Il modello di raggiungibilità ignora i blocchi nelle traiettorie di salto | SR-BLOCK, SR-REACH | 3 | 2 | 4 | 24 | Chiuso in v1.12: il salto viene scartato se il corridoio fra partenza e arrivo contiene un blocco. Stima prudente, che può negare qualche arco che aggira il blocco; verificato da SSR-BLK-05 con controprova senza muro | 3·1·1 = 3 |
+| RISK-59 | Atterraggio con mezzo corpo dentro un blocco: lo spazio era controllato solo sulla colonna del piede d'appoggio | SR-ONEWAY | 3 | 3 | 4 | 36 | Spazio controllato su tutte le colonne del corpo; il primo test scritto per questo caso passava per il motivo sbagliato (l'entità si posava sull'ostacolo prima di arrivare alla pila) ed è stato riscritto sullo scenario reale del salto da sotto | 3·1·1 = 3 |
+| RISK-64 | Notte troppo buia su schermi poco luminosi o al sole | SR-NIGHT | 2 | 3 | 4 | 24 | Velo al 94%, non al 100%: le sagome restano appena intuibili; costante DARKNESS isolata | aperto: da tarare sul telefono |
+| RISK-65 | Il velo notturno costa troppo su dispositivi lenti | SR-NIGHT | 2 | 2 | 3 | 12 | Una sola tela d'appoggio riusata, un riempimento e una sfumatura per luce | aperto: da misurare su dispositivo |
+| RISK-60 | Sotto una sporgenza bassa si cadeva attraverso il pavimento (regola dello spazio applicata anche a chi era già appoggiato) | SR-ONEWAY | 4 | 3 | 3 | 36 | Trovato dalla palestra appena costruita; la regola dello spazio vale solo per l'atterraggio in discesa. Coperto da SSR-ONE-03 e SSR-GYM-02 | 4·1·1 = 4 |
+| RISK-61 | Schema multi-stanza completato lasciando nemici in un'altra stanza | SR-ROOMS | 4 | 3 | 2 | 24 | Il controllo scorre tutte le stanze; SSR-ROOM-05 e il test di campagna svuotano esplicitamente tutte le stanze | 4·1·1 = 4 |
+| RISK-62 | Rientro immediato nella porta appena attraversata | SR-ROOMS | 2 | 3 | 2 | 12 | Si arriva sul lato opposto: il tasto ancora premuto spinge verso l'interno, non verso la porta | 2·1·1 = 2 |
+| RISK-63 | Frecce delle porte disegnate con caratteri assenti in alcuni font | SR-ROOMS | 1 | 3 | 2 | 6 | Nel backend a pixel sono triangoli vettoriali; nel Matrix `<` e `>`, sempre presenti | 1·1·1 = 1 |
+| RISK-56 | Scorciatoia sotto la vasca di Mais: il varco nel pavimento permetteva di rientrare dall'alto proprio sopra i Chicchi (segnalato giocando) | SR-MAIS | 2 | 5 | 3 | 30 | Varco eliminato, verificato da SSR-MAIS-02 | 2·1·1 = 2 |
+| RISK-57 | Regola di collisione non fedele al genere: blocchi pieni anche dal basso e appoggio a metà delle masse di tasselli (segnalato dal committente) | SR-ONEWAY | 3 | 5 | 3 | 45 | Regola scritta per esteso in SR-ONEWAY e applicata a fisica e modello; tre test e tre mutanti la coprono. L'appoggio a metà delle masse era un difetto latente anche dei ripiani `#`, emerso scrivendo SSR-ONE-01 | 3·1·1 = 3 |
+| RISK-58 | Richiesta interpretata oltre il dovuto: in v1.14.1 il fondo della vasca di Mais era stato chiuso anche da sotto, contro la regola del genere | processo | 2 | 3 | 3 | 18 | Ripristinato in v1.15. Quando una richiesta ammette due letture, prima di applicarle entrambe va chiesta conferma | aperto: disciplina di lavoro |
+| RISK-53 | Raddoppi a catena che riempiono lo schermo | SR-POPPER | 3 | 3 | 2 | 18 | Tetto MAX_ENEMIES; oltre, chi sfugge esce da solo. Verificato da SSR-POP-04 | 3·1·1 = 3 |
+| RISK-54 | Lettere di blocchi che creano sacche chiuse (controforme, rientranze contro il muro) | SR-MAIS | 3 | 4 | 2 | 24 | Il modello ha trovato una trappola nella S contro il muro e 35 posizioni solo-bolla; risolto alzando la parola, spostandola di una colonna e riducendo la controforma della A a fessura | 3·1·1 = 3 |
+| RISK-55 | Marcatore di nemico sbagliato in uno schema (lettera che indica un altro tipo) | SR-SCH | 2 | 3 | 3 | 18 | Trovato nella Statua: `e` è il Gommolo, non lo Spettro. Corretto; i test sui tipi presenti andrebbero estesi agli schemi con intenzioni dichiarate | aperto |
+| RISK-50 | Katakana della pioggia assenti su qualche dispositivo (quadratini al posto dei glifi) | SR-GFX | 1 | 2 | 3 | 6 | Font giapponesi richiesti esplicitamente per iOS, Android, Windows e Linux prima del monospazio; il difetto sarebbe solo estetico | aperto: resa verificata solo headless |
+| RISK-51 | Il backend Matrix pesa troppo sui telefoni (molti fillText per fotogramma) | SR-GFX | 2 | 3 | 3 | 18 | Schema disegnato una volta e messo in cache per livello; la pioggia disegna solo le scie (≤ 320 glifi) | aperto: da misurare su dispositivo |
+| RISK-52 | I due backend divergono nei testi (menu, pannello sviluppatore) | SR-GFX | 2 | 3 | 3 | 18 | Testi condivisi in `render/texts.ts`, usato da entrambi | 2·1·2 = 4 |
+| RISK-47 | Gradone che copre il pavimento da parete a parete: non si torna più giù | SR-SCH-POCKET | 4 | 4 | 4 | 64 | Trovato dal modello nella prima stesura della Piramide (72 posizioni senza ritorno); risolto lasciando corsie di discesa ai lati | 4·1·1 = 4 |
+| RISK-48 | Mostro che nasce dentro un blocco | SR-BLOCK | 3 | 3 | 2 | 18 | Le celle occupate dai blocchi non sono posizioni valide: i controlli sugli spawn lo colgono | 3·1·1 = 3 |
+| RISK-49 | SPEC incompleta consegnata: una sostituzione fallita a metà aveva scartato tutto il blocco della v1.11 | documentazione | 2 | 3 | 3 | 18 | Rilevato in v1.12 e riapplicato; le modifiche ai documenti ora sono applicate una alla volta, così un errore non annulla le altre | 2·1·2 = 4 |
 | RISK-46 | Un'entità incastrata in un blocco al cambio di direzione | SR-BLOCK | 3 | 2 | 2 | 12 | Il controllo laterale usa un margine sopra e sotto, così stare in piedi su un blocco non conta come collisione; SSR-BLK-02 verifica 900 tick di rimbalzi | 3·1·1 = 3 |
 | RISK-42 | Striscia di pavimento coperta da un ripiano solido dall'alto: irraggiungibile | SR-SCH-POCKET | 3 | 4 | 4 | 48 | Trovata dal modello nella prima stesura di Scaffali (9 posizioni); risolta col varco centrale nel ripiano più basso | 3·1·1 = 3 |
 | RISK-43 | L'acqua uccide i nemici in massa e svuota lo schema senza merito | SR-WATER | 2 | 3 | 3 | 18 | Una bolla ogni WATER_EVERY, al massimo WATER_MAX a schermo, il fiotto dura WATER_LIFE e va raggiunto e rotto di proposito | aperto: da tarare giocando |
@@ -260,6 +333,29 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | DEC-22 | Barra comandi touch oltre alla tastiera | presa | Il collaudo su telefono è proprio il caso in cui rigiocare tutto costa di più |
 | DEC-32 | Camere raggiungibili solo con le bolle ammesse, requisito 100%-a-salti abbandonato | presa | Come nell'originale: zone difficili in cui si entra rimbalzando sulle bolle. Il vincolo diventa "si deve poter uscire", non "si deve poter entrare saltando" |
 | DEC-33 | Il modello non prova a calcolare le scalate con le bolle | presa | Rimbalzando si guadagna quota quasi ovunque: il calcolo sarebbe banale e inutile. Meglio misurare ciò che distingue una camera da un livello rotto, cioè il ritorno |
+| DEC-62 | Il criterio d'atterraggio è lo spazio per il corpo, non l'altezza della pila | presa | Richiesta iniziale formulata sulle altezze ("2 o 3 blocchi impilati"); chiarita dal committente: vale per ogni altezza e ogni tassello, e conta lo spazio in discesa. Sostituisce il controllo per colonna di DEC-61 |
+| DEC-68 | La luce della rana è costante; svanisce solo quella delle bolle | presa, da confermare | La richiesta si presta a due letture. Con la luce della rana che si consuma lo schema diventerebbe ingiocabile col passare del tempo; così le bolle diventano lampade da tenere accese sparando |
+| DEC-69 | La notte è solo presentazione, non un parametro della simulazione | presa | Separazione `game/` → `render/` già in essere: la notte cambia cosa vedi, non cosa succede. Verificato da SSR-NIGHT-03 |
+| DEC-63 | La stanza corrente vive nei campi di sempre dello stato; le altre sono conservate a parte | presa | Tutta la simulazione esistente continua a lavorare su `s.enemies`, `s.bubbles`… senza sapere delle stanze: il passaggio salva e ricarica, e il congelamento è gratuito perché si simula solo la stanza corrente |
+| DEC-64 | Durante il passaggio si ferma anche il cronometro | presa | Il passaggio è una transizione visiva, non tempo di gioco: altrimenti SBRIGATI potrebbe scattare durante il sipario |
+| DEC-65 | Morendo si riparte nella stanza in cui si è, dal suo punto di ripartenza | presa | Tornare alla prima stanza costringerebbe a rifare il percorso a ogni vita persa |
+| DEC-66 | La palestra è fuori dalla campagna e dal selettore, raggiungibile solo coi comandi di sviluppo | presa | È uno strumento di prova: non deve comparire a chi gioca, né alterare l'ordinamento per difficoltà |
+| DEC-67 | Chi è già appoggiato non ricontrolla lo spazio | presa | Precisa DEC-62 secondo la formulazione del committente ("in fase discendente"); senza, il pavimento diventava attraversabile sotto ogni sporgenza |
+| DEC-60 | I blocchi fermano verso l'alto | **ribaltata** in v1.15 | Presa in v1.10 per rendere i blocchi "pieni". Contraria al genere, dove da sotto si sale attraverso tutto: ora i blocchi fermano solo di lato |
+| DEC-61 | Ci si posa solo su tasselli con due tasselli liberi sopra | presa | È la definizione di superficie che il modello usava già per le posizioni valide; applicarla anche alla fisica elimina l'appoggio a metà delle masse e fa coincidere fisica e modello |
+| DEC-59 | La difficoltà d'accesso di uno schema si misura come percorso minimo sul grafo del modello | presa | Rende verificabile un'impressione di gioco ("è troppo facile arrivarci") e impedisce che la scorciatoia torni con una modifica successiva |
+| DEC-57 | La parola dello schema è MAIS, non quella dell'immagine | presa | Si riprende l'idea della parola scritta in blocchi, non il testo; e il tema lega lo schema al nemico nuovo, il Chicco |
+| DEC-58 | Il Chicco condivide il movimento della Molla | presa | La sua identità sta nella bolla: tempo corto e raddoppio. Un movimento proprio in più avrebbe confuso ciò che lo distingue |
+| DEC-53 | Il backend Matrix è una classe parallela, non una modalità del backend a pixel | presa | La separazione `game/` → `render/` c'era già: un backend nuovo è un file nuovo, senza toccare la simulazione né il backend esistente |
+| DEC-54 | ASCII art 2×2 per le entità, sulla stessa griglia degli schemi | presa | Un carattere per tassello mantiene la leggibilità del livello e l'allineamento con la fisica; le entità occupano già 2×2 tasselli |
+| DEC-55 | Rosso per il pericolo, azzurro per gli stati freddi, oro per bonus e poteri | presa | In monocromia verde i nemici arrabbiati, storditi e i premi si confonderebbero; tre accenti bastano a distinguerli |
+| DEC-56 | La scelta del backend non si salva fra le sessioni | presa | Coerente con DEC-07 (niente storage del browser); `#matrix` nell'indirizzo copre il caso d'uso |
+| DEC-50 | La forma della Statua viene da uno sprite di Saponella, non dal livello dell'immagine | presa | Si riprende l'idea del livello-scultura, non il disegno: la sagoma è generata dallo sprite dello Spettro, quindi originale per costruzione |
+| DEC-51 | La statua è di blocchi, non di ripiani | presa, motivo rivisto in v1.15 | Motivo originale (non si attraversa dal basso) superato da SR-ONEWAY. Resta valido perché i blocchi fermano di lato: dai ripiani sui fianchi non ci si infila nella sagoma |
+| DEC-52 | Il corridoio dei salti è stimato per eccesso | presa | Meglio un salto negato in più, che si corregge aggiungendo un appiglio, che uno promesso attraverso un muro |
+| DEC-47 | La sorgente dell'acqua è una proprietà dello schema, non una costante globale | presa | Schemi diversi vogliono ritmi diversi: la Piramide riceve acqua dall'alto e solo dopo quindici secondi |
+| DEC-48 | Il soffitto può avere aperture che il pavimento non ha | presa | Il vincolo vero del wrap è che chi cade rientri: basta che ogni varco del pavimento sia aperto anche sopra |
+| DEC-49 | Nella Piramide i blocchi stanno all'estremità esterna dei gradoni | presa | All'estremità interna lasciavano ai mostri due sole caselle; all'esterno impediscono la discesa lasciando spazio per muoversi |
 | DEC-45 | Un tipo di tassello nuovo invece di trattare certi '#' come solidi | presa | La differenza fra ripiano attraversabile e blocco pieno è parte del livello, non una convenzione implicita: sta nella mappa ASCII, si vede a schermo ed entra nei controlli |
 | DEC-46 | Blocchi alti due tasselli | presa | Fermano i camminatori e ostacolano l'ingresso, ma restano scavalcabili con un salto pieno: un muro più alto renderebbe i ripiani irraggiungibili |
 | DEC-42 | Il ripiano più basso di Scaffali ha un varco centrale, gli altri tre no | presa | Serve a raggiungere la striscia centrale del pavimento: senza, resta chiusa sotto un ripiano solido dall'alto (RISK-42) |

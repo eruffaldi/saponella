@@ -5,25 +5,30 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { LEVELS, LevelError, blockAt, parseLevel, solidAt, type LevelDef } from '../game/levels';
+import { LEVELS, LevelError, blockAt, parseLevel, parseRooms, solidAt, type LevelDef } from '../game/levels';
 import { SCHEMI } from '../game/schemi';
+import { PALESTRA } from '../game/palestra';
 import type { ParsedLevel } from '../game/types';
-import { CAMPAGNA, CAMPAGNA_ENTRIES, difficulty } from '../game/campaign';
-import { pockets } from '../game/reach';
+import { CAMPAGNA, CAMPAGNA_ENTRIES, NIGHT_DIFFICULTY, difficulty, difficultyOf } from '../game/campaign';
+import { graph, pockets } from '../game/reach';
 import { JUMP_ROWS, jumpReach, unreachable } from '../game/reach';
 import { ALPHABET, FAMILIES, LETTERS, UNLOCK, enemyCount, generate } from '../game/generator';
 import {
-  devAddLife, devClearEnemies, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
+  devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel,
   NO_INPUT, POWER_SPEC, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
-  COLS, ENT, ENEMY_KINDS, JUMP_V, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
+  CENTER_X, COLS, ENT, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
 } from '../game/types';
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
+import {
+  ENEMY_ART, ITEM_GLYPH, MatrixRenderer, PLAYER_ART, POWER_GLYPH, STORM_ART, rainGlyph,
+} from '../render/matrix';
+import { BUBBLE_LIGHT, PLAYER_LIGHT, bubbleLife, nightLights } from '../render/night';
 import { SFX } from '../audio/sfx';
 import { ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
@@ -36,6 +41,16 @@ const inp = (p: Partial<Input> = {}): Input => ({ ...NO_INPUT, ...p });
 
 function run(s: GameState, n: number, input: Input = NO_INPUT): void {
   for (let i = 0; i < n; i++) step(s, input);
+}
+
+/** Toglie nemici e bolle occupate da tutte le stanze dello schema. */
+function svuotaTutto(s: GameState): void {
+  s.enemies = [];
+  s.bubbles = s.bubbles.filter((b) => !b.trapped);
+  for (const r of s.rooms) {
+    r.enemies = [];
+    r.bubbles = r.bubbles.filter((b) => !b.trapped);
+  }
 }
 
 /** Salta la fase d'ingresso: i nemici sono subito operativi. */
@@ -661,7 +676,7 @@ describe('Raggiungibilità', () => {
     const roofed = ledge.slice();
     put(roofed, 21, 17, 22); // tetto 3 righe sopra: fra l'apice del salto e la sporgenza
     const blocked = (grid: string[]): boolean =>
-      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0 })
+      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false })
         .some((sp) => sp.row === 22 && sp.col === 19);
     expect(blocked(ledge)).toBe(false); // senza tetto ci si arriva con un salto
     expect(blocked(roofed)).toBe(true); // con il tetto la discesa si fermerebbe sul tetto
@@ -987,9 +1002,9 @@ describe('Salto sulle bolle', () => {
 // ------------------------------------------------------------ schemi disegnati a mano
 
 describe('Schemi', () => {
-  it('SSR-SCH-01: diciassette schemi con nomi distinti e struttura valida', () => {
-    expect(SCHEMI).toHaveLength(17);
-    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(17);
+  it('SSR-SCH-01: venti schemi con nomi distinti e struttura valida', () => {
+    expect(SCHEMI).toHaveLength(20);
+    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(20);
     for (const def of SCHEMI) {
       const lv = parseLevel(def);
       expect(lv.grid).toHaveLength(ROWS);
@@ -1000,7 +1015,9 @@ describe('Schemi', () => {
       for (let c = 0; c < COLS; c++) {
         if (lv.grid[ROWS - 1]!.charAt(c) === '.') expect(lv.grid[0]!.charAt(c), `${def.name} colonna ${c}`).toBe('.');
       }
-      expect(lv.enemies.length).toBeGreaterThanOrEqual(4);
+      // nemici contati su tutte le stanze dello schema
+      const nemici = parseRooms(def).reduce((n, r) => n + r.enemies.length, 0);
+      expect(nemici, def.name).toBeGreaterThanOrEqual(4);
     }
   });
 
@@ -1079,7 +1096,7 @@ describe('Schemi', () => {
     expect(s.level.name).toBe(CAMPAGNA[0]!.name);
     for (let k = 1; k < CAMPAGNA.length; k++) {
       s.mode = 'play';
-      s.enemies = [];
+      svuotaTutto(s); // tutte le stanze: uno schema multi-stanza si chiude solo così
       s.bubbles = [];
       step(s, NO_INPUT);
       run(s, T.CLEAR);
@@ -1087,7 +1104,7 @@ describe('Schemi', () => {
       expect(s.level.name).toBe(CAMPAGNA[k]!.name);
     }
     s.mode = 'play';
-    s.enemies = [];
+    svuotaTutto(s); // tutte le stanze: uno schema multi-stanza si chiude solo così
     step(s, NO_INPUT);
     run(s, T.CLEAR);
     expect(s.mode).toBe('victory');
@@ -1119,6 +1136,283 @@ describe('Schemi', () => {
   });
 });
 
+// ------------------------------------------------------------ stanze e palestra
+
+describe('Stanze', () => {
+  /** Partita nello schema "Tre stanze", in gioco, nemici svegli. */
+  function treStanze(): GameState {
+    const s = playing(livello('Tre stanze'));
+    sveglia(s);
+    s.player.invuln = 1e9;
+    return s;
+  }
+
+  /** Mette il giocatore sul davanzale di una porta della stanza corrente e spinge verso il muro. */
+  function attraversa(s: GameState, lato: 'sx' | 'dx'): void {
+    const d = s.level.doors.find((x) => x.side === lato)!;
+    const p = s.player;
+    p.x = lato === 'sx' ? WALL_L : WALL_R;
+    p.y = (d.row + 3) * TILE - ENT;
+    p.vy = 0;
+    p.grounded = true;
+    step(s, inp(lato === 'sx' ? { left: true } : { right: true }));
+  }
+
+  it('SSR-ROOM-01: le porte aprono il muro e devono avere la porta di ritorno', () => {
+    const def = SCHEMI.find((d) => d.name === 'Tre stanze')!;
+    const stanze = parseRooms(def);
+    expect(stanze).toHaveLength(3);
+    for (const lv of stanze) {
+      for (const d of lv.doors) {
+        const cols = d.side === 'sx' ? [0, 1] : [COLS - 2, COLS - 1];
+        for (let r = d.row; r < d.row + 3; r++) for (const c of cols) expect(lv.grid[r]!.charAt(c), `apertura ${d.side} riga ${r}`).toBe('.');
+        // sopra e sotto l'apertura il muro resta
+        for (const c of cols) {
+          expect(lv.grid[d.row - 1]!.charAt(c)).toBe('#');
+          expect(lv.grid[d.row + 3]!.charAt(c)).toBe('#');
+        }
+      }
+    }
+    // porta senza ritorno o verso una stanza che non c'è: rifiutate
+    expect(() => parseRooms({ ...def, rooms: [{ ...def.rooms![0]!, doors: [] }, def.rooms![1]!] })).toThrow(LevelError);
+    expect(() => parseRooms({ ...def, doors: [{ side: 'dx', row: 10, to: 9 }] })).toThrow(LevelError);
+  });
+
+  it('SSR-ROOM-02: dal davanzale, spingendo contro il muro, si passa nella stanza accanto', () => {
+    const s = treStanze();
+    expect(s.room).toBe(0);
+    attraversa(s, 'dx');
+    expect(s.room).toBe(1);
+    expect(s.transit).not.toBeNull();
+    expect(s.events).toContain('door');
+    // si arriva alla porta opposta, in piedi sul davanzale, rivolti verso l'interno
+    const arrivo = s.level.doors.find((d) => d.side === 'sx' && d.to === 0)!;
+    expect(s.player.x).toBe(WALL_L);
+    expect(s.player.y).toBe((arrivo.row + 3) * TILE - ENT);
+    expect(s.player.facing).toBe(1);
+    // durante la transizione il mondo è fermo, cronometro compreso
+    const fermo = JSON.stringify({ e: s.enemies, t: s.levelTick, p: s.player });
+    run(s, T.DOOR - 1, inp({ right: true, jump: true }));
+    expect(JSON.stringify({ e: s.enemies, t: s.levelTick, p: s.player })).toBe(fermo);
+    run(s, 2);
+    expect(s.transit).toBeNull();
+    // e si torna indietro dalla stessa porta
+    attraversa(s, 'sx');
+    expect(s.room).toBe(0);
+  });
+
+  it('SSR-ROOM-03: solo il giocatore attraversa le porte, mostri e bolle restano nella stanza', () => {
+    const s = treStanze();
+    const d = s.level.doors.find((x) => x.side === 'dx')!;
+    const e = s.enemies.find((x) => x.kind === 'walker')!;
+    e.x = WALL_R - 8 * SUB;
+    e.y = (d.row + 3) * TILE - ENT;
+    e.facing = 1;
+    e.grounded = true;
+    run(s, 60);
+    expect(s.room).toBe(0);
+    expect(s.enemies).toContain(e);
+    expect(e.x).toBeLessThanOrEqual(WALL_R);
+    // la bolla, a parte (vicina al camminatore lo catturerebbe), si ferma al muro anche davanti alla porta
+    s.enemies = [];
+    const b = bubble(s, WALL_R - 4 * SUB, (d.row + 1) * TILE);
+    b.phase = 'shot';
+    b.vx = 72;
+    run(s, 30);
+    expect(s.room).toBe(0);
+    expect(b.x).toBeLessThanOrEqual(WALL_R);
+  });
+
+  it('SSR-ROOM-04: la stanza lasciata resta congelata: mostri e bolle ritrovati com\'erano', () => {
+    const s = treStanze();
+    bubble(s, 10 * TILE, 12 * TILE, { kind: 'walker', angry: false });
+    run(s, 30);
+    const prima = JSON.stringify({ e: s.enemies, b: s.bubbles });
+    attraversa(s, 'dx');
+    run(s, 400); // tempo che passa nella stanza 2
+    expect(JSON.stringify({ e: s.rooms[0]!.enemies, b: s.rooms[0]!.bubbles })).toBe(prima);
+    attraversa(s, 'sx');
+    expect(s.room).toBe(0);
+    expect(JSON.stringify({ e: s.enemies, b: s.bubbles })).toBe(prima);
+  });
+
+  it('SSR-ROOM-05: il tempo dello schema è uno, e si finisce solo con tutte le stanze vuote', () => {
+    const s = treStanze();
+    s.levelTick = T.HURRY - 50;
+    attraversa(s, 'dx');
+    run(s, T.DOOR + 60);
+    expect(s.levelTick).toBeGreaterThanOrEqual(T.HURRY);
+    expect(s.hurry, 'SBRIGATI scatta anche nella stanza 2').toBe(true);
+    // vuotare la stanza corrente non basta
+    s.enemies = [];
+    s.bubbles = [];
+    step(s, NO_INPUT);
+    expect(s.mode).toBe('play');
+    svuotaTutto(s);
+    step(s, NO_INPUT);
+    expect(s.mode).toBe('clear');
+  });
+
+  it('SSR-ROOM-06: ogni stanza di ogni schema è percorribile, porte comprese, senza trappole', () => {
+    for (const def of [...SCHEMI, PALESTRA].filter((d) => d.rooms?.length)) {
+      parseRooms(def).forEach((lv, i) => {
+        const r = pockets(lv);
+        expect(r.trapped, `${def.name} stanza ${i + 1}`).toEqual([]);
+        for (const d of lv.doors) {
+          const davanzale = { col: d.side === 'sx' ? 2 : COLS - 4, row: d.row + 1 };
+          expect(r.reachable.some((x) => x.col === davanzale.col && x.row === davanzale.row), `${def.name} stanza ${i + 1} porta ${d.side}`).toBe(true);
+        }
+      });
+    }
+  });
+
+  it('SSR-ROOM-07: morendo in una stanza si riparte in quella stanza', () => {
+    const s = treStanze();
+    attraversa(s, 'dx');
+    run(s, T.DOOR + 2);
+    sveglia(s); // appena entrati, i nemici della stanza sono nella fase d'ingresso: innocui
+    s.player.invuln = 0;
+    const e = s.enemies[0]!;
+    e.x = s.player.x;
+    e.y = s.player.y;
+    step(s, NO_INPUT);
+    expect(s.player.dead).toBeGreaterThan(0);
+    run(s, T.DEATH);
+    expect(s.room).toBe(1);
+    expect(s.player.x).toBe(s.level.player.col * TILE);
+  });
+
+  it('SSR-GYM-01: la palestra si apre solo dai comandi di sviluppo, è fuori campagna e non finisce', () => {
+    const s = playing();
+    devGoToGym(s);
+    expect(s.level.palestra).toBe(false); // comandi spenti: nessun effetto
+    devEnable(s, true);
+    devGoToGym(s);
+    expect(s.level.palestra).toBe(true);
+    expect(s.rooms).toHaveLength(2);
+    expect(CAMPAGNA.map((d) => d.name)).not.toContain('Palestra');
+    expect(s.dev.used).toBe(true);
+    s.mode = 'play';
+    s.enemies = [];
+    s.levelTick = T.STORM + 10;
+    run(s, 30);
+    expect(s.mode, 'senza nemici non si chiude').toBe('play');
+    expect(s.hurry).toBe(false);
+    expect(s.storm).toBeNull();
+  });
+
+  it('SSR-GYM-02: la scala delle altezze: dal pavimento si sale fino a 5 righe, a 6 no', () => {
+    const lv = parseRooms(PALESTRA)[0]!;
+    // ripiani a 2..6 righe sopra il pavimento: colonna iniziale di ciascuno
+    const scala = [[2, 23, 2], [3, 22, 6], [4, 21, 10], [5, 20, 16], [6, 19, 21]] as const;
+    for (const [h, riga, col] of scala) {
+      const s = sandbox();
+      s.level = lv;
+      const p = s.player;
+      p.x = (2 + col) * TILE;
+      p.y = 23 * TILE;
+      p.grounded = true;
+      run(s, 2);
+      step(s, inp({ jump: true }));
+      for (let t = 0; t < 90; t++) step(s, NO_INPUT);
+      const sopra = p.y === (riga - 2) * TILE;
+      expect(sopra, `ripiano a ${h} righe`).toBe(h <= 5);
+    }
+  });
+});
+
+// ------------------------------------------------------------ Chicco
+
+describe('Chicco', () => {
+  /** Bolla con un Chicco dentro, lontana dal giocatore. */
+  function chiccoInBolla(s: GameState, eta = 0): Bubble {
+    // al centro, lontano dai muri: il gemello non deve rimbalzarci contro nel primo tick
+    const b = bubble(s, CENTER_X, 4 * TILE, { kind: 'popper', angry: false });
+    b.age = eta;
+    return b;
+  }
+
+  it('SSR-POP-01: resta nella bolla molto meno degli altri nemici', () => {
+    expect(T.TRAP_TIME_POPPER).toBeLessThan(T.TRAP_TIME_ANGRY);
+    const s = sandbox();
+    chiccoInBolla(s, T.TRAP_TIME_POPPER - 2);
+    const normale = bubble(s, WALL_L, 4 * TILE, { kind: 'walker', angry: false });
+    normale.age = T.TRAP_TIME_POPPER - 2;
+    run(s, 3);
+    expect(s.enemies.some((e) => e.kind === 'popper'), 'il Chicco è già fuori').toBe(true);
+    expect(s.bubbles.some((b) => b.trapped?.kind === 'walker'), 'la Molla è ancora dentro').toBe(true);
+  });
+
+  it('SSR-POP-02: se sfugge si raddoppia: due Chicchi arrabbiati, in direzioni opposte', () => {
+    const s = sandbox();
+    chiccoInBolla(s, T.TRAP_TIME_POPPER - 1);
+    step(s, NO_INPUT);
+    const chicchi = s.enemies.filter((e) => e.kind === 'popper');
+    expect(chicchi).toHaveLength(2);
+    expect(chicchi.every((e) => e.angry)).toBe(true);
+    expect(chicchi[0]!.facing).not.toBe(chicchi[1]!.facing);
+    expect(s.events).toContain('split');
+  });
+
+  it('SSR-POP-03: scoppiato in tempo muore come gli altri, senza raddoppiarsi', () => {
+    const s = sandbox();
+    run(s, 2);
+    bubble(s, s.player.x, s.player.y, { kind: 'popper', angry: false });
+    step(s, NO_INPUT);
+    expect(s.enemies.filter((e) => e.kind === 'popper')).toHaveLength(0);
+    expect(s.items).toHaveLength(1);
+  });
+
+  it('SSR-POP-04: oltre il tetto a schermo, chi sfugge non si raddoppia più', () => {
+    const s = sandbox();
+    const base = s.level.enemies[0]!;
+    s.enemies = Array.from({ length: MAX_ENEMIES - 1 }, (_, i) => ({
+      id: 900 + i, kind: 'walker' as const, x: WALL_L, y: base.row * TILE, vx: 0, vy: 0, grounded: true,
+      facing: 1 as const, angry: false, timer: 0, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 1e9,
+    }));
+    chiccoInBolla(s, T.TRAP_TIME_POPPER - 1);
+    step(s, NO_INPUT);
+    expect(s.enemies.filter((e) => e.kind === 'popper')).toHaveLength(1);
+    expect(s.enemies.length).toBeLessThanOrEqual(MAX_ENEMIES);
+  });
+
+  it('SSR-MAIS-02: nessun varco nel pavimento sotto la vasca, ma ci si sale da sotto come nel genere', () => {
+    const lv = parseLevel(SCHEMI.find((d) => d.name === 'Mais')!);
+    const chicchi = lv.enemies.filter((e) => e.kind === 'popper');
+    const sx = Math.min(...chicchi.map((e) => e.col));
+    const dx = Math.max(...chicchi.map((e) => e.col)) + 1;
+    // il "buco" sotto i Chicchi (varco del wrap) non c'è più
+    for (let c = sx; c <= dx; c++) expect(lv.grid[ROWS - 1]!.charAt(c), `pavimento colonna ${c}`).toBe('#');
+    // il fondo della vasca è un ripiano: dal pavimento ci si salta dentro, attraversandolo
+    const { edges } = graph(lv);
+    const k = (c: number, r: number): number => r * COLS + c;
+    const sotto = k(chicchi[0]!.col, chicchi[0]!.row + 4);
+    expect(edges.get(sotto) ?? [], 'dal pavimento sotto la vasca').toContain(k(chicchi[0]!.col, chicchi[0]!.row));
+  });
+
+  it('SSR-MAIS-01: la parola MAIS in blocchi, la fila di pioli e la vasca piena di Chicchi', () => {
+    const lv = parseLevel(SCHEMI.find((d) => d.name === 'Mais')!);
+    // le lettere ricalcano il font del gioco (la A ha la controforma ridotta a fessura)
+    [...'MAIS'].forEach((L, i) => {
+      LETTERS[L]!.forEach((riga, dr) => [...riga].forEach((ch, dc) => {
+        if (ch === '#') expect(blockAt(lv.grid, 2 + i * 7 + dc, 2 + dr), `${L} ${dc},${dr}`).toBe(true);
+      }));
+    });
+    // fila di pioli: tasselli singoli a passo due
+    const pioli = [...lv.grid[12]!.slice(2, COLS - 2)].filter((ch) => ch === '#').length;
+    expect(pioli).toBeGreaterThanOrEqual(10);
+    // vasca: almeno sei Chicchi, fra due pareti di blocchi
+    const chicchi = lv.enemies.filter((e) => e.kind === 'popper');
+    expect(chicchi.length).toBeGreaterThanOrEqual(6);
+    const riga = chicchi[0]!.row;
+    const sx = Math.min(...chicchi.map((e) => e.col));
+    const dx = Math.max(...chicchi.map((e) => e.col));
+    expect(blockAt(lv.grid, sx - 1, riga), 'parete sinistra').toBe(true);
+    expect(blockAt(lv.grid, dx + 3, riga), 'parete destra').toBe(true);
+    expect(pockets(lv).trapped).toEqual([]);
+  });
+});
+
 // ------------------------------------------------------------ blocchi pieni
 
 describe('Blocchi', () => {
@@ -1144,6 +1438,51 @@ describe('Blocchi', () => {
         expect(blockAt(s.level.grid, c, r - 2), 'alti due tasselli').toBe(true);
       }
     }
+  });
+
+  it("SSR-STA-01: la Statua riproduce la silhouette dello Spettro, in blocchi pieni", () => {
+    const lv = parseLevel(SCHEMI.find((d) => d.name === 'Statua')!);
+    const px = expand(SPRITES.ghost);
+    // ogni pixel di corpo dello sprite corrisponde a un blocco della statua
+    let corpo = 0;
+    let coincidono = 0;
+    px.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '.' || ch === 'k') return;
+      corpo += 1;
+      if (blockAt(lv.grid, 2 + 6 + c, 3 + r)) coincidono += 1;
+    }));
+    expect(corpo).toBeGreaterThan(80);
+    expect(coincidono).toBe(corpo);
+    // occhi e bocca restano cavi, ma alti una riga sola: nessuna sacca in cui restare chiusi
+    const { pockets: camere, trapped } = pockets(lv);
+    expect(trapped).toEqual([]);
+    expect(camere).toEqual([]);
+  });
+
+  it('SSR-BLK-05: il modello non promette salti attraverso un blocco pieno', () => {
+    // muro di blocchi alto fra due ripiani alla stessa quota: il salto diretto non passa
+    const E = '............................';
+    const C = '############....############';
+    const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+    const put = (r: number, a: number, b: number, ch: string): void => {
+      const row = [...inner[r]!];
+      for (let c = a; c <= b; c++) row[c] = ch;
+      inner[r] = row.join('');
+    };
+    // ripiani entro la portata del salto (6 colonne), con un muro in mezzo
+    put(12, 2, 9, '#');
+    put(12, 14, 21, '#');
+    for (let r = 4; r <= 11; r++) put(r, 11, 12, 'B');
+    const lv = parseLevel({ name: 'muro', theme: 0, inner: [...inner.slice(0, 23), 'P' + E.slice(1), E, C] });
+    const { edges } = graph(lv);
+    const k = (c: number, r: number): number => r * COLS + c;
+    // dal bordo destro del ripiano sinistro al bordo sinistro di quello destro: vietato dal muro
+    const archi = edges.get(k(2 + 8, 10)) ?? [];
+    expect(archi.length, 'la posizione di partenza esiste').toBeGreaterThan(0);
+    expect(archi).not.toContain(k(2 + 14, 10));
+    // senza il muro, lo stesso salto è ammesso: è davvero il blocco a impedirlo
+    const senza = parseLevel({ name: 'aperto', theme: 0, inner: [...inner.slice(0, 23), 'P' + E.slice(1), E, C].map((r) => r.replace(/B/g, '.')) });
+    expect(graph(senza).edges.get(k(2 + 8, 10)) ?? []).toContain(k(2 + 14, 10));
   });
 
   it('SSR-BLK-02: un camminatore rimbalza fra i blocchi e non cade mai dal ripiano', () => {
@@ -1191,7 +1530,8 @@ describe('Blocchi', () => {
     expect(p.x, 'scavalcato con un salto').toBeLessThan(bloccato - TILE);
   });
 
-  it('SSR-BLK-04: da sotto non si attraversa (a differenza dei ripiani)', () => {
+  it('SSR-BLK-04: come ogni tassello, anche il blocco si attraversa dal basso', () => {
+    // nel genere si sale da un livello all'altro saltando attraverso i ripiani: vale per tutto
     const s = playing(livello('Scaffali'));
     s.enemies = [];
     s.mode = 'clear';
@@ -1208,9 +1548,135 @@ describe('Blocchi', () => {
       step(s, NO_INPUT);
       minimo = Math.min(minimo, p.y);
     }
-    // la testa si ferma sotto il blocco: non lo attraversa
-    expect(minimo).toBeGreaterThanOrEqual((riga + 1) * TILE);
+    // la testa è salita oltre il blocco: non l'ha fermata
+    expect(minimo).toBeLessThan(riga * TILE);
   });
+
+  it('SSR-BLK-06: modello e fisica concordano: si sale attraverso un ripiano di blocchi e ci si posa sopra', () => {
+    const E = '............................';
+    const C = '############################';
+    const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+    const put = (r: number, a: number, b: number, ch: string): void => {
+      const row = [...inner[r]!];
+      for (let c = a; c <= b; c++) row[c] = ch;
+      inner[r] = row.join('');
+    };
+    put(16, 8, 17, '#'); // partenza
+    put(12, 9, 13, 'B'); // ripiano di blocchi, 4 righe più su
+    const lv = parseLevel({ name: 'sali', theme: 0, inner: [...inner.slice(0, 23), 'P' + E.slice(1), E, C] });
+    const k = (c: number, r: number): number => r * COLS + c;
+    // il modello ammette il salto verticale attraverso i blocchi
+    const partenza = { col: 2 + 10, row: 14 };
+    const arrivo = { col: 2 + 10, row: 10 };
+    expect(graph(lv).edges.get(k(partenza.col, partenza.row)) ?? []).toContain(k(arrivo.col, arrivo.row));
+    // e la fisica fa davvero quel salto
+    const s = sandbox();
+    s.level = lv;
+    const p = s.player;
+    p.x = partenza.col * TILE;
+    p.y = partenza.row * TILE;
+    run(s, 3);
+    step(s, inp({ jump: true }));
+    run(s, 80);
+    expect(p.grounded).toBe(true);
+    expect(p.y, 'posato sopra il ripiano di blocchi').toBe(arrivo.row * TILE);
+  });
+
+  it('SSR-ONE-02: ci si posa in cima a una pila solo se sopra c\'è spazio per tutto il corpo', () => {
+    const E = '............................';
+    const C = '############################';
+    /** Pila alta h di tasselli ch nelle colonne interne a..a+1, con la cima alla riga 18. */
+    const livelloCon = (ch: string, h: number, sopra: (rows: string[]) => void): ParsedLevel => {
+      const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+      for (let r = 18; r < 18 + h; r++) inner[r] = `............${ch}${ch}..............`;
+      sopra(inner);
+      return parseLevel({ name: 'pila', theme: 0, inner: [...inner.slice(0, 23), 'P' + E.slice(1), E, C] });
+    };
+    /**
+     * Situazione reale: un salto da sotto che si esaurisce coi piedi appena sopra la cima della pila.
+     * Il corpo può stare dentro un ostacolo (da sotto si attraversa tutto); ora sta scendendo.
+     * Dice se al passo successivo si posa sulla cima (riga 18 → y = 16 righe).
+     */
+    const siPosa = (lv: ParsedLevel, dx = 0): boolean => {
+      const s = sandbox();
+      s.level = lv;
+      const p = s.player;
+      p.x = (2 + 12 + dx) * TILE;
+      p.y = 16 * TILE - 2 * SUB; // piedi 2 px sopra la cima
+      p.vy = 16; // in discesa
+      p.grounded = false;
+      for (let t = 0; t < 4; t++) {
+        step(s, NO_INPUT);
+        if (p.grounded) return p.y === 16 * TILE;
+      }
+      return false;
+    };
+    for (const ch of ['#', 'B']) {
+      for (const h of [2, 3]) {
+        // cima libera: ci si posa
+        expect(siPosa(livelloCon(ch, h, () => undefined)), `${ch} alta ${h}, con spazio`).toBe(true);
+        // un tassello due righe sopra la cima: resta una riga sola, il corpo non ci sta
+        const stretto = livelloCon(ch, h, (rows) => { rows[16] = `............${ch}${ch}..............`; });
+        expect(siPosa(stretto), `${ch} alta ${h}, senza spazio`).toBe(false);
+      }
+    }
+    // un piede sulla pila e l'altra colonna del corpo occupata da un blocco: non c'è posto
+    const accanto = livelloCon('B', 2, (rows) => {
+      rows[16] = '..............B.............';
+      rows[17] = '..............B.............';
+    });
+    expect(siPosa(accanto, 1), 'mezzo corpo dentro un blocco').toBe(false);
+    // stessa pila senza il blocco accanto: ci si posa
+    expect(siPosa(livelloCon('B', 2, () => undefined), 1)).toBe(true);
+  });
+
+  it('SSR-ONE-03: chi è già appoggiato resta appoggiato anche camminando sotto una sporgenza bassa', () => {
+    // la regola dello spazio vale per l'atterraggio in discesa, non per chi cammina già su un ripiano
+    const E = '............................';
+    const C = '############################';
+    const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+    inner[23] = '..........######............'; // sporgenza a due righe dal pavimento: sotto, spazio per metà corpo
+    const lv = parseLevel({ name: 'sporgenza', theme: 0, inner: [...inner.slice(0, 23), inner[23]!.replace(/^./, 'P'), E, C] });
+    const s = sandbox();
+    s.level = lv;
+    const p = s.player;
+    p.x = WALL_L;
+    p.y = 23 * TILE;
+    run(s, 3);
+    expect(p.grounded).toBe(true);
+    const y0 = p.y;
+    run(s, 150, inp({ right: true })); // ci si passa sotto camminando (1,25 px per tick)
+    expect(p.y, 'sempre sul pavimento').toBe(y0);
+    expect(p.x).toBeGreaterThan(18 * TILE);
+  });
+
+  it('SSR-ONE-01: su un ripiano si atterra solo sulla superficie, mai a metà di una massa', () => {
+    // colonna di tasselli alta 4: salendoci dentro non ci si ferma negli strati interni
+    const E = '............................';
+    const C = '############################';
+    const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+    for (const ch of ['#', 'B']) {
+      const g = inner.map((r, i) => (i >= 17 && i <= 20 ? `..........${ch.repeat(6)}............` : r));
+      const lv = parseLevel({ name: 'massa', theme: 0, inner: [...g.slice(0, 23), 'P' + E.slice(1), E, C] });
+      const s = sandbox();
+      s.level = lv;
+      const p = s.player;
+      p.x = (2 + 12) * TILE;
+      p.y = 23 * TILE;
+      p.grounded = true;
+      const quote = new Set<number>();
+      step(s, inp({ jump: true }));
+      for (let t = 0; t < 150; t++) {
+        step(s, NO_INPUT);
+        if (p.grounded) quote.add(p.y);
+      }
+      // ci si posa sulla cima della massa (riga 17) o si ricade sul pavimento: mai a metà
+      for (const y of quote) {
+        expect([17 * TILE - ENT, 25 * TILE - ENT], `${ch}: appoggio a y=${y / TILE} righe`).toContain(y);
+      }
+    }
+  });
+
 });
 
 // ------------------------------------------------------------ acqua
@@ -1840,6 +2306,233 @@ describe('Modalità sviluppatore', () => {
   });
 });
 
+// ------------------------------------------------------------ backend grafico Matrix
+
+/** Contesto 2D finto che registra ogni chiamata: basta a verificare cosa viene disegnato. */
+function registratore(): { ctx: CanvasRenderingContext2D; testi: string[]; log: string[] } {
+  const testi: string[] = [];
+  const log: string[] = [];
+  const stato: Record<string, unknown> = {};
+  const ctx = new Proxy(stato, {
+    get(t, k) {
+      if (typeof k !== 'string') return undefined;
+      if (k in t) return t[k];
+      return (...args: unknown[]) => {
+        log.push(`${k}(${args.map((a) => (typeof a === 'number' ? a.toFixed(2) : typeof a === 'string' ? a : '·')).join(',')})`);
+        if (k === 'fillText' && typeof args[0] === 'string') testi.push(args[0]);
+        // le sfumature sono oggetti: il browser le restituisce, il finto deve fare altrettanto
+        if (k === 'createRadialGradient' || k === 'createLinearGradient') return { addColorStop: () => undefined };
+        return undefined;
+      };
+    },
+    set(t, k, v) {
+      if (typeof k === 'string') {
+        t[k] = v;
+        log.push(`${k}=${String(v)}`);
+      }
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  return { ctx, testi, log };
+}
+
+/** Tela finta per le cache dei livelli: il suo contesto registra nello stesso modo. */
+function telaFinta(): () => HTMLCanvasElement {
+  return () => ({ width: 0, height: 0, getContext: () => registratore().ctx } as unknown as HTMLCanvasElement);
+}
+
+/** Stato con almeno un'entità di ogni tipo, per vedere che il backend le disegni tutte. */
+function statoCompleto(): GameState {
+  const s = playing(livello('Scaffali'));
+  sveglia(s);
+  s.enemies = ENEMY_KINDS.map((kind, i) => ({
+    id: 100 + i, kind, x: (4 + i * 3) * TILE, y: 10 * TILE, vx: 0, vy: 0, grounded: true,
+    facing: 1 as const, angry: i % 2 === 0, timer: 0, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 0,
+  }));
+  s.items = ITEM_KINDS.map((kind, i) => ({ id: 200 + i, kind, value: 100, age: 0, x: (4 + i * 4) * TILE, y: 15 * TILE, vx: 0, vy: 0, grounded: true }));
+  s.powerups = POWER_KINDS.map((kind, i) => ({ id: 300 + i, kind, age: 0, x: (3 + i * 3) * TILE, y: 18 * TILE, vx: 0, vy: 0, grounded: true }));
+  s.bubbles = [
+    { id: 400, x: 6 * TILE, y: 4 * TILE, vx: 0, phase: 'float', age: 0, trapped: null, squash: 0 },
+    { id: 401, x: 12 * TILE, y: 4 * TILE, vx: 0, phase: 'float', age: 0, trapped: { kind: 'ghost', angry: false }, squash: 0 },
+  ];
+  s.seeds = [{ id: 500, x: 20 * TILE, y: 12 * TILE, vx: 0, age: 0 }];
+  s.waterBubbles = [{ id: 600, x: 22 * TILE, y: 8 * TILE, age: 0, dir: -1 }];
+  s.water = [{ id: 700, dir: 1, life: 100, x: 8 * TILE, y: 20 * TILE, vx: 0, vy: 0, grounded: true }];
+  s.storm = { x: 24 * TILE, y: 3 * TILE };
+  s.popups = [{ x: 10 * TILE, y: 10 * TILE, text: '1000', ttl: 20 }];
+  return s;
+}
+
+describe('Grafica Matrix', () => {
+  it('SSR-GFX-01: tabelle esaustive e ben formate: art 2×2, un glifo per oggetto e power-up', () => {
+    for (const k of ENEMY_KINDS) {
+      const a = ENEMY_ART[k];
+      expect(a, k).toHaveLength(2);
+      for (const riga of a) expect([...riga], `${k}: ${riga}`).toHaveLength(2);
+    }
+    for (const a of [PLAYER_ART, STORM_ART]) for (const riga of a) expect([...riga]).toHaveLength(2);
+    for (const k of ITEM_KINDS) expect([...ITEM_GLYPH[k]], k).toHaveLength(1);
+    for (const k of POWER_KINDS) expect([...POWER_GLYPH[k]], k).toHaveLength(1);
+    // nemici distinguibili: nessuna coppia con la stessa ASCII art
+    const firme = ENEMY_KINDS.map((k) => ENEMY_ART[k].join('/'));
+    expect(new Set(firme).size).toBe(firme.length);
+  });
+
+  it('SSR-GFX-02: disegna ogni entità e non modifica mai lo stato', () => {
+    const s = statoCompleto();
+    const prima = JSON.stringify(s);
+    const { ctx, testi } = registratore();
+    new MatrixRenderer(ctx, telaFinta()).draw(s, false);
+    expect(JSON.stringify(s)).toBe(prima);
+    const tutto = testi.join('');
+    for (const k of ENEMY_KINDS) for (const riga of ENEMY_ART[k]) for (const ch of riga) expect(tutto, `${k} '${ch}'`).toContain(ch);
+    for (const k of ITEM_KINDS) expect(tutto, k).toContain(ITEM_GLYPH[k]);
+    for (const k of POWER_KINDS) expect(tutto, k).toContain(POWER_GLYPH[k]);
+    for (const ch of [...PLAYER_ART.join(''), ...STORM_ART.join(''), '•', '≈', 'O', '~']) expect(tutto, `'${ch}'`).toContain(ch);
+    expect(testi).toContain('1000'); // i popup dei punti
+  });
+
+  it('SSR-GFX-03: disegno deterministico, senza casualità propria', () => {
+    const s = statoCompleto();
+    const a = registratore();
+    const b = registratore();
+    new MatrixRenderer(a.ctx, telaFinta()).draw(s, false);
+    new MatrixRenderer(b.ctx, telaFinta()).draw(s, false);
+    expect(a.log).toEqual(b.log);
+    // la pioggia cambia col tempo ma è una funzione pura di colonna, riga e tick
+    expect(rainGlyph(3, 5, 160)).toBe(rainGlyph(3, 5, 160));
+    const diversi = new Set(Array.from({ length: 40 }, (_, i) => rainGlyph(i, 2, 64)));
+    expect(diversi.size).toBeGreaterThan(10);
+    // nel codice, non nei commenti (l'intestazione dice proprio che non lo usa)
+    const sorgente = readFileSync(resolve(__dirname, '../render/matrix.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/.*$/gm, '');
+    expect(sorgente).not.toMatch(/Math\.random/);
+  });
+
+  it('SSR-GFX-04: stessi schemi — lo stato di gioco è identico con qualunque grafica', () => {
+    // la simulazione non sa quale backend la disegna: due partite con gli stessi input coincidono
+    const partita = (disegna: (s: GameState) => void): string => {
+      const s = createGame(99);
+      for (let t = 0; t < 900; t++) {
+        step(s, inp({ right: (t >> 5) % 2 === 0, jump: t % 37 < 2, fire: t % 13 === 0 }));
+        if (t % 30 === 0) disegna(s);
+      }
+      return JSON.stringify(s);
+    };
+    const pixel = partita(() => undefined);
+    const matrix = partita((s) => new MatrixRenderer(registratore().ctx, telaFinta()).draw(s, false));
+    expect(matrix).toBe(pixel);
+  });
+});
+
+// ------------------------------------------------------------ notte
+
+describe('Notte', () => {
+  /** Schema di prova in gioco, con la notte accesa. */
+  function notturno(): GameState {
+    const s = sandbox();
+    s.level = { ...s.level, notte: true };
+    return s;
+  }
+
+  it('SSR-NIGHT-01: di giorno nessuna luce; di notte la rana ha luce costante e ogni bolla la sua', () => {
+    const giorno = sandbox();
+    bubble(giorno, 10 * TILE, 8 * TILE);
+    expect(nightLights(giorno)).toEqual([]);
+    const s = notturno();
+    const r0 = nightLights(s)[0]!.r;
+    s.tick += 5000; // la luce della rana non si consuma col tempo
+    const r1 = nightLights(s)[0]!.r;
+    for (const r of [r0, r1]) {
+      expect(r).toBeGreaterThanOrEqual(PLAYER_LIGHT - 2);
+      expect(r).toBeLessThanOrEqual(PLAYER_LIGHT + 2);
+    }
+    bubble(s, 10 * TILE, 8 * TILE);
+    expect(nightLights(s)).toHaveLength(2);
+  });
+
+  it('SSR-NIGHT-02: la luce di una bolla si spegne man mano che la bolla invecchia', () => {
+    const s = notturno();
+    const b = bubble(s, 10 * TILE, 8 * TILE);
+    const raggi: number[] = [];
+    for (const eta of [0, 150, 300, 450, 590]) {
+      b.age = eta;
+      raggi.push(nightLights(s)[1]?.r ?? 0);
+    }
+    for (let i = 1; i < raggi.length; i++) expect(raggi[i]!, `età ${i}`).toBeLessThan(raggi[i - 1]!);
+    expect(raggi[0]).toBeCloseTo(BUBBLE_LIGHT, 5);
+    b.age = T.BUBBLE_LIFE;
+    expect(nightLights(s)).toHaveLength(1); // spenta del tutto: resta solo la rana
+    // con un nemico dentro si spegne verso la fuga: il Chicco, che scappa prima, si spegne prima
+    const chicco = bubble(s, 14 * TILE, 8 * TILE, { kind: 'popper', angry: false });
+    const molla = bubble(s, 18 * TILE, 8 * TILE, { kind: 'walker', angry: false });
+    chicco.age = 120;
+    molla.age = 120;
+    expect(bubbleLife(chicco)).toBeLessThan(bubbleLife(molla));
+  });
+
+  it('SSR-NIGHT-03: la notte è solo grafica: la partita è identica di giorno e di notte', () => {
+    const partita = (notte: boolean): string => {
+      const s = createGame(55);
+      startGame(s, 'classic');
+      loadLevel(s, livello('Camere'));
+      if (!notte) s.level = { ...s.level, notte: false };
+      for (let t = 0; t < 900; t++) {
+        step(s, inp({ right: (t >> 5) % 2 === 0, jump: t % 37 < 2, fire: t % 13 === 0 }));
+        if (t % 30 === 0) new MatrixRenderer(registratore().ctx, telaFinta()).draw(s, false);
+      }
+      return JSON.stringify({ ...s, level: { ...s.level, notte: null }, rooms: null });
+    };
+    expect(partita(true)).toBe(partita(false));
+  });
+
+  it('SSR-NIGHT-04: il backend Matrix stende il buio e apre un foro per ogni luce', () => {
+    const s = notturno();
+    bubble(s, 10 * TILE, 8 * TILE);
+    bubble(s, 16 * TILE, 8 * TILE);
+    const tele: string[][] = [];
+    const fabbrica = (): HTMLCanvasElement => {
+      const r = registratore();
+      tele.push(r.log);
+      return { width: 0, height: 0, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+    };
+    new MatrixRenderer(registratore().ctx, fabbrica).draw(s, false);
+    // la tela del buio è quella in cui si sottrae luce
+    const velo = tele.find((l) => l.includes('globalCompositeOperation=destination-out'));
+    expect(velo, 'tela del buio').toBeDefined();
+    const dopo = velo!.slice(velo!.indexOf('globalCompositeOperation=destination-out'));
+    expect(dopo.filter((c) => c.startsWith('arc(')).length).toBe(nightLights(s).length);
+  });
+
+  it('SSR-NIGHT-05: alcuni schemi della campagna sono notturni, e la notte pesa sulla difficoltà', () => {
+    const notturni = SCHEMI.filter((d) => d.notte);
+    expect(notturni.length).toBeGreaterThanOrEqual(3);
+    for (const def of notturni) {
+      expect(difficultyOf(def) - difficultyOf({ ...def, notte: false })).toBeCloseTo(NIGHT_DIFFICULTY, 5);
+    }
+    // nella casuale è notte uno schema ogni cinque
+    const s = createGame(8);
+    startGame(s, 'random');
+    loadLevel(s, 4);
+    expect(s.level.notte).toBe(true);
+    loadLevel(s, 5);
+    expect(s.level.notte).toBe(false);
+  });
+
+  it('SSR-NIGHT-06: coi comandi di sviluppo N accende e spegne la notte, in tutte le stanze', () => {
+    const s = playing(livello('Tre stanze'));
+    devToggleNight(s);
+    expect(s.level.notte).toBe(false); // comandi spenti
+    devEnable(s, true);
+    devToggleNight(s);
+    expect(s.level.notte).toBe(true);
+    expect(s.rooms.every((r) => r.level.notte)).toBe(true);
+    devToggleNight(s);
+    expect(s.level.notte).toBe(false);
+  });
+});
+
 // ------------------------------------------------------------ determinismo e architettura
 
 describe('Determinismo e architettura', () => {
@@ -1959,6 +2652,32 @@ describe('Packaging single-file', () => {
     dom.window.close();
   }, 20000);
 
+  it('SSR-GFX-05: nel file impacchettato T e il pulsante cambiano grafica, #matrix parte già così', async () => {
+    const html = await buildHtml();
+    const avvia = async (url: string): Promise<{ w: Window & typeof globalThis; close: () => void }> => {
+      const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url });
+      await new Promise((r) => setTimeout(r, 250));
+      return { w: dom.window as unknown as Window & typeof globalThis, close: () => dom.window.close() };
+    };
+    const a = await avvia('https://esempio.invalid/saponella.html');
+    const game = a.w.__SAPONELLA__!;
+    expect(game.gfx()).toBe('pixel');
+    expect(a.w.document.body.classList.contains('matrix')).toBe(false);
+    a.w.dispatchEvent(new a.w.KeyboardEvent('keydown', { code: 'KeyT' }));
+    expect(game.gfx()).toBe('matrix');
+    expect(a.w.document.body.classList.contains('matrix')).toBe(true);
+    // il pulsante fa lo stesso, e lo stato di gioco non se ne accorge
+    const tick = game.state.tick;
+    a.w.document.getElementById('btn-gfx')!.dispatchEvent(new a.w.Event('pointerdown', { bubbles: true }));
+    expect(game.gfx()).toBe('pixel');
+    await new Promise((r) => setTimeout(r, 120));
+    expect(game.state.tick).toBeGreaterThan(tick); // il gioco continua a girare
+    a.close();
+    const b = await avvia('https://esempio.invalid/saponella.html#matrix');
+    expect(b.w.__SAPONELLA__!.gfx()).toBe('matrix');
+    b.close();
+  }, 20000);
+
   it('SSR-UI-01: i comandi non possono traboccare e audio/pausa stanno fuori dalla fila', async () => {
     const html = await buildHtml();
     const dom = new JSDOM(html);
@@ -1976,9 +2695,20 @@ describe('Packaging single-file', () => {
     const regola = (sel: string): string => new RegExp(`\\${sel}\\s*\\{([^}]*)\\}`).exec(css.replace(/\n\s*/g, ''))?.[1] ?? '';
     // colonne che possono restringersi e pulsanti a frazione: la somma non può superare lo schermo
     expect(regola('#pad')).toContain('minmax(0,');
+    // azioni a triangolo: griglia a due colonne frazionarie, SCUDO sopra, SALTO e BOLLA sotto
+    const griglia = regola('.actions');
+    expect(griglia).toContain('grid-template-columns:repeat(2,minmax(0,1fr))');
+    expect(griglia).toMatch(/grid-template-areas:\s*"scudo scudo"\s*"salto bolla"/);
+    expect(regola('#btn-shield')).toContain('grid-area:scudo');
+    expect(regola('#btn-jump')).toContain('grid-area:salto');
+    expect(regola('#btn-fire')).toContain('grid-area:bolla');
     const azioni = regola('.actions button');
-    expect(azioni).toContain('flex:1 1 0');
+    expect(azioni, 'larghezza relativa alla colonna').toContain('width:100%');
     expect(azioni).toContain('min-width:0');
+    // frecce della croce più grandi
+    const croce = regola('#dpad');
+    const dimensione = /font-size:clamp\((\d+)px/.exec(croce);
+    expect(Number(dimensione?.[1] ?? 0)).toBeGreaterThanOrEqual(30);
     // nessuna larghezza fissa in vw nella fila: era la causa del pulsante BOLLA fuori schermo
     for (const sel of ['#pad', '.actions', '.actions button', '#btn-shield', '#btn-jump', '#btn-fire']) {
       expect(regola(sel), sel).not.toMatch(/(^|[^-])width:\s*min\([^)]*vw/);

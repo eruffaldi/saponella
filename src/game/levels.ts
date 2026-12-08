@@ -1,4 +1,4 @@
-import { COLS, ROWS, type EnemyKind, type ParsedLevel, type Spawn, type WaterFrom } from './types';
+import { COLS, ROWS, type Door, type EnemyKind, type ParsedLevel, type Spawn, type WaterFrom } from './types';
 
 /**
  * Livelli in ASCII. Ogni riga descrive le 28 colonne interne; i muri laterali (2 tile per lato)
@@ -19,6 +19,20 @@ export interface LevelDef {
   readonly waterFrom?: WaterFrom;
   /** Tick di livello prima che arrivi la prima bolla d'acqua (difetto: 0). */
   readonly waterAfter?: number;
+  /** Porte della prima stanza (SR-ROOMS). */
+  readonly doors?: readonly Door[];
+  /** Stanze successive dello stesso schema, ciascuna con il suo punto di ripartenza 'P'. */
+  readonly rooms?: readonly RoomDef[];
+  /** Schema di prova: non finisce, niente SBRIGATI, tempesta né acqua. */
+  readonly palestra?: boolean;
+  /** Schema notturno: buio, con luce attorno al giocatore e alle bolle (SR-NIGHT). */
+  readonly notte?: boolean;
+}
+
+/** Stanza aggiuntiva di uno schema multi-stanza. */
+export interface RoomDef {
+  readonly inner: readonly string[];
+  readonly doors: readonly Door[];
 }
 
 const E = '............................';
@@ -198,7 +212,7 @@ export const LEVELS: readonly LevelDef[] = [
 
 /** Carattere di spawn per ogni tipo di nemico (esaustivo). */
 export const KIND_MARK: Readonly<Record<EnemyKind, string>> = {
-  walker: 'a', flier: 'b', hopper: 'c', spitter: 'd', bouncer: 'e', ghost: 'f',
+  walker: 'a', flier: 'b', hopper: 'c', spitter: 'd', bouncer: 'e', ghost: 'f', popper: 'g',
 };
 const MARKS: Readonly<Record<string, EnemyKind>> = Object.fromEntries(
   Object.entries(KIND_MARK).map(([k, m]) => [m, k as EnemyKind]),
@@ -239,11 +253,46 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     grid.push(clean);
   });
   if (!player) throw new LevelError(`${def.name}: manca 'P'`);
+  // porte: aprono il muro laterale per tre righe a partire da door.row (SR-ROOMS)
+  const doors = (def.doors ?? []).map((d) => ({ ...d }));
+  for (const d of doors) {
+    if (d.row < 1 || d.row + 3 > ROWS - 2) throw new LevelError(`${def.name}: porta fuori quota (riga ${d.row})`);
+    const cols = d.side === 'sx' ? [0, 1] : [COLS - 2, COLS - 1];
+    for (let r = d.row; r < d.row + 3; r++) {
+      const row = [...grid[r]!];
+      for (const c of cols) row[c] = '.';
+      grid[r] = row.join('');
+    }
+  }
   return {
     name: def.name, theme: def.theme, grid, player, enemies,
     waterFrom: def.waterFrom ?? 'sotto',
     waterAfter: def.waterAfter ?? 0,
+    doors,
+    palestra: def.palestra ?? false,
+    notte: def.notte ?? false,
   };
+}
+
+/** Tutte le stanze di uno schema: la prima è lo schema stesso, poi quelle in `rooms`. */
+export function parseRooms(def: LevelDef): ParsedLevel[] {
+  const prima = parseLevel(def);
+  const altre = (def.rooms ?? []).map((r, i) =>
+    parseLevel({ name: `${def.name} ${i + 2}`, theme: def.theme, inner: r.inner, doors: r.doors, palestra: def.palestra ?? false, notte: def.notte ?? false }),
+  );
+  const tutte = [prima, ...altre];
+  // ogni porta deve portare a una stanza esistente, che abbia una porta sul lato opposto verso di qui
+  tutte.forEach((lv, i) => {
+    for (const d of lv.doors) {
+      const dest = tutte[d.to];
+      if (!dest) throw new LevelError(`${def.name}: porta verso la stanza ${d.to} inesistente`);
+      const opposto = d.side === 'sx' ? 'dx' : 'sx';
+      if (!dest.doors.some((x) => x.side === opposto && x.to === i)) {
+        throw new LevelError(`${def.name}: la stanza ${d.to + 1} non ha la porta di ritorno verso la ${i + 1}`);
+      }
+    }
+  });
+  return tutte;
 }
 
 /**

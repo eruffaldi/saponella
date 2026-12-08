@@ -1,0 +1,465 @@
+/**
+ * Backend grafico "Matrix": lo stesso stato di gioco disegnato con caratteri, sopra una pioggia di
+ * glifi verdi. Legge lo stato e non lo modifica mai (SR-GFX). Non usa Math.random: la pioggia è una
+ * funzione pura di colonna, riga e tick, quindi due disegni dello stesso stato sono identici.
+ */
+import {
+  COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
+  type EnemyKind, type Facing, type GameState, type ItemKind, type PowerKind,
+} from '../game/types';
+import { selectCount, selectLabel } from '../game/sim';
+import { curtain, devPanelLines, introTitle, levelTag, menuSubtitle } from './texts';
+import { drawNight } from './night';
+import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
+
+/** Tavolozza fosforo: un solo tono di verde a varie intensità, rosso per il pericolo. */
+export const GREEN = {
+  bg: '#000a02',
+  dim: '#0b3d17',
+  mid: '#1f9a42',
+  bright: '#5dff8a',
+  head: '#e2ffe8',
+  danger: '#ff4d5e',
+  cold: '#7ff7ff',
+  water: '#4fc3ff',
+  gold: '#ffe066',
+} as const;
+
+const FONT = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", "Courier New", monospace';
+/**
+ * I katakana della pioggia richiedono un font giapponese: li chiedo esplicitamente (iOS, Android,
+ * Windows, Linux) prima del monospazio. Dove mancano, il browser ripiega su cifre e simboli.
+ */
+const RAIN_FONT = `"Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", "MS Gothic", ${FONT}`;
+
+/** Glifi della pioggia: katakana a mezza larghezza e cifre, come nel film. */
+export const RAIN_GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789:=*+<>';
+
+/** ASCII art 2×2 (due righe da due caratteri) per ogni tipo di nemico. Tabella esaustiva. */
+export const ENEMY_ART: Readonly<Record<EnemyKind, readonly [string, string]>> = {
+  walker: ['[]', '/\\'],
+  flier: ['}{', 'vv'],
+  hopper: ['oO', 'zz'],
+  spitter: ['<>', '||'],
+  bouncer: ['()', '()'],
+  ghost: ['°°', '~~'],
+  popper: ['@@', '""'],
+};
+
+export const PLAYER_ART: readonly [string, string] = ['oo', '/\\'];
+export const STORM_ART: readonly [string, string] = ['##', '!!'];
+
+export const ITEM_GLYPH: Readonly<Record<ItemKind, string>> = {
+  mela: 'ó',
+  stella: '*',
+  diamante: '◊',
+};
+
+export const POWER_GLYPH: Readonly<Record<PowerKind, string>> = {
+  scarpe: '»',
+  gittata: '→',
+  raffica: '≡',
+  clessidra: 'Ξ',
+  bomba: '¤',
+  cuore: '♥',
+  scudo: 'Ø',
+};
+
+/** Glifi dei tasselli dello schema. */
+export const TILE_GLYPH = { platform: '=', block: '▓', decor: '·', wall: '#' } as const;
+
+/** Mescolamento intero deterministico: stessa terna, stesso risultato. */
+export function hash3(a: number, b: number, c: number): number {
+  let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  return h >>> 0;
+}
+
+/** Glifo della pioggia in una cella a un dato momento: funzione pura. */
+export function rainGlyph(col: number, row: number, tick: number): string {
+  const i = hash3(col, row, tick >> 4) % RAIN_GLYPHS.length;
+  return RAIN_GLYPHS.charAt(i);
+}
+
+type CanvasFactory = () => HTMLCanvasElement;
+
+function px(v: number): number {
+  return Math.round(v / SUB);
+}
+
+export class MatrixRenderer {
+  private readonly layers = new Map<string, HTMLCanvasElement>();
+
+  constructor(
+    private readonly ctx: CanvasRenderingContext2D | null,
+    private readonly makeCanvas: CanvasFactory = () => document.createElement('canvas'),
+  ) {}
+
+  // ------------------------------------------------------------ primitive
+
+  private glyph(ch: string, cx: number, cy: number, size: number, color: string): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.font = `bold ${size}px ${FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = color;
+    g.fillText(ch, cx, cy);
+  }
+
+  /** ASCII art 2×2 su un'area di 16×16 px con angolo in alto a sinistra in (x, y). */
+  private art(a: readonly [string, string], x: number, y: number, color: string, facing: Facing | 0 = 0): void {
+    const flip = (str: string): string => (facing < 0 ? [...str].reverse().join('') : str);
+    const top = flip(a[0]);
+    const bot = flip(a[1]);
+    for (let i = 0; i < 2; i++) {
+      this.glyph(top.charAt(i), x + 4 + i * 8, y + 4, 8, color);
+      this.glyph(bot.charAt(i), x + 4 + i * 8, y + 12, 8, color);
+    }
+  }
+
+  private text(str: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center', glow = false): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.font = `bold ${size}px ${FONT}`;
+    g.textAlign = align;
+    g.textBaseline = 'middle';
+    if (glow) {
+      g.fillStyle = GREEN.dim;
+      g.fillText(str, x + 0.6, y + 0.6);
+    }
+    g.fillStyle = color;
+    g.fillText(str, x, y);
+  }
+
+  // ------------------------------------------------------------ strati
+
+  /** Schema disegnato a caratteri su fondo trasparente, messo in cache per livello. */
+  private levelLayer(s: GameState): HTMLCanvasElement {
+    const key = s.level.grid.join('');
+    const hit = this.layers.get(key);
+    if (hit) return hit;
+    if (this.layers.size > 8) this.layers.clear();
+    const c = this.makeCanvas();
+    c.width = COLS * TILE_PX * SCALE;
+    c.height = ROWS * TILE_PX * SCALE;
+    const g = c.getContext('2d');
+    if (g) {
+      g.scale(SCALE, SCALE);
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = `bold ${TILE_PX}px ${FONT}`;
+      s.level.grid.forEach((row, r) => {
+        for (let col = 0; col < row.length; col++) {
+          const t = row.charAt(col);
+          const cx = col * TILE_PX + TILE_PX / 2;
+          const cy = r * TILE_PX + TILE_PX / 2;
+          const muro = col < 2 || col >= COLS - 2;
+          if (t === '#') {
+            g.fillStyle = muro ? GREEN.mid : GREEN.bright;
+            g.fillText(muro ? TILE_GLYPH.wall : TILE_GLYPH.platform, cx, cy);
+          } else if (t === 'B') {
+            g.fillStyle = GREEN.mid;
+            g.fillText(TILE_GLYPH.block, cx, cy);
+          } else if (t === ':') {
+            g.fillStyle = GREEN.dim;
+            g.fillText(TILE_GLYPH.decor, cx, cy);
+          }
+        }
+      });
+    }
+    this.layers.set(key, c);
+    return c;
+  }
+
+  /** Pioggia digitale: per ogni colonna una scia che scende a velocità propria. */
+  private rain(tick: number): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.font = `${TILE_PX}px ${RAIN_FONT}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const scia = 10;
+    for (let col = 0; col < COLS; col++) {
+      const seme = hash3(col, 7, 3);
+      const passo = 1 + (seme % 3);
+      const testa = (((tick * passo) >> 3) + (seme % 40)) % (ROWS + scia + 6);
+      for (let k = 0; k < scia; k++) {
+        const row = testa - k;
+        if (row < 0 || row >= ROWS) continue;
+        g.globalAlpha = k === 0 ? 0.55 : 0.32 * (1 - k / scia);
+        g.fillStyle = k === 0 ? GREEN.head : GREEN.mid;
+        g.fillText(rainGlyph(col, row, tick + k * 16), col * TILE_PX + TILE_PX / 2, HUD_H + row * TILE_PX + TILE_PX / 2);
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  // ------------------------------------------------------------ entità
+
+  private enemyColor(s: GameState, e: GameState['enemies'][number]): string {
+    if (s.freeze > 0 || e.stun > 0 || e.knock > 0) return GREEN.cold;
+    if (e.phased) return GREEN.dim;
+    if (e.asleep > 0) return GREEN.mid;
+    return e.angry ? GREEN.danger : GREEN.bright;
+  }
+
+  private entities(s: GameState): void {
+    const g = this.ctx;
+    if (!g) return;
+    for (const it of s.items) {
+      if (it.age > T.ITEM_LIFE - 90 && (s.tick >> 2) & 1) continue;
+      this.glyph(ITEM_GLYPH[it.kind], px(it.x) + 8, px(it.y) + HUD_H + 9, 10, GREEN.gold);
+    }
+    for (const pu of s.powerups) {
+      if (pu.age > T.POWER_LIFE - 120 && (s.tick >> 2) & 1) continue;
+      const x = px(pu.x) + 8;
+      const y = px(pu.y) + HUD_H + 8;
+      this.glyph('[', x - 5, y, 8, GREEN.mid);
+      this.glyph(']', x + 5, y, 8, GREEN.mid);
+      this.glyph(POWER_GLYPH[pu.kind], x, y, 9, GREEN.head);
+    }
+    for (const e of s.enemies) {
+      this.art(ENEMY_ART[e.kind], px(e.x), px(e.y) + HUD_H, this.enemyColor(s, e), e.facing);
+    }
+    for (const sd of s.seeds) this.glyph('•', px(sd.x) + 8, px(sd.y) + HUD_H + 8, 8, GREEN.danger);
+    for (const wb of s.waterBubbles) {
+      const x = px(wb.x) + 8;
+      const y = px(wb.y) + HUD_H + 8;
+      this.glyph('O', x, y, 17, GREEN.water);
+      this.glyph('~', x, y, 8, GREEN.water);
+    }
+    for (const d of s.water) {
+      const alpha = d.life < 60 ? d.life / 60 : 1;
+      g.globalAlpha = alpha;
+      this.glyph('≈', px(d.x) + 8, px(d.y) + HUD_H + 11, 11, GREEN.water);
+      g.globalAlpha = 1;
+    }
+    for (const b of s.bubbles) {
+      const x = px(b.x);
+      const y = px(b.y) + HUD_H;
+      if (!b.trapped && b.age > T.BUBBLE_LIFE - 90 && (s.tick >> 2) & 1) continue;
+      if (b.trapped) {
+        const limite = b.trapped.angry ? T.TRAP_TIME_ANGRY : T.TRAP_TIME;
+        const avviso = b.age > limite - 120 && (s.tick >> 3) & 1;
+        this.art(ENEMY_ART[b.trapped.kind], x, y, avviso ? GREEN.danger : GREEN.cold);
+      }
+      const r = b.phase === 'shot' ? 12 : 18;
+      this.glyph('O', x + 8, y + 8, r, b.trapped ? GREEN.bright : GREEN.cold);
+    }
+    this.player(s);
+    if (s.storm) {
+      const blink = (s.tick >> 2) & 1 ? GREEN.danger : GREEN.gold;
+      this.art(STORM_ART, px(s.storm.x), px(s.storm.y) + HUD_H, s.freeze > 0 ? GREEN.cold : blink);
+    }
+    for (const pu of s.popups) {
+      this.text(pu.text, px(pu.x) + 8, px(pu.y) + HUD_H, 7, pu.text.endsWith('!') ? GREEN.danger : GREEN.head);
+    }
+  }
+
+  private player(s: GameState): void {
+    const g = this.ctx;
+    const p = s.player;
+    if (!g) return;
+    const x = px(p.x);
+    const y = px(p.y) + HUD_H;
+    if (p.dead > 0) {
+      // morte: la sagoma si scompone in glifi che cadono
+      const t = T.DEATH - p.dead;
+      for (let i = 0; i < 4; i++) {
+        this.glyph(rainGlyph(i, t, s.tick), x + 4 + (i % 2) * 8, y + 4 + Math.floor(i / 2) * 8 + t * 0.6, 8, GREEN.head);
+      }
+      return;
+    }
+    if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
+    this.art(PLAYER_ART, x, y, GREEN.head, p.facing);
+    if (p.shieldTicks > 0) {
+      // aura dello scudo: un anello di glifi che si allarga
+      const k = 1 - p.shieldTicks / SHIELD_TICKS;
+      const raggio = (SHIELD_RADIUS / SUB) * (0.45 + 0.55 * k);
+      const col = p.powers.shield ? GREEN.gold : GREEN.cold;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        this.glyph('*', x + 8 + Math.cos(a) * raggio, y + 8 + Math.sin(a) * raggio, 7, col);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ interfaccia
+
+  private hud(s: GameState): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.fillStyle = GREEN.bg;
+    g.fillRect(0, 0, VIEW_W, HUD_H);
+    this.text(`PUNTI ${String(s.score).padStart(6, '0')}`, 4, 8, 7, GREEN.bright, 'left');
+    this.text(`REC ${String(Math.max(s.hiScore, s.score)).padStart(6, '0')}`, 118, 8, 7, GREEN.mid);
+    if (s.mode === 'title') return;
+    this.text('Ø'.repeat(Math.max(0, s.player.shields)), 158, 8, 7, s.player.powers.shield ? GREEN.gold : GREEN.cold, 'left');
+    if (s.dev.enabled) this.text('DEV', 147, 8, 6, s.dev.used ? GREEN.danger : GREEN.bright);
+    this.text(levelTag(s), 197, 8, 6, GREEN.head);
+    this.text('o'.repeat(Math.max(0, Math.min(5, s.player.lives - 1))), 215, 8, 7, GREEN.bright, 'left');
+  }
+
+  private veil(alpha: number): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.fillStyle = `rgba(0,10,2,${alpha})`;
+    g.fillRect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
+  }
+
+  private overlay(s: GameState, paused: boolean): void {
+    const blink = (s.tick >> 5) & 1;
+    switch (s.mode) {
+      case 'title': {
+        this.veil(0.7);
+        this.text('SAPONELLA', 128, 64, 24, GREEN.bright, 'center', true);
+        this.text('> una rana, mille bolle_', 128, 88, 8, GREEN.mid);
+        this.art(PLAYER_ART, 120, 102, GREEN.head, (s.tick >> 6) & 1 ? 1 : -1);
+        this.text('Intrappola i nemici nelle bolle e scoppiale', 128, 132, 6, GREEN.bright);
+        this.text('Tieni SALTO per rimbalzare sulle bolle', 128, 142, 6, GREEN.bright);
+        const voce = (label: string, v: GameState['menu'], x: number): void => {
+          const on = s.menu === v;
+          this.text(on ? `[ ${label} ]` : label, x, 162, on ? 9 : 7, on ? GREEN.head : GREEN.mid);
+        };
+        voce('CAMPAGNA', 'classic', 78);
+        voce('CASUALE', 'random', 178);
+        this.text(menuSubtitle(s), 128, 178, 6, GREEN.mid);
+        if (blink) this.text('< > scegli   BOLLA inizia', 128, 196, 7, GREEN.head);
+        this.text(s.dev.enabled ? 'comandi sviluppatore attivi' : 'T cambia grafica   F1 o DEV: sviluppatore', 128, 210, 6, GREEN.dim);
+        break;
+      }
+      case 'intro':
+        this.veil(0.35);
+        this.text(introTitle(s), 128, 100, 16, GREEN.bright, 'center', true);
+        if (s.rooms.length > 1) this.text(`> ${s.rooms.length} stanze: cerca le porte_`, 128, 150, 7, GREEN.mid);
+        if (s.level.notte) this.text('> NOTTE: luce solo da rana e bolle_', 128, 162, 7, GREEN.gold);
+        this.text(`> ${s.level.name.toUpperCase()}`, 128, 120, 9, GREEN.head);
+        if (s.loop > 0) this.text(`GIRO ${s.loop + 1}`, 128, 136, 8, GREEN.danger);
+        break;
+      case 'clear':
+        this.text('LIVELLO COMPLETATO', 128, 110, 11, GREEN.head, 'center', true);
+        break;
+      case 'gameover':
+        this.veil(0.6);
+        this.text('GAME OVER', 128, 100, 20, GREEN.danger, 'center', true);
+        this.text(`PUNTI ${s.score}`, 128, 126, 9, GREEN.bright);
+        break;
+      case 'victory':
+        this.veil(0.6);
+        this.text('HAI VINTO', 128, 88, 20, GREEN.gold, 'center', true);
+        this.text(`PUNTI ${s.score}`, 128, 114, 9, GREEN.bright);
+        if (s.modeTimer > T.VICTORY_LOCK && blink) this.text(`BOLLA per il giro ${s.loop + 2}`, 128, 150, 8, GREEN.head);
+        break;
+      case 'play':
+        break;
+    }
+    if (paused) {
+      this.veil(0.7);
+      this.text('PAUSA', 128, 108, 18, GREEN.head, 'center', true);
+      this.text('tocca o premi P', 128, 128, 8, GREEN.mid);
+    }
+  }
+
+  private devPanel(s: GameState): void {
+    const g = this.ctx;
+    if (!g) return;
+    const lines = devPanelLines(s);
+    g.fillStyle = 'rgba(0,10,2,0.92)';
+    g.fillRect(6, HUD_H + 6, VIEW_W - 12, 30 + lines.length * 9);
+    g.strokeStyle = GREEN.mid;
+    g.lineWidth = 1;
+    g.strokeRect(6, HUD_H + 6, VIEW_W - 12, 30 + lines.length * 9);
+    this.text('> MODALITA SVILUPPATORE', 12, HUD_H + 16, 7, GREEN.bright, 'left');
+    lines.forEach((l, i) => {
+      if (l) this.text(l, 12, HUD_H + 28 + i * 9, 7, i < 3 ? GREEN.head : GREEN.mid, 'left');
+    });
+  }
+
+  private devSelect(s: GameState): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.fillStyle = 'rgba(0,10,2,0.95)';
+    g.fillRect(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
+    g.strokeStyle = GREEN.mid;
+    g.strokeRect(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
+    this.text('> SCEGLI IL LIVELLO', 128, HUD_H + 16, 8, GREEN.bright);
+    const n = selectCount(s);
+    for (let i = 0; i < n; i++) {
+      const x = 12 + (i % 2) * 118;
+      const y = HUD_H + 32 + Math.floor(i / 2) * 13;
+      const on = i === s.dev.cursor;
+      this.text(`${on ? '>' : ' '}${String(i + 1).padStart(2, ' ')} ${selectLabel(s, i)}`, x, y, 7, on ? GREEN.head : GREEN.mid, 'left');
+    }
+    this.text('< >  scegli    SALTO/SCUDO  salta di 4', 128, VIEW_H - 22, 7, GREEN.mid);
+    this.text('BOLLA  conferma    F2  chiude', 128, VIEW_H - 12, 7, GREEN.bright);
+  }
+
+  private mask: HTMLCanvasElement | null = null;
+
+  /** Tela di appoggio per il buio della notte, creata al primo uso. */
+  private nightMask(): HTMLCanvasElement | null {
+    if (!this.mask) {
+      this.mask = this.makeCanvas();
+      this.mask.width = VIEW_W * SCALE;
+      this.mask.height = VIEW_H * SCALE;
+    }
+    return this.mask;
+  }
+
+  /** Sipario del passaggio fra stanze: una cortina di glifi che si ritira nel verso del cammino. */
+  private curtain(s: GameState): void {
+    const g = this.ctx;
+    const c = curtain(s);
+    if (!g || !c) return;
+    const x0 = c.from * VIEW_W;
+    const x1 = c.to * VIEW_W;
+    g.fillStyle = GREEN.bg;
+    g.fillRect(x0, HUD_H, x1 - x0, VIEW_H - HUD_H);
+    const bordo = s.transit && s.transit.dir > 0 ? x0 : x1;
+    for (let r = 0; r < ROWS; r++) {
+      this.glyph(rainGlyph(r, 3, s.tick), bordo, HUD_H + r * TILE_PX + TILE_PX / 2, 8, r % 3 === 0 ? GREEN.head : GREEN.bright);
+    }
+  }
+
+  /** Righe di scansione leggere: danno l'effetto monitor a fosfori. */
+  private scanlines(): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let y = 0; y < VIEW_H; y += 2) g.fillRect(0, y, VIEW_W, 0.6);
+  }
+
+  draw(s: GameState, paused: boolean): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    g.imageSmoothingEnabled = true;
+    g.fillStyle = GREEN.bg;
+    g.fillRect(0, 0, VIEW_W, VIEW_H);
+    this.rain(s.tick);
+    g.save();
+    g.beginPath();
+    g.rect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
+    g.clip();
+    g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
+    for (const d of s.level.doors) {
+      if ((s.tick >> 4) & 1) continue;
+      this.glyph(d.side === 'sx' ? '<' : '>', d.side === 'sx' ? 8 : VIEW_W - 8, HUD_H + (d.row + 1.5) * TILE_PX, 9, GREEN.gold);
+    }
+    if (s.mode !== 'title') this.entities(s);
+    g.restore();
+    drawNight(g, this.nightMask(), s, '0,4,1');
+    this.hud(s);
+    this.curtain(s);
+    this.overlay(s, paused);
+    if (s.dev.enabled && s.dev.panel) this.devPanel(s);
+    if (s.dev.enabled && s.dev.select) this.devSelect(s);
+    this.scanlines();
+  }
+}
+
+/** Dimensione di un'entità in pixel logici, esportata per i test. */
+export const ENTITY_PX = ENT_PX;

@@ -29,6 +29,8 @@ export const SFX: Readonly<Record<SfxName, SfxDef>> = {
   empty: { wave: 'square', seq: [180], noteDur: 0.06, slide: 0.7, vol: 0.1 },
   water: { wave: 'sine', seq: [220, 440, 330], noteDur: 0.08, slide: 1.4, vol: 0.14 },
   splash: { wave: 'triangle', seq: [600, 300], noteDur: 0.09, slide: 0.6, vol: 0.16 },
+  split: { wave: 'square', seq: [700, 1400, 700, 1400], noteDur: 0.04, slide: 1.2, vol: 0.14 },
+  door: { wave: 'triangle', seq: [330, 494, 659], noteDur: 0.06, slide: 1.1, vol: 0.14 },
   menu: { wave: 'square', seq: [660], noteDur: 0.04, slide: 1, vol: 0.08 },
   powerup: { wave: 'triangle', seq: [523, 784, 1047, 1568], noteDur: 0.05, slide: 1.05, vol: 0.18 },
 };

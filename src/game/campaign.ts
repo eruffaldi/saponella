@@ -3,7 +3,7 @@
  * ordinato per difficoltà crescente (SR-CAMP). L'ordine non è scritto a mano: viene da una metrica
  * esplicita, così aggiungere uno schema lo colloca da sé e il test verifica che l'elenco sia ordinato.
  */
-import { LEVELS, parseLevel, standableSpots, type LevelDef } from './levels';
+import { LEVELS, parseRooms, standableSpots, type LevelDef } from './levels';
 import { SCHEMI } from './schemi';
 import { ENEMY_KINDS, type EnemyKind, type ParsedLevel } from './types';
 
@@ -15,6 +15,8 @@ export const DANGER: Readonly<Record<EnemyKind, number>> = {
   bouncer: 1.8,
   spitter: 2,
   ghost: 2.4,
+  /** Poco pericoloso da solo, ma se sfugge si raddoppia. */
+  popper: 1.7,
 };
 
 /**
@@ -32,9 +34,24 @@ export interface CampaignEntry {
   score: number;
 }
 
+/**
+ * Difficoltà di uno schema, stanze comprese: i nemici di tutte le stanze pesano, lo spazio è quello
+ * della prima stanza (quella da cui si parte).
+ */
+export function difficultyOf(def: LevelDef): number {
+  const stanze = parseRooms(def);
+  const prima = stanze[0]!;
+  const altri = stanze.slice(1).flatMap((lv) => lv.enemies);
+  // al buio si vede poco: la notte pesa come un nemico e mezzo in più
+  return difficulty({ ...prima, enemies: [...prima.enemies, ...altri] }) + (def.notte ? NIGHT_DIFFICULTY : 0);
+}
+
+/** Peso della notte nella difficoltà di uno schema. */
+export const NIGHT_DIFFICULTY = 1.5;
+
 function ordina(defs: readonly LevelDef[]): CampaignEntry[] {
   return defs
-    .map((def) => ({ def, score: difficulty(parseLevel(def)) }))
+    .map((def) => ({ def, score: difficultyOf(def) }))
     .sort((a, b) => a.score - b.score || a.def.name.localeCompare(b.def.name));
 }
 

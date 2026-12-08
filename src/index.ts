@@ -1,16 +1,26 @@
 import {
   createGame, devAddLife, devClearEnemies, devCycleFamily, devCycleLetter, devEnable, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
-  devToggleSelect, step,
+  devGoToGym, devToggleNight, devToggleSelect, step,
 } from './game/sim';
 import type { GameState } from './game/types';
 import { Renderer, SCALE, VIEW_H, VIEW_W } from './render/renderer';
+import { MatrixRenderer } from './render/matrix';
+
+/** Backend grafici disponibili. */
+export const BACKENDS = ['pixel', 'matrix'] as const;
+export type Backend = (typeof BACKENDS)[number];
 import { Sfx } from './audio/sfx';
 import { InputController } from './input';
 
 declare global {
   interface Window {
-    __SAPONELLA__?: { state: GameState; dev: (on?: boolean) => void };
+    __SAPONELLA__?: {
+      state: GameState;
+      dev: (on?: boolean) => void;
+      /** Backend grafico attivo; con un argomento lo cambia. */
+      gfx: (b?: Backend) => Backend;
+    };
   }
 }
 
@@ -33,7 +43,20 @@ function main(): void {
   window.addEventListener('resize', fit);
   fit();
 
-  const renderer = new Renderer(canvas.getContext('2d'));
+  const ctx = canvas.getContext('2d');
+  /** Due backend grafici sullo stesso stato: si cambiano in partita senza toccare la simulazione. */
+  const renderers: Readonly<Record<Backend, { draw: (s: GameState, paused: boolean) => void }>> = {
+    pixel: new Renderer(ctx),
+    matrix: new MatrixRenderer(ctx),
+  };
+  let backend: Backend = /(^|[#&?])matrix\b/.test(location.hash + location.search) ? 'matrix' : 'pixel';
+  const setBackend = (b: Backend): void => {
+    backend = b;
+    document.body.classList.toggle('matrix', b === 'matrix');
+    const btn = document.getElementById('btn-gfx');
+    if (btn) btn.textContent = b === 'matrix' ? '▦' : '01';
+  };
+  setBackend(backend);
   const sfx = new Sfx();
   const input = new InputController(window);
   const state = createGame((Date.now() % 2147483647) | 0);
@@ -47,6 +70,10 @@ function main(): void {
   window.__SAPONELLA__ = {
     state,
     dev: (on = true) => devEnable(state, on),
+    gfx: (b?: Backend) => {
+      if (b) setBackend(b);
+      return backend;
+    },
   };
 
   let paused = false;
@@ -79,6 +106,8 @@ function main(): void {
     'dev-power': (s) => devGivePower(s),
     'dev-life': devAddLife,
     'dev-restart': devRestart,
+    'dev-gym': devGoToGym,
+    'dev-night': devToggleNight,
     'dev-panel': devTogglePanel,
   };
   for (const [id, fn] of Object.entries(devButtons)) {
@@ -101,6 +130,14 @@ function main(): void {
       if (on) devTogglePanel(state);
       sfx.unlock();
       sfx.play('menu');
+    }),
+  );
+
+  bind('btn-gfx', (el) =>
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setBackend(backend === 'pixel' ? 'matrix' : 'pixel');
     }),
   );
 
@@ -128,10 +165,12 @@ function main(): void {
     KeyR: devRestart,
     KeyB: (s) => devGivePower(s),
     KeyH: devAddLife,
+    KeyN: devToggleNight,
   };
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyP' || e.code === 'Escape') paused = !paused;
     if (e.code === 'KeyM') sfx.muted = !sfx.muted;
+    if (e.code === 'KeyT') setBackend(backend === 'pixel' ? 'matrix' : 'pixel');
     if (e.code === 'F2' || e.code === 'Tab') {
       e.preventDefault();
       if (!state.dev.enabled) devEnable(state, true);
@@ -151,6 +190,10 @@ function main(): void {
       return;
     }
     // Digit1..Digit9 saltano direttamente al livello corrispondente
+    if (e.code === 'Digit0') {
+      devGoToGym(state);
+      return;
+    }
     const digit = /^Digit([1-9])$/.exec(e.code);
     if (digit?.[1]) {
       devGoToLevel(state, Number(digit[1]) - 1);
@@ -187,7 +230,7 @@ function main(): void {
       document.body.classList.toggle('dev', devShown);
       fit();
     }
-    renderer.draw(state, paused);
+    renderers[backend].draw(state, paused);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -7,7 +7,7 @@ import type { PowerKind } from '../game/types';
 
 export const SPRITE_NAMES = [
   'frog', 'frog2', 'walker', 'walker2', 'flier', 'flier2', 'hopper', 'storm',
-  'spitter', 'bouncer', 'ghost', 'seme',
+  'spitter', 'bouncer', 'ghost', 'seme', 'popper',
   'mela', 'stella', 'diamante',
   'scarpe', 'caramella', 'clessidra', 'bomba', 'cuore', 'scudo',
 ] as const;
@@ -76,6 +76,10 @@ const NEW_MONSTERS = {
     B, B, '.....kkk', '...kkggg', '..kggggg', '.kggwwgg', '.kggwwgg', 'kggggggg', 'kyyyyyyy',
     'kggggggg', 'kyyyyyyy', '.kgggggg', '..kggggg', '...kkggg', '.....kkk', B,
   ],
+  popper: [
+    B, '...kk.kk', '..kggkgg', '.kgwgggg', 'kgggkggg', 'kgggwwgg', 'kgggwwgg', 'kggggggg',
+    '.kggggkk', '.kgggggg', '..kggggg', '...kyyyy', '....kyyy', '.....kkk', B, B,
+  ],
   ghost: [
     B, '.....kkk', '...kkggg', '..kggggg', '.kgggggg', '.kggkkgg', '.kggkkgg', '.kgggggg',
     '.kgggggk', '.kgggggg', '.kgggggg', '.kgggggg', '.kggkggk', '.kk.kk.k', B, B,
@@ -127,7 +131,7 @@ export const BODY: Readonly<Record<SpriteName, string>> = {
   flier: '#b67cff', flier2: '#b67cff',
   hopper: '#3fa7ff',
   storm: '#454a6e',
-  spitter: '#8ad63a', bouncer: '#ff5ad0', ghost: '#e8f0ff', seme: '#d8ff6a',
+  spitter: '#8ad63a', bouncer: '#ff5ad0', ghost: '#e8f0ff', seme: '#d8ff6a', popper: '#fff0b0',
   mela: '#ff4060', stella: '#ffd23f', diamante: '#6fe6ff', scudo: '#5ad8ff',
   scarpe: '#ff4060', caramella: '#ff8fd0', clessidra: '#ffd23f', bomba: '#ff7ab6', cuore: '#ff4060',
 };
@@ -165,6 +169,7 @@ export const EYES: Readonly<Partial<Record<SpriteName, Eyes>>> = {
   hopper: { y: 6, w: 1, h: 2, right: [4, 12], left: [3, 11] },
   spitter: { y: 4, w: 1, h: 2, right: [4, 12], left: [3, 11] },
   bouncer: { y: 5, w: 1, h: 2, right: [5, 11], left: [4, 10] },
+  popper: { y: 5, w: 1, h: 2, right: [5, 11], left: [4, 10] },
 };
 
 /** Espande la metà sinistra in righe complete da 16 caratteri. */

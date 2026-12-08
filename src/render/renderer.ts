@@ -5,6 +5,8 @@ import {
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
 import { levelCount, selectCount, selectLabel } from '../game/sim';
+import { curtain, devPanelLines, introTitle, levelTag } from './texts';
+import { drawNight } from './night';
 
 export const VIEW_W = 256;
 export const VIEW_H = 224;
@@ -32,6 +34,7 @@ const SPRITE_OF: Readonly<Record<EnemyKind, readonly [SpriteName, SpriteName]>> 
   spitter: ['spitter', 'spitter'],
   bouncer: ['bouncer', 'bouncer'],
   ghost: ['ghost', 'ghost'],
+  popper: ['popper', 'popper'],
 };
 
 const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
@@ -41,6 +44,7 @@ const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
   spitter: '160,230,90',
   bouncer: '255,120,220',
   ghost: '230,240,255',
+  popper: '255,240,170',
 };
 
 const FONT = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace';
@@ -212,12 +216,11 @@ export class Renderer {
     g.fillRect(0, 0, VIEW_W, HUD_H);
     this.text(`PUNTI ${String(s.score).padStart(6, '0')}`, 4, 8, 7, '#ffd23f', 'left');
     this.text(`REC ${String(Math.max(s.hiScore, s.score)).padStart(6, '0')}`, 118, 8, 7, '#8fe8ff');
-    if (s.dev.enabled) this.text('DEV', 180, 8, 6, s.dev.used ? '#ff5a7a' : '#8ad63a');
+    if (s.dev.enabled) this.text('DEV', 147, 8, 6, s.dev.used ? '#ff5a7a' : '#8ad63a');
     if (s.mode !== 'title') {
-      const tag = s.variant === 'random' ? 'R' : 'L';
-      this.text(`${tag}${s.levelIndex + 1}`, 196, 8, 7, s.variant === 'classic' ? '#ffffff' : '#ffd23f');
+      this.text(levelTag(s), 197, 8, 6, s.variant === 'classic' && !s.level.palestra ? '#ffffff' : '#ffd23f');
       for (let i = 0; i < s.player.shields; i++) {
-        const x = 152 + i * 6;
+        const x = 160 + i * 6;
         g.beginPath();
         g.arc(x, 8, 2.5, 0, Math.PI * 2);
         g.fillStyle = s.player.powers.shield ? '#ffd23f' : '#8fe8ff';
@@ -234,11 +237,11 @@ export class Renderer {
       for (let i = 0; i < Math.min(spare, 5); i++) {
         g.fillStyle = BODY.frog;
         g.beginPath();
-        g.arc(212 + i * 9, 8, 3, 0, Math.PI * 2);
+        g.arc(219 + i * 8, 8, 3, 0, Math.PI * 2);
         g.fill();
         g.fillStyle = '#fff';
-        g.fillRect(210 + i * 9, 5, 1, 1);
-        g.fillRect(213 + i * 9, 5, 1, 1);
+        g.fillRect(217 + i * 8, 5, 1, 1);
+        g.fillRect(220 + i * 8, 5, 1, 1);
       }
     }
   }
@@ -250,6 +253,7 @@ export class Renderer {
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, VIEW_W, VIEW_H);
     g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
+    this.doors(s);
 
     g.save();
     g.beginPath();
@@ -300,7 +304,9 @@ export class Renderer {
       }
     }
     g.restore();
+    drawNight(g, this.nightMask(), s);
     this.hud(s);
+    this.curtain(s);
     this.overlay(s, paused);
     if (s.dev.enabled && s.dev.panel) this.devPanel(s);
     if (s.dev.enabled && s.dev.select) this.devSelect(s);
@@ -398,6 +404,51 @@ export class Renderer {
     }
   }
 
+  private mask: HTMLCanvasElement | null = null;
+
+  /** Tela di appoggio per il buio della notte, creata al primo uso. */
+  private nightMask(): HTMLCanvasElement | null {
+    if (!this.mask) {
+      this.mask = document.createElement('canvas');
+      this.mask.width = VIEW_W * SCALE;
+      this.mask.height = VIEW_H * SCALE;
+    }
+    return this.mask;
+  }
+
+  /** Porte: una freccia lampeggiante nell'apertura del muro, verso la stanza accanto. */
+  private doors(s: GameState): void {
+    for (const d of s.level.doors) {
+      if ((s.tick >> 4) & 1) continue;
+      const x = d.side === 'sx' ? 8 : VIEW_W - 8;
+      const y = HUD_H + (d.row + 1.5) * TILE_PX;
+      const g = this.ctx;
+      if (!g) return;
+      const v = d.side === 'sx' ? -1 : 1;
+      g.beginPath();
+      g.moveTo(x + v * 4, y);
+      g.lineTo(x - v * 3, y - 5);
+      g.lineTo(x - v * 3, y + 5);
+      g.closePath();
+      g.fillStyle = '#ffd23f';
+      g.fill();
+    }
+  }
+
+  /** Sipario del passaggio fra stanze: si ritira nel verso del cammino (SR-ROOMS). */
+  private curtain(s: GameState): void {
+    const g = this.ctx;
+    const c = curtain(s);
+    if (!g || !c) return;
+    const x0 = c.from * VIEW_W;
+    const x1 = c.to * VIEW_W;
+    g.fillStyle = '#0b0820';
+    g.fillRect(x0, HUD_H, x1 - x0, VIEW_H - HUD_H);
+    g.fillStyle = '#8fe8ff';
+    const bordo = s.transit && s.transit.dir > 0 ? x0 : x1;
+    g.fillRect(bordo - 1, HUD_H, 2, VIEW_H - HUD_H);
+  }
+
   private titleBubbles(tick: number): void {
     const g = this.ctx;
     if (!g) return;
@@ -459,18 +510,7 @@ export class Renderer {
   private devPanel(s: GameState): void {
     const g = this.ctx;
     if (!g) return;
-    const lines = [
-      `${s.variant === 'random' ? 'SCHEMA' : 'LIVELLO'} ${s.levelIndex + 1}/${s.variant === 'random' ? '~' : levelCount(s)}`,
-      s.variant === 'random' ? `schema: ${s.dev.forced ? s.dev.forced.letter ?? s.dev.forced.family : 'estratto'}` : 'modalita: campagna',
-      `god: ${s.dev.godMode ? 'ON' : 'off'}   record: ${s.dev.used ? 'escluso' : 'valido'}`,
-      '',
-      '[ ]  livello -/+        V  cambia modalita',
-    'F2 o TAB  elenco livelli',
-      'L ;  lettera -/+        F  famiglia schema',
-      'G  god     K  svuota    R  ricarica',
-      'B  power   H  +vita     .  1 fotogramma',
-      'F1 chiude il pannello',
-    ];
+    const lines = devPanelLines(s);
     const h = 30 + lines.length * 9;
     g.fillStyle = 'rgba(6,8,20,0.88)';
     g.fillRect(6, HUD_H + 6, VIEW_W - 12, h);
@@ -511,10 +551,12 @@ export class Renderer {
         break;
       case 'intro':
         this.veil(0.25);
-        this.text(`${s.variant === 'random' ? 'SCHEMA' : 'LIVELLO'} ${s.levelIndex + 1}`, 128, 100, 16, '#ffd23f');
+        this.text(introTitle(s), 128, 100, 16, '#ffd23f');
         this.text(s.level.name.toUpperCase(), 128, 120, 9, '#ffffff');
         if (s.loop > 0) this.text(`GIRO ${s.loop + 1}`, 128, 136, 8, '#ff5a7a');
-        if (s.levelIndex === 0) this.text('Tieni SALTO cadendo su una bolla per rimbalzare', 128, 150, 7, '#8fe8ff');
+        if (s.levelIndex === 0 && !s.level.palestra) this.text('Tieni SALTO cadendo su una bolla per rimbalzare', 128, 150, 7, '#8fe8ff');
+        if (s.rooms.length > 1) this.text(`${s.rooms.length} stanze: cerca le porte nei muri`, 128, 164, 7, '#8fe8ff');
+        if (s.level.notte) this.text('NOTTE: fanno luce solo la rana e le bolle', 128, 178, 7, '#ffd23f');
         break;
       case 'clear':
         this.text('LIVELLO COMPLETATO!', 128, 110, 11, '#8fe8ff');

@@ -41,6 +41,9 @@ export const KNOCK_TICKS = 24;
 export const STUN_TICKS = 120;
 
 /** Acqua: bolle che salgono dal basso; scoppiate liberano un fiotto che scorre. */
+/** Tetto ai nemici a schermo: oltre, un Chicco che scappa non si raddoppia più. */
+export const MAX_ENEMIES = 14;
+
 export const WATER_EVERY = 540;
 export const WATER_MAX = 2;
 export const WATER_RISE = 12;
@@ -80,6 +83,8 @@ export const T = {
   FIRE_CD_RAPID: 7,
   TRAP_TIME: 480,
   TRAP_TIME_ANGRY: 300,
+  /** Il Chicco resta poco nella bolla: se non lo si scoppia in fretta, esce e si raddoppia. */
+  TRAP_TIME_POPPER: 180,
   BUBBLE_LIFE: 600,
   ITEM_LIFE: 600,
   /** Il bonus appena nato non è raccoglibile: evita la raccolta nello stesso tick dello scoppio. */
@@ -93,6 +98,8 @@ export const T = {
   HURRY: 1800,
   STORM: 2700,
   POPUP: 50,
+  /** Durata del passaggio da una stanza all'altra (~0,4 s): il mondo resta fermo. */
+  DOOR: 24,
   POWER_SPAWN: 600,
   POWER_LIFE: 600,
   FREEZE: 360,
@@ -100,7 +107,7 @@ export const T = {
   SETTLE: 150,
 } as const;
 
-export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost'] as const;
+export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper'] as const;
 export type EnemyKind = (typeof ENEMY_KINDS)[number];
 
 export const ITEM_KINDS = ['mela', 'stella', 'diamante'] as const;
@@ -121,7 +128,7 @@ export interface Powers {
 export const SFX_NAMES = [
   'jump', 'shoot', 'trap', 'pop', 'pickup', 'death',
   'clear', 'hurry', 'escape', 'start', 'bounce', 'powerup', 'spit', 'menu', 'shield', 'empty', 'stun',
-  'water', 'splash',
+  'water', 'splash', 'split', 'door',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
@@ -263,6 +270,12 @@ export interface ParsedLevel {
   theme: number;
   waterFrom: WaterFrom;
   waterAfter: number;
+  /** Porte sui muri laterali verso altre stanze dello stesso schema. */
+  doors: Door[];
+  /** Schema di prova (palestra): non finisce mai, niente SBRIGATI, tempesta né acqua. */
+  palestra: boolean;
+  /** Notte: solo presentazione, la simulazione non ne tiene conto (SR-NIGHT). */
+  notte: boolean;
   /** ROWS stringhe di COLS caratteri: '#' pieno, '.' vuoto. */
   grid: string[];
   player: Spawn;
@@ -297,6 +310,38 @@ export interface Dev {
 export const VARIANTS = ['classic', 'random'] as const;
 export type Variant = (typeof VARIANTS)[number];
 
+/** Lato del muro in cui si apre una porta. */
+export type DoorSide = 'sx' | 'dx';
+
+/**
+ * Porta fra stanze (SR-ROOMS): apertura alta tre tasselli nel muro laterale, a partire dalla riga
+ * `row`; ci si passa stando in piedi sul davanzale (riga row + 3) e spingendo verso il muro.
+ * Porta nella stanza `to`, alla porta del lato opposto.
+ */
+export interface Door {
+  side: DoorSide;
+  row: number;
+  to: number;
+}
+
+/** Contenuto di una stanza: resta congelato finché il giocatore è altrove (SR-ROOMS). */
+export interface RoomState {
+  level: ParsedLevel;
+  enemies: Enemy[];
+  bubbles: Bubble[];
+  items: Item[];
+  powerups: PowerUp[];
+  seeds: Seed[];
+  waterBubbles: WaterBubble[];
+  water: WaterDrop[];
+}
+
+export interface Transit {
+  /** Verso del passaggio: +1 verso destra, -1 verso sinistra. */
+  dir: 1 | -1;
+  t: number;
+}
+
 export interface GameState {
   mode: Mode;
   variant: Variant;
@@ -321,6 +366,11 @@ export interface GameState {
   powerups: PowerUp[];
   waterBubbles: WaterBubble[];
   water: WaterDrop[];
+  /** Stanza corrente e contenuto di tutte le stanze dello schema (quella corrente è nei campi qui sopra). */
+  room: number;
+  rooms: RoomState[];
+  /** Passaggio in corso fra due stanze: mentre dura il mondo è fermo. */
+  transit: Transit | null;
   /** Tick residui di congelamento dei nemici (clessidra). */
   freeze: number;
   popups: Popup[];

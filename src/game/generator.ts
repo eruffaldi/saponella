@@ -45,7 +45,7 @@ const FAMILY_WEIGHT: Readonly<Record<Family, number>> = { lettera: 4, specchio: 
 
 /** Livello (0-based) dal quale ogni tipo di nemico può comparire. */
 export const UNLOCK: Readonly<Record<EnemyKind, number>> = {
-  walker: 0, flier: 0, hopper: 1, spitter: 2, bouncer: 3, ghost: 4,
+  walker: 0, flier: 0, hopper: 1, spitter: 2, bouncer: 3, ghost: 4, popper: 5,
 };
 
 export function enemyCount(n: number): number {

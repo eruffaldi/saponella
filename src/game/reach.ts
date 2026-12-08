@@ -12,7 +12,7 @@
  * La portata è verificata contro la simulazione reale nei test (SSR-REACH-02).
  */
 import { COLS, GRAVITY, JUMP_V, MAX_FALL, ROWS, TILE, WALK, type ParsedLevel, type Spawn } from './types';
-import { freeBox, standableSpots, supported } from './levels';
+import { blockAt, freeBox, standableSpots, supported } from './levels';
 
 /** Traiettoria del salto: altezza dei piedi (sub) a ogni tick, finché si è 8 righe sotto il via. */
 function trajectory(): number[] {
@@ -72,6 +72,25 @@ export interface ReachResult {
   reached: Set<number>;
 }
 
+/**
+ * Un blocco pieno nel corridoio fra partenza e arrivo interrompe il salto (chiude RISK-45).
+ * Stima prudente: il corridoio è il rettangolo che contiene entrambe le posizioni, alto quanto
+ * l'entità più una riga sopra la più alta. Può scartare qualche salto che in realtà aggira il
+ * blocco con l'arco: meglio un salto negato in più che un salto promesso attraverso un muro.
+ */
+function blockedCorridor(grid: readonly string[], c1: number, r1: number, c2: number, r2: number): boolean {
+  // i blocchi fermano solo di lato (SR-ONEWAY): contano le colonne fra partenza e arrivo, non quelle
+  // occupate dalle due posizioni, dove il salto passa in verticale attraverso il blocco
+  const cmin = Math.min(c1, c2) + 2;
+  const cmax = Math.max(c1, c2) - 1;
+  const rmin = Math.min(r1, r2) - 1;
+  const rmax = Math.max(r1, r2) + 1;
+  for (let r = rmin; r <= rmax; r++) {
+    for (let c = cmin; c <= cmax; c++) if (blockAt(grid, c, r)) return true;
+  }
+  return false;
+}
+
 /** Archi del grafo: per ogni posizione, quelle raggiungibili con una sola mossa. */
 export function graph(level: ParsedLevel): { spots: Spawn[]; edges: Map<number, number[]> } {
   const grid = level.grid;
@@ -115,7 +134,7 @@ export function graph(level: ParsedLevel): { spots: Spawn[]; edges: Map<number, 
       for (let rr = row - APEX_ROWS; rr < t.row && !caught; rr++) {
         if (rr >= 0 && supported(grid, t.col, rr) && freeBox(grid, t.col, rr)) caught = true;
       }
-      if (!caught) add(t);
+      if (!caught && !blockedCorridor(grid, col, row, t.col, t.row)) add(t);
     }
     edges.set(key(col, row), out);
   }
