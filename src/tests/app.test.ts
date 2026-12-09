@@ -16,15 +16,19 @@ import { ALPHABET, FAMILIES, LETTERS, UNLOCK, enemyCount, generate } from '../ga
 import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
-  devToggleSelect, selectCount, selectLabel,
+  devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
   NO_INPUT, POWER_SPEC, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
   CENTER_X, COLS, ENT, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
-  TICKS_PER_SEC, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
+  TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
 } from '../game/types';
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
+import {
+  ACTIONS, RESERVED, SLOTS, bind, defaultKeys, helpLine, keyMap, keyName, loadKeys, problems, unbind, type KeyConfig,
+} from '../keys';
+import { InputController } from '../input';
 import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText } from '../render/renderer';
 import {
   ADVANCE, GLYPHS, GLYPH_H, GLYPH_W, bestScale, drawPixelText, fitText, measure, missingGlyphs, normalize, pixelSvg, runs, textBox,
@@ -61,6 +65,23 @@ function svuotaTutto(s: GameState): void {
 function sveglia(s: GameState): GameState {
   for (const e of s.enemies) e.asleep = 0;
   return s;
+}
+
+/** Partita in due al livello idx, in modalità 'play'. */
+function coop(idx = 0, seed = 1): GameState {
+  const s = createGame(seed);
+  s.allow2P = true;
+  startGame(s, 'classic', 2);
+  if (idx > 0) loadLevel(s, idx);
+  s.mode = 'play';
+  for (const p of players(s)) p.invuln = 0;
+  return s;
+}
+
+/** Partita in due che non finisce: modalità 'clear' a tempo infinito, fisica attiva. */
+function sandboxCoop(s: GameState): void {
+  s.mode = 'clear';
+  s.modeTimer = 1e9;
 }
 
 /** Partita al livello idx in modalità 'play'. */
@@ -2628,6 +2649,35 @@ function galleria(): { nome: string; s: GameState; paused: boolean }[] {
     s.loop = 8;
     add(mode, s);
   }
+  // cooperativa: titolo con la riga dei giocatori, HUD pieno dei due, invito a rientrare, fine partita
+  for (const row of [0, 1] as const) {
+    const t = createGame(3);
+    t.allow2P = true;
+    t.menuRow = row;
+    t.menuPlayers = 2;
+    t.tick = 32;
+    add(`titolo 2P riga ${row}`, t);
+  }
+  const due = coop(livello('Tre stanze'));
+  devEnable(due, true);
+  for (const p of players(due)) {
+    p.lives = MAX_LIVES;
+    p.shields = SHIELD_MAX;
+    p.powers = { ...p.powers, speed: true, range: true, rapid: true, shield: true };
+  }
+  due.score = 999_999;
+  due.score2 = 999_999;
+  add('hud pieno 2P', due);
+  const fuori = coop();
+  fuori.player.lives = 0;
+  fuori.player2!.lives = 4;
+  fuori.tick = 32;
+  add('rientro 1UP', fuori);
+  const fine = coop();
+  fine.mode = 'gameover';
+  fine.score = 999_999;
+  fine.score2 = 999_999;
+  add('gameover 2P', fine);
   for (const v of ['classic', 'random'] as const) {
     const pan = playing();
     devEnable(pan, true);
@@ -2654,6 +2704,10 @@ function disegnaTesti(s: GameState, paused: boolean): { testi: DrawnText[]; log:
 }
 
 function siToccano(a: DrawnText, b: DrawnText): boolean {
+  // una cornice (riquadro senza testo fuori dall'HUD) può contenere per intero la sua scritta
+  const dentro = (c: DrawnText, t: DrawnText): boolean => c.text === '' && c.zone === 'testo' && t.text !== ''
+    && t.x >= c.x && t.y >= c.y && t.x + t.w <= c.x + c.w && t.y + t.h <= c.y + c.h;
+  if (dentro(a, b) || dentro(b, a)) return false;
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
@@ -2672,6 +2726,8 @@ describe('Font a pixel', () => {
     // il font riusa le lettere degli schemi; fa eccezione solo la V, appuntita per non sembrare una U
     for (const ch of ALPHABET) if (ch !== 'V') expect(GLYPHS[ch], ch).toEqual(LETTERS[ch]);
     expect(GLYPHS.V).not.toEqual(GLYPHS.U);
+    // la V del font si stringe già da metà altezza: le ultime quattro righe non toccano i bordi
+    for (const riga of GLYPHS.V!.slice(3)) expect(riga[0] === '.' && riga[4] === '.', riga).toBe(true);
     for (const ch of '0123456789!?.,:;-+/<>()\'"=%*◀▶↻▦♪×') expect(GLYPHS[ch], ch).toBeDefined();
   });
 
@@ -2714,6 +2770,13 @@ describe('Font a pixel', () => {
         expect(log.some((l) => /Text|font=/.test(l))).toBe(false);
         // l'ombra sta un pixel del glifo in basso a destra e si disegna prima del testo
         expect(log.indexOf('fillStyle=#0b0820')).toBeLessThan(log.indexOf('fillStyle=#fff'));
+        const n = runs('Ab9!').length;
+        const num = (l: string): number[] => l.slice(9, -1).split(',').map(Number);
+        for (let i = 0; i < n; i++) {
+          const [ox, oy, ow, oh] = num(rect[i]!);
+          const [gx, gy, gw, gh] = num(rect[n + i]!);
+          expect([ox! - gx!, oy! - gy!, ow, oh]).toEqual([scale, scale, gw, gh]);
+        }
       }
     }
     const b = textBox('AB', 128, 50, 2, 'center');
@@ -2773,6 +2836,402 @@ describe('Font a pixel', () => {
     expect(svg).toContain(`viewBox="0 0 ${measure('◀ LIV', 1)} 7"`);
     expect(svg).toContain('aria-hidden="true"');
     expect((svg.match(/<rect /g) ?? []).length).toBe(runs('◀ LIV').length);
+  });
+});
+
+// ------------------------------------------------------------ tasti
+
+describe('Tasti', () => {
+  it('SSR-KEYS-01: schemi predefiniti validi e convenzionali: frecce, Spazio salta, Ctrl bolla (X sul Mac)', () => {
+    for (const mac of [false, true]) {
+      const k = defaultKeys(mac);
+      expect(problems(k), `mac=${mac}`).toEqual([]);
+      expect(k.solo.left).toContain('ArrowLeft');
+      expect(k.solo.right).toContain('ArrowRight');
+      expect(k.solo.jump[0]).toBe('Space');
+      expect(k.solo.fire[0]).toBe(mac ? 'KeyX' : 'ControlLeft');
+      // Ctrl+frecce sul Mac cambia scrivania: lì nessun Ctrl insieme alle frecce
+      if (mac) expect(k.solo.fire.some((c) => c.startsWith('Control'))).toBe(false);
+      // in due: 1UP sulla parte sinistra, 2UP sulle frecce; nessun tasto in comune
+      expect(k.p1.left).toEqual(['KeyA']);
+      expect(k.p2.left).toEqual(['ArrowLeft']);
+      const uno = new Set(ACTIONS.flatMap((a) => k.p1[a]));
+      for (const a of ACTIONS) for (const c of k.p2[a]) expect(uno.has(c), c).toBe(false);
+      for (const sl of SLOTS) for (const a of ACTIONS) for (const c of k[sl][a]) expect(RESERVED).not.toContain(c);
+    }
+  });
+
+  it('SSR-KEYS-02: assegnare un tasto lo toglie da dove era, scambia se serve, rifiuta i riservati', () => {
+    const k = defaultKeys(false);
+    // un tasto nuovo prende il posto
+    const a = bind(k, 'p1', 'fire', 0, 'KeyJ')!;
+    expect(a.p1.fire).toEqual(['KeyJ', 'KeyX']);
+    expect(k.p1.fire).toEqual(['ControlLeft', 'KeyX']); // l'originale non cambia
+    // un tasto del compagno passa a me; il compagno, rimasto senza, riceve il mio vecchio (scambio)
+    const b = bind(k, 'p1', 'left', 0, 'ArrowLeft')!;
+    expect(b.p1.left).toEqual(['ArrowLeft']);
+    expect(b.p2.left).toEqual(['KeyA']);
+    expect(problems(b)).toEqual([]);
+    // dentro la stessa azione si scambiano di posto
+    expect(bind(k, 'solo', 'fire', 0, 'KeyX')!.solo.fire).toEqual(['KeyX', 'ControlLeft']);
+    // gli schemi in due non toccano quello da soli
+    expect(bind(k, 'p2', 'fire', 1, 'Space')!.solo).toEqual(k.solo);
+    expect(bind(k, 'p2', 'fire', 1, 'Space')!.p1.jump).toEqual(['KeyW']);
+    // un tasto aggiunto come secondo, se era l'unico di un'altra azione: rifiutato, nessuna azione resta muta
+    const solo1 = { ...k, solo: { ...k.solo, left: ['ArrowLeft'] } } as KeyConfig;
+    expect(bind(solo1, 'solo', 'right', 1, 'ArrowLeft')).not.toBeNull();
+    const muto = { ...k, solo: { ...k.solo, right: ['ArrowRight'] } } as KeyConfig;
+    const r = bind(muto, 'solo', 'left', 1, 'ArrowRight');
+    expect(r === null || problems(r).length === 0).toBe(true);
+    for (const c of RESERVED) expect(bind(k, 'solo', 'jump', 0, c), c).toBeNull();
+    expect(bind(k, 'solo', 'jump', 2, 'KeyQ')).toBeNull();
+    // il secondo tasto si toglie, il primo no
+    expect(unbind(k, 'solo', 'jump', 1).solo.jump).toEqual(['Space']);
+    expect(unbind(unbind(k, 'solo', 'jump', 1), 'solo', 'jump', 0).solo.jump).toEqual(['Space']);
+  });
+
+  it('SSR-KEYS-03: configurazione salvata riletta, o predefinita se manca o è rovinata', () => {
+    const k = defaultKeys(false);
+    const mia = bind(k, 'solo', 'jump', 0, 'KeyZ')!;
+    expect(loadKeys(JSON.stringify(mia), false)).toEqual(mia);
+    expect(loadKeys(null, false)).toEqual(k);
+    expect(loadKeys('{non json', false)).toEqual(k);
+    expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: ['KeyZ'] } }), false)).toEqual(k); // doppione
+    expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: [] } }), false)).toEqual(k);
+    expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: ['KeyP'] } }), false)).toEqual(k); // riservato
+    expect(loadKeys(JSON.stringify({ solo: mia.solo }), true)).toEqual(defaultKeys(true));
+    expect(keyMap(k.solo).get('Space')).toBe('jump');
+  });
+
+  it('SSR-KEYS-04: nomi dei tasti brevi, scritti col font a pixel, con l\'etichetta vera se il browser la dà', () => {
+    expect(keyName('ArrowLeft')).toBe('←');
+    expect(keyName('KeyA')).toBe('A');
+    expect(keyName('KeyA', 'q')).toBe('Q'); // AZERTY
+    expect(keyName('Space')).toBe('SPAZIO');
+    expect(keyName('ControlLeft')).toBe('CTRL');
+    expect(keyName('Numpad0')).toBe('NUM 0');
+    expect(keyName('Digit7')).toBe('7');
+    expect(keyName('Semicolon', 'ò')).toBe(';');
+    expect(keyName('IntlRo', 'ù')).toBe('Ù');
+    const codici = ['Backquote', 'Backslash', 'BracketLeft', 'Quote', 'NumpadAdd', 'NumpadEnter', 'F9', 'ContextMenu', 'AltRight', 'MetaLeft',
+      ...SLOTS.flatMap((sl) => ACTIONS.flatMap((a) => [...defaultKeys(false)[sl][a], ...defaultKeys(true)[sl][a]]))];
+    for (const c of codici) expect(missingGlyphs(keyName(c)), c).toEqual([]);
+    expect(helpLine(defaultKeys(false).solo)).toEqual(['← → MUOVI', 'SPAZIO SALTO', 'CTRL BOLLA', 'SHIFT SCUDO']);
+  });
+
+  it('SSR-KEYS-05: da soli comanda lo schema solo; in due ognuno il suo; un tocco breve non si perde', () => {
+    const dom = new JSDOM('');
+    const w = dom.window as unknown as Window;
+    const io = new InputController(w, defaultKeys(false));
+    const giu = (code: string): KeyboardEvent => {
+      const e = new dom.window.KeyboardEvent('keydown', { code, cancelable: true });
+      w.dispatchEvent(e);
+      return e as unknown as KeyboardEvent;
+    };
+    const su = (code: string): void => void w.dispatchEvent(new dom.window.KeyboardEvent('keyup', { code }));
+    expect(giu('ArrowLeft').defaultPrevented).toBe(true);
+    expect(io.read().left).toBe(true);
+    expect(io.read2().left).toBe(false);
+    su('ArrowLeft');
+    expect(giu('KeyQ').defaultPrevented).toBe(false); // tasti non assegnati restano al browser
+    // tocco più breve di un tick: visto una volta, poi consumato
+    giu('ControlLeft');
+    su('ControlLeft');
+    expect(io.sample()[0].fire).toBe(true);
+    expect(io.sample()[0].fire).toBe(false);
+    // in due: frecce al secondo giocatore, A/D al primo
+    io.duo = true;
+    giu('ArrowLeft');
+    giu('KeyD');
+    const [a, b] = io.sample();
+    expect([a.left, a.right, b.left, b.right]).toEqual([false, true, true, false]);
+    expect(io.bound('ArrowLeft') && io.bound('KeyD') && !io.bound('KeyQ')).toBe(true);
+    // rimappando, la nuova configurazione vale subito
+    io.configure(bind(defaultKeys(false), 'p1', 'fire', 0, 'KeyJ')!);
+    giu('KeyJ');
+    expect(io.read().fire).toBe(true);
+    // finestra dei tasti aperta: la tastiera non arriva al gioco
+    io.muted = true;
+    giu('KeyA');
+    expect(io.read().left).toBe(false);
+    dom.window.close();
+  });
+});
+
+// ------------------------------------------------------------ due giocatori
+
+describe('Due giocatori', () => {
+  it('SSR-2P-01: si sceglie dal titolo, solo dove c\'è una tastiera per due; ognuno ha vite e punti suoi', () => {
+    const s = createGame(5);
+    step(s, inp({ shield: true }));
+    step(s, inp({ right: true }));
+    expect(s.menuRow).toBe(0); // senza tastiera per due la riga non c'è: → cambia la modalità
+    expect(s.menu).toBe('random');
+    const t = createGame(5);
+    t.allow2P = true;
+    step(t, inp({ shield: true }));
+    expect(t.menuRow).toBe(1);
+    step(t, inp());
+    step(t, inp({ right: true }));
+    expect(t.menuPlayers).toBe(2);
+    expect(t.menu).toBe('classic');
+    step(t, inp());
+    step(t, inp({ fire: true }));
+    expect(t.player2).not.toBeNull();
+    expect(t.player.lives).toBe(START_LIVES);
+    expect(t.player2!.lives).toBe(START_LIVES);
+    expect([t.score, t.score2]).toEqual([0, 0]);
+    expect(createGame(1).player2).toBeNull();
+    const solo = playing();
+    expect(players(solo)).toEqual([solo.player]);
+  });
+
+  it('SSR-2P-02: il secondo parte speculare al primo se lo schema lì è uguale, altrimenti dallo stesso punto', () => {
+    const s = coop();
+    const { col, row } = s.level.player;
+    const a = spawnOf(s, s.player);
+    const b = spawnOf(s, s.player2!);
+    expect(a).toEqual({ x: col * TILE, y: row * TILE });
+    expect(b.y).toBe(a.y);
+    expect(b.x === (COLS - 2 - col) * TILE || b.x === a.x).toBe(true);
+    // schema simmetrico attorno allo spawn: speculare
+    const g = [...s.level.grid];
+    for (let r = Math.max(0, row - 1); r <= Math.min(ROWS - 1, row + 2); r++) {
+      const riga = g[r]!;
+      g[r] = riga.slice(0, COLS / 2) + [...riga.slice(0, COLS / 2)].reverse().join('');
+    }
+    s.level = { ...s.level, grid: g };
+    expect(spawnOf(s, s.player2!).x).toBe((COLS - 2 - col) * TILE);
+    expect(s.player2!.facing).toBe(-1);
+    // asimmetrico: un blocco nello specchio dello spawn
+    const h = [...g];
+    const mcol = COLS - 2 - col;
+    h[row] = h[row]!.slice(0, mcol) + 'B' + h[row]!.slice(mcol + 1);
+    s.level = { ...s.level, grid: h };
+    expect(spawnOf(s, s.player2!)).toEqual(a);
+  });
+
+  it('SSR-2P-03: ciascuno coi suoi tasti: muove, salta e spara solo la propria rana', () => {
+    const s = coop();
+    s.enemies = [];
+    run(s, 40);
+    const x1 = s.player.x;
+    const x2 = s.player2!.x;
+    for (let i = 0; i < 20; i++) step(s, inp(), inp({ left: true }));
+    expect(s.player.x).toBe(x1);
+    expect(s.player2!.x).toBeLessThan(x2);
+    step(s, inp(), inp({ fire: true }));
+    expect(s.bubbles).toHaveLength(1);
+    expect(Math.abs(s.bubbles[0]!.x - s.player2!.x)).toBeLessThan(Math.abs(s.bubbles[0]!.x - s.player.x));
+    // tenere premuto non spara a raffica: conta la pressione, come per il primo
+    for (let i = 0; i < 40; i++) step(s, inp(), inp({ fire: true }));
+    expect(s.bubbles).toHaveLength(1);
+    step(s, inp(), inp());
+    step(s, inp({ fire: true }), inp());
+    expect(s.bubbles).toHaveLength(2);
+    // lo scudo è di chi lo usa
+    const c2 = s.player2!.shields;
+    activateShield(s, s.player2!);
+    expect(s.player2!.shields).toBe(c2 - 1);
+    expect(s.player.shieldTicks).toBe(0);
+  });
+
+  it('SSR-2P-04: i punti vanno a chi li fa: bolle, oggetti e acqua', () => {
+    const s = coop();
+    s.enemies = [];
+    sandboxCoop(s);
+    const p2 = s.player2!;
+    bubble(s, p2.x, p2.y, { kind: 'walker', angry: false });
+    step(s, inp(), inp());
+    expect(s.score).toBe(0);
+    expect(s.score2).toBe(chainValue(1));
+    // l'oggetto lasciato dalla bolla lo raccoglie chi ci passa sopra
+    const it = s.items[0]!;
+    it.age = T.ITEM_GRACE;
+    it.x = s.player.x;
+    it.y = s.player.y;
+    it.vy = 0;
+    const prima = s.score;
+    step(s, inp(), inp());
+    expect(s.score).toBe(prima + it.value);
+    // fiotto rotto dal secondo: i nemici travolti sono suoi
+    const p = s.player2!;
+    s.score2 = 0;
+    // la bolla d'acqua toccata dal secondo libera un fiotto suo
+    s.waterBubbles = [{ id: 960, x: p.x, y: p.y, age: 0, dir: -1 }];
+    step(s, inp(), inp());
+    expect(s.water.length).toBeGreaterThan(0);
+    expect(s.water.every((d) => d.by === 2)).toBe(true);
+    s.water = [];
+    breakWater(s, p.x, p.y, 2);
+    expect(s.water.every((d) => d.by === 2)).toBe(true);
+    const d = s.water[0]!;
+    s.enemies = [{ id: 999, kind: 'walker', x: d.x, y: d.y, vx: 0, vy: 0, grounded: true, facing: 1, angry: false, timer: 0, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 0 }];
+    const s1 = s.score;
+    step(s, inp(), inp());
+    expect(s.score).toBe(s1);
+    expect(s.score2).toBe(ENEMY_SPEC.walker.value);
+  });
+
+  it('SSR-2P-05: i nemici puntano la rana in gioco più vicina', () => {
+    const s = coop();
+    sveglia(s);
+    for (const p of players(s)) p.invuln = 1e9;
+    s.enemies = [{ id: 900, kind: 'ghost', x: 20 * TILE, y: 10 * TILE, vx: 0, vy: 0, grounded: false, facing: 1, angry: false, timer: 9999, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 0 }];
+    s.player.x = 4 * TILE;
+    s.player.y = 10 * TILE;
+    s.player2!.x = 26 * TILE;
+    s.player2!.y = 10 * TILE;
+    const x0 = s.enemies[0]!.x;
+    s.levelTick = 0;
+    for (let i = 0; i < 10; i++) step(s, inp(), inp());
+    expect(s.enemies[0]!.x).toBeGreaterThan(x0); // il secondo è più vicino
+    // a posti scambiati, il fantasma torna verso il primo
+    s.player.x = 22 * TILE;
+    s.player2!.x = 4 * TILE;
+    const xm = s.enemies[0]!.x;
+    for (let i = 0; i < 10; i++) step(s, inp(), inp());
+    expect(s.enemies[0]!.x).toBeGreaterThan(xm);
+    s.player.x = 4 * TILE;
+    s.player2!.x = 26 * TILE;
+    // se il più vicino è morto, si punta l'altro
+    s.player2!.dead = 100;
+    const x1 = s.enemies[0]!.x;
+    for (let i = 0; i < 10; i++) step(s, inp(), inp());
+    expect(s.enemies[0]!.x).toBeLessThan(x1);
+  });
+
+  it('SSR-2P-11: ognuno muore per conto suo e raccoglie per sé oggetti e power-up', () => {
+    const s = coop();
+    sveglia(s);
+    sandboxCoop(s);
+    s.player.invuln = 1e9;
+    const p2 = s.player2!;
+    p2.invuln = 0;
+    s.enemies = [{ id: 901, kind: 'walker', x: p2.x, y: p2.y, vx: 0, vy: 0, grounded: true, facing: 1, angry: false, timer: 0, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 0 }];
+    const vite = p2.lives;
+    step(s, inp(), inp());
+    expect(p2.dead).toBeGreaterThan(0);
+    expect(p2.lives).toBe(vite - 1);
+    expect(s.player.dead).toBe(0);
+    const t = coop();
+    t.enemies = [];
+    sandboxCoop(t);
+    const q = t.player2!;
+    run(t, 30);
+    t.items.push({ id: 950, kind: 'mela', value: 500, age: T.ITEM_GRACE, x: q.x, y: q.y, vx: 0, vy: 0, grounded: true });
+    t.powerups.push({ id: 951, kind: 'scarpe', age: T.ITEM_GRACE, x: q.x, y: q.y, vx: 0, vy: 0, grounded: true });
+    step(t, inp(), inp());
+    expect(t.score).toBe(0);
+    expect(t.score2).toBe(600);
+    expect(q.powers.speed).toBe(true);
+    expect(t.player.powers.speed).toBe(false);
+  });
+
+  it('SSR-2P-06: la partita finisce solo quando sono fuori entrambi; il record guarda tutti e due', () => {
+    const s = coop();
+    s.enemies = [];
+    sandboxCoop(s);
+    s.player.lives = 1;
+    s.player.dead = 1;
+    s.player.lives = 0;
+    step(s, inp(), inp());
+    expect(isOut(s.player)).toBe(true);
+    expect(s.mode).not.toBe('gameover');
+    // chi è fuori non raccoglie, non si muove e non è bersaglio
+    const x = s.player.x;
+    run(s, 20, inp({ right: true }));
+    expect(s.player.x).toBe(x);
+    s.score2 = 4321;
+    s.player2!.lives = 0;
+    s.player2!.dead = 1;
+    s.mode = 'play';
+    step(s, inp(), inp());
+    expect(s.mode).toBe('gameover');
+    expect(s.hiScore).toBe(4321);
+  });
+
+  it('SSR-2P-07: chi è fuori rientra premendo BOLLA, con una vita in prestito dal compagno', () => {
+    const s = coop();
+    s.enemies = [];
+    s.player.lives = 0;
+    s.player2!.lives = 2;
+    step(s, inp({ fire: true }), inp());
+    expect(s.player.lives).toBe(1);
+    expect(s.player2!.lives).toBe(1);
+    expect(isOut(s.player)).toBe(false);
+    expect(s.player.invuln).toBeGreaterThan(0);
+    // al compagno deve restare almeno la vita in gioco
+    const t = coop();
+    t.enemies = [];
+    t.player2!.lives = 0;
+    t.player.lives = 1;
+    step(t, inp(), inp({ fire: true }));
+    expect(t.player2!.lives).toBe(0);
+    expect(t.player.lives).toBe(1);
+  });
+
+  it('SSR-2P-08: dalla porta si passa insieme: il compagno segue nella stanza nuova', () => {
+    const s = coop(livello('Tre stanze'));
+    for (const p of players(s)) p.invuln = 1e9;
+    const d = s.level.doors.find((x) => x.side === 'dx')!;
+    const p = s.player;
+    p.x = WALL_R;
+    p.y = (d.row + 3) * TILE - ENT;
+    p.vy = 0;
+    p.grounded = true;
+    step(s, inp({ right: true }), inp());
+    expect(s.room).toBe(1);
+    expect(s.player2!.x).toBe(s.player.x);
+    expect(s.player2!.y).toBe(s.player.y);
+  });
+
+  it('SSR-2P-09: da soli il secondo ingresso è ignorato e la partita è identica', () => {
+    const partita = (rumore: boolean): string => {
+      const s = createGame(42);
+      for (let t = 0; t < 900; t++) {
+        step(s, inp({ right: (t >> 5) % 2 === 0, jump: t % 37 < 2, fire: t % 13 === 0 }),
+          rumore ? inp({ left: t % 3 === 0, fire: t % 5 === 0, jump: true }) : NO_INPUT);
+      }
+      const { prevInput2: _ignora, ...resto } = s;
+      return JSON.stringify(resto);
+    };
+    expect(partita(true)).toBe(partita(false));
+  });
+
+  it('SSR-2P-10: la seconda rana si vede in entrambe le grafiche, HUD compreso', () => {
+    const s = coop();
+    const { ctx, log } = registratore();
+    const r = new Renderer(ctx, telaFinta());
+    r.textLog = [];
+    r.draw(s, false);
+    const hud = r.textLog.filter((t) => t.zone === 'hud').map((t) => t.text);
+    expect(hud).toEqual(expect.arrayContaining(['1UP', '2UP']));
+    expect(log.filter((l) => l.startsWith('drawImage')).length).toBeGreaterThan(0);
+    const m = registratore();
+    new MatrixRenderer(m.ctx, telaFinta()).draw(s, false);
+    expect(m.testi.some((t) => t.startsWith('2UP'))).toBe(true);
+    expect(m.testi.some((t) => t.startsWith('1UP'))).toBe(true);
+    // chi è fuori, se il compagno può prestare una vita, è invitato a rientrare
+    const f = coop();
+    f.player2!.lives = 0;
+    f.player.lives = 3;
+    f.tick = 32;
+    const rf = new Renderer(registratore().ctx, telaFinta());
+    rf.textLog = [];
+    rf.draw(f, false);
+    expect(rf.textLog.map((t) => t.text)).toContain('2UP: BOLLA PER RIENTRARE');
+    // nell'HUD di chi è fuori restano etichetta e punti, senza vite, scudi né poteri
+    expect(rf.textLog.filter((t) => t.zone === 'hud' && t.text === '' && t.x > VIEW_W / 2)).toEqual([]);
+    expect(rf.textLog.filter((t) => t.zone === 'hud' && t.text === '' && t.x < VIEW_W / 2).length).toBeGreaterThan(0);
+    f.player.lives = 1;
+    rf.textLog = [];
+    rf.draw(f, false);
+    expect(rf.textLog.map((t) => t.text)).not.toContain('2UP: BOLLA PER RIENTRARE');
+    // fuori partita non si disegna e non fa luce di notte
+    s.player2!.lives = 0;
+    s.level = { ...s.level, notte: true };
+    expect(nightLights(s).filter((l) => l.r >= PLAYER_LIGHT * 0.6)).toHaveLength(1);
   });
 });
 
@@ -2945,6 +3404,60 @@ describe('Packaging single-file', () => {
     // la modalità sviluppatore non si accende da sola né con i tasti di gioco
     expect(game!.state.dev.enabled).toBe(false);
     expect(w.document.body.classList.contains('dev')).toBe(false);
+    dom.window.close();
+  });
+
+  it('SSR-FONT-07: nella pagina ogni pulsante e l\'aiuto sono scritti col font a pixel, con il testo per i lettori', async () => {
+    const html = await buildHtml();
+    const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://esempio.invalid/saponella.html' });
+    const w = dom.window as unknown as Window & typeof globalThis;
+    await new Promise((r) => setTimeout(r, 300));
+    const doc = w.document;
+    const pulsanti = [...doc.querySelectorAll('#utils button, .actions button, #devbar button, #dpad span')];
+    expect(pulsanti.length).toBeGreaterThan(20);
+    for (const b of pulsanti) {
+      expect(b.querySelector('svg.px'), b.id).not.toBeNull();
+      expect(b.getAttribute('aria-label'), b.id).toBeTruthy();
+      expect((b.textContent ?? '').trim(), b.id).toBe(''); // nessun testo nel font del sistema
+    }
+    // l'aiuto nasce dai tasti veri
+    const aiuto = doc.getElementById('help')!;
+    expect(aiuto.querySelectorAll('svg.px').length).toBeGreaterThan(5);
+    expect(aiuto.getAttribute('aria-label')).toContain('SPAZIO SALTO');
+    // il CSS dà altezze multiple di 7 px alle scritte: pixel interi
+    const css = doc.querySelector('style')!.textContent ?? '';
+    expect(css).toMatch(/svg\.px\{[^}]*height:14px/);
+    dom.window.close();
+  });
+
+  it('SSR-KEYS-06: con O si aprono i tasti; si rimappa, si salva e l\'aiuto cambia; Esc chiude', async () => {
+    const html = await buildHtml();
+    const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://esempio.invalid/saponella.html' });
+    const w = dom.window as unknown as Window & typeof globalThis;
+    await new Promise((r) => setTimeout(r, 300));
+    const doc = w.document;
+    const premi = (code: string): void => void w.dispatchEvent(new w.KeyboardEvent('keydown', { code, cancelable: true }));
+    const finestra = doc.getElementById('keys')!;
+    expect(finestra.hidden).toBe(true);
+    premi('KeyO');
+    expect(finestra.hidden).toBe(false);
+    const tick = w.__SAPONELLA__!.state.tick;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(w.__SAPONELLA__!.state.tick).toBe(tick); // gioco in pausa mentre si scelgono i tasti
+    const salto = finestra.querySelector<HTMLButtonElement>('.key[data-action="jump"][data-index="0"]')!;
+    salto.click();
+    premi('KeyZ');
+    const salvato = JSON.parse(w.localStorage.getItem('saponella.tasti.v1')!) as KeyConfig;
+    expect(salvato.solo.jump[0]).toBe('KeyZ');
+    expect(doc.getElementById('help')!.getAttribute('aria-label')).toContain('Z SALTO');
+    // un tasto riservato non si assegna
+    finestra.querySelector<HTMLButtonElement>('.key[data-action="fire"][data-index="0"]')!.click();
+    premi('KeyP');
+    expect((JSON.parse(w.localStorage.getItem('saponella.tasti.v1')!) as KeyConfig).solo.fire[0]).toBe('ControlLeft');
+    premi('Escape');
+    expect(finestra.hidden).toBe(true);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(w.__SAPONELLA__!.state.tick).toBeGreaterThan(tick); // e riparte
     dom.window.close();
   });
 

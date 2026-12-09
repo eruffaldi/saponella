@@ -3,9 +3,9 @@ import {
   COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type Bubble, type EnemyKind, type Facing, type GameState,
 } from '../game/types';
-import { ANGRY_BODY, BODY, EYES, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
-import { selectCount, selectLabel } from '../game/sim';
-import { curtain, devPanelLines, introTitle, levelTag, menuSubtitle } from './texts';
+import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
+import { isOut, players, selectCount, selectLabel } from '../game/sim';
+import { curtain, devPanelLines, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
 import { bestScale, drawPixelText, fitText, measure, textBox, type Align } from './pixelfont';
 
@@ -91,7 +91,14 @@ interface HudPlayer {
 
 /** I giocatori come li mostra l'HUD. */
 function hudPlayers(s: GameState): HudPlayer[] {
-  return [{ label: '1UP', color: '#8ad63a', body: BODY.frog, score: s.score, player: s.player }];
+  const out: HudPlayer[] = [{ label: '1UP', color: '#8ad63a', body: BODY.frog, score: s.score, player: s.player }];
+  if (s.player2) out.push({ label: '2UP', color: FROG2_BODY, body: FROG2_BODY, score: s.score2, player: s.player2 });
+  return out;
+}
+
+/** Colore del corpo di un giocatore. */
+function bodyOf(s: GameState, p: GameState['player']): string {
+  return p === s.player2 ? FROG2_BODY : BODY.frog;
 }
 
 function hudScores(s: GameState): number[] {
@@ -301,6 +308,7 @@ export class Renderer {
     this.text(String(h.score).padStart(6, '0'), x0, HUD_ROW2, 1, '#ffd23f', lato);
     if (s.mode === 'title') return;
     const p = h.player;
+    if (isOut(p)) return; // fuori partita: restano etichetta e punti
     // vite di scorta: testine di rana a pixel accanto all'etichetta
     const spare = Math.min(Math.max(0, p.lives - 1), 5);
     for (let i = 0; i < spare; i++) {
@@ -373,8 +381,11 @@ export class Renderer {
       }
       this.water(s);
       for (const b of s.bubbles) this.bubble(b, s.tick);
-      this.player(s);
-      this.shieldAura(s);
+      for (const p of players(s)) {
+        if (isOut(p)) continue;
+        this.player(p, bodyOf(s, p));
+        this.shieldAura(p);
+      }
       if (s.storm) {
         const wob = Math.round(Math.sin(s.tick / 6));
         this.drawSprite('storm', frozen ? FROZEN_BODY : BODY.storm, px(s.storm.x) + (frozen ? 0 : wob), px(s.storm.y) + HUD_H, 0);
@@ -388,15 +399,15 @@ export class Renderer {
     g.restore();
     drawNight(g, this.nightMask(), s);
     this.hud(s);
+    this.rientro(s);
     this.curtain(s);
     this.overlay(s, paused);
     if (s.dev.enabled && s.dev.panel) this.devPanel(s);
     if (s.dev.enabled && s.dev.select) this.devSelect(s);
   }
 
-  private player(s: GameState): void {
+  private player(p: GameState['player'], body: string): void {
     const g = this.ctx;
-    const p = s.player;
     if (!g) return;
     const x = px(p.x);
     const y = px(p.y) + HUD_H;
@@ -405,13 +416,13 @@ export class Renderer {
       g.translate(x + 8, y + 8);
       g.rotate((T.DEATH - p.dead) * 0.35);
       g.globalAlpha = Math.max(0.2, p.dead / T.DEATH);
-      this.drawSprite('frog', BODY.frog, -8, -8, p.facing);
+      this.drawSprite('frog', body, -8, -8, p.facing);
       g.restore();
       return;
     }
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
     const sp: SpriteName = p.grounded && p.vx !== 0 && (p.anim >> 3) & 1 ? 'frog2' : 'frog';
-    this.drawSprite(sp, BODY.frog, x, y, p.facing);
+    this.drawSprite(sp, body, x, y, p.facing);
     if (p.fireCd > T.FIRE_CD - 5) {
       // guance gonfie mentre soffia
       g.fillStyle = '#ff8fb0';
@@ -420,9 +431,8 @@ export class Renderer {
   }
 
   /** Aura dello scudo: anello che si espande e svanisce nei 300 ms di attivazione. */
-  private shieldAura(s: GameState): void {
+  private shieldAura(p: GameState['player']): void {
     const g = this.ctx;
-    const p = s.player;
     if (!g || p.shieldTicks <= 0) return;
     const t = 1 - p.shieldTicks / SHIELD_TICKS;
     const r = (SHIELD_RADIUS / SUB) * (0.45 + 0.55 * t);
@@ -548,18 +558,34 @@ export class Renderer {
     }
   }
 
-  private menuItem(label: string, v: GameState['menu'], x: number, s: GameState): void {
-    const on = s.menu === v;
+  /** Voce del menu: scelta = riquadro; nella riga col cursore il riquadro è acceso. */
+  private menuItem(label: string, on: boolean, attiva: boolean, x: number, y: number): void {
     const g = this.ctx;
     if (!g) return;
     if (on) {
-      g.fillStyle = 'rgba(143,232,255,0.18)';
-      g.fillRect(x - 36, 158, 72, 16);
-      g.strokeStyle = '#8fe8ff';
+      g.fillStyle = attiva ? 'rgba(143,232,255,0.18)' : 'rgba(143,232,255,0.06)';
+      g.fillRect(x - 36, y - 7, 72, 14);
+      g.strokeStyle = attiva ? '#8fe8ff' : '#3a4a7a';
       g.lineWidth = 1;
-      g.strokeRect(x - 36, 158, 72, 16);
+      g.strokeRect(x - 35.5, y - 6.5, 71, 13);
+      this.textLog?.push({ text: '', x: x - 36, y: y - 7, w: 72, h: 14, scale: 1, zone: 'testo' });
     }
-    this.text(label, x, 166, 1, on ? '#ffffff' : '#6b6a9a');
+    this.text(label, x, y, 1, on ? (attiva ? '#ffffff' : '#a8b4e0') : '#6b6a9a');
+  }
+
+  /** Invito a rientrare per chi è fuori in cooperativa, se il compagno può prestare una vita. */
+  private rientro(s: GameState): void {
+    if (!s.player2 || s.mode !== 'play' || !((s.tick >> 5) & 1)) return;
+    const coppie = [[s.player, s.player2, '1UP'], [s.player2, s.player, '2UP']] as const;
+    for (const [p, altro, label] of coppie) {
+      if (!isOut(p) || altro.lives < 2) continue;
+      const g = this.ctx;
+      if (g) {
+        g.fillStyle = 'rgba(8,6,24,0.8)';
+        g.fillRect(0, VIEW_H - 12, VIEW_W, 10);
+      }
+      this.text(`${label}: BOLLA PER RIENTRARE`, 128, VIEW_H - 7, 1, bodyOf(s, p));
+    }
   }
 
   /** Selettore di livello: elenco a griglia con la voce evidenziata (SSR-SEL). */
@@ -624,12 +650,19 @@ export class Renderer {
         this.drawSprite('frog', BODY.frog, 120, 108, (s.tick >> 6) & 1 ? 1 : -1);
         this.text('INTRAPPOLA I NEMICI NELLE BOLLE', 128, 134, 1, '#ffffff');
         this.text('TIENI SALTO PER RIMBALZARCI SOPRA', 128, 145, 1, '#ffffff');
-        this.menuItem('CAMPAGNA', 'classic', 78, s);
-        this.menuItem('CASUALE', 'random', 178, s);
-        const sub = menuSubtitle(s);
-        this.text(sub, 128, 184, 1, '#8fe8ff');
-        if (blink) this.text('< > SCEGLI   BOLLA INIZIA', 128, 197, 1, '#ff7ab6');
-        this.text(s.dev.enabled ? 'COMANDI SVILUPPATORE ATTIVI' : 'F1 O PULSANTE DEV: SVILUPPATORE', 128, 210, 1, '#8ad63a');
+        {
+          const due = s.allow2P;
+          const r0 = s.menuRow === 0 || !due;
+          this.menuItem('CAMPAGNA', s.menu === 'classic', r0, 78, 161);
+          this.menuItem('CASUALE', s.menu === 'random', r0, 178, 161);
+          if (due) {
+            this.menuItem('1 GIOCATORE', s.menuPlayers === 1, !r0, 78, 177);
+            this.menuItem('2 GIOCATORI', s.menuPlayers === 2, !r0, 178, 177);
+          }
+          this.text(menuSubtitle(s), 128, due ? 192 : 180, 1, '#8fe8ff');
+          if (blink) this.text(due ? '< > SCEGLI  SCUDO RIGA  BOLLA VIA' : '< > SCEGLI   BOLLA INIZIA', 128, due ? 203 : 196, 1, '#ff7ab6');
+          this.text(s.dev.enabled ? 'COMANDI SVILUPPATORE ATTIVI' : 'F1 O PULSANTE DEV: SVILUPPATORE', 128, due ? 214 : 210, 1, '#8ad63a');
+        }
         break;
       case 'intro':
         this.veil(0.25);
@@ -646,12 +679,12 @@ export class Renderer {
       case 'gameover':
         this.veil(0.55);
         this.text('GAME OVER', 128, 98, 3, '#ff5a7a');
-        this.text(`PUNTI ${s.score}`, 128, 126, 1, '#ffffff');
+        this.text(finalScore(s), 128, 126, 1, '#ffffff');
         break;
       case 'victory':
         this.veil(0.55);
         this.text('HAI VINTO!', 128, 86, 3, '#ffd23f');
-        this.text(`PUNTI ${s.score}`, 128, 114, 1, '#ffffff');
+        this.text(finalScore(s), 128, 114, 1, '#ffffff');
         if (s.modeTimer > T.VICTORY_LOCK && blink) this.text(`BOLLA PER IL GIRO ${s.loop + 2}`, 128, 150, 1, '#ff7ab6');
         break;
       case 'play':

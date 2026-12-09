@@ -7,8 +7,8 @@ import {
   COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type EnemyKind, type Facing, type GameState, type ItemKind, type PowerKind,
 } from '../game/types';
-import { selectCount, selectLabel } from '../game/sim';
-import { curtain, devPanelLines, introTitle, levelTag, menuSubtitle } from './texts';
+import { isOut, players, selectCount, selectLabel } from '../game/sim';
+import { curtain, devPanelLines, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
 import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
 
@@ -249,7 +249,7 @@ export class MatrixRenderer {
       const r = b.phase === 'shot' ? 12 : 18;
       this.glyph('O', x + 8, y + 8, r, b.trapped ? GREEN.bright : GREEN.cold);
     }
-    this.player(s);
+    for (const p of players(s)) if (!isOut(p)) this.player(s, p, p === s.player2 ? GREEN.cold : GREEN.head);
     if (s.storm) {
       const blink = (s.tick >> 2) & 1 ? GREEN.danger : GREEN.gold;
       this.art(STORM_ART, px(s.storm.x), px(s.storm.y) + HUD_H, s.freeze > 0 ? GREEN.cold : blink);
@@ -259,9 +259,8 @@ export class MatrixRenderer {
     }
   }
 
-  private player(s: GameState): void {
+  private player(s: GameState, p: GameState['player'], colore: string): void {
     const g = this.ctx;
-    const p = s.player;
     if (!g) return;
     const x = px(p.x);
     const y = px(p.y) + HUD_H;
@@ -269,12 +268,12 @@ export class MatrixRenderer {
       // morte: la sagoma si scompone in glifi che cadono
       const t = T.DEATH - p.dead;
       for (let i = 0; i < 4; i++) {
-        this.glyph(rainGlyph(i, t, s.tick), x + 4 + (i % 2) * 8, y + 4 + Math.floor(i / 2) * 8 + t * 0.6, 8, GREEN.head);
+        this.glyph(rainGlyph(i, t, s.tick), x + 4 + (i % 2) * 8, y + 4 + Math.floor(i / 2) * 8 + t * 0.6, 8, colore);
       }
       return;
     }
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
-    this.art(PLAYER_ART, x, y, GREEN.head, p.facing);
+    this.art(PLAYER_ART, x, y, colore, p.facing);
     if (p.shieldTicks > 0) {
       // aura dello scudo: un anello di glifi che si allarga
       const k = 1 - p.shieldTicks / SHIELD_TICKS;
@@ -294,6 +293,20 @@ export class MatrixRenderer {
     if (!g) return;
     g.fillStyle = GREEN.bg;
     g.fillRect(0, 0, VIEW_W, HUD_H);
+    if (s.player2) {
+      // in due: punti e risorse di ciascuno ai lati, su due righe; al centro record e livello
+      const p2 = s.player2;
+      this.text(`1UP ${String(s.score).padStart(6, '0')}`, 4, 4, 7, GREEN.bright, 'left');
+      this.text(`2UP ${String(s.score2).padStart(6, '0')}`, 252, 4, 7, GREEN.cold, 'right');
+      this.text(`REC ${String(Math.max(s.hiScore, s.score, s.score2)).padStart(6, '0')}`, 128, 4, 7, GREEN.mid);
+      if (s.mode === 'title') return;
+      const risorse = (p: GameState['player']): string => (isOut(p) ? 'FUORI'
+        : `${'Ø'.repeat(Math.max(0, p.shields))} ${'o'.repeat(Math.max(0, Math.min(5, p.lives - 1)))}`);
+      this.text(risorse(s.player), 4, 12, 7, GREEN.bright, 'left');
+      this.text(risorse(p2), 252, 12, 7, GREEN.cold, 'right');
+      this.text(`${s.dev.enabled ? 'DEV ' : ''}${levelTag(s)}`, 128, 12, 6, GREEN.head);
+      return;
+    }
     this.text(`PUNTI ${String(s.score).padStart(6, '0')}`, 4, 8, 7, GREEN.bright, 'left');
     this.text(`REC ${String(Math.max(s.hiScore, s.score)).padStart(6, '0')}`, 118, 8, 7, GREEN.mid);
     if (s.mode === 'title') return;
@@ -322,10 +335,18 @@ export class MatrixRenderer {
         this.text('Tieni SALTO per rimbalzare sulle bolle', 128, 142, 6, GREEN.bright);
         const voce = (label: string, v: GameState['menu'], x: number): void => {
           const on = s.menu === v;
-          this.text(on ? `[ ${label} ]` : label, x, 162, on ? 9 : 7, on ? GREEN.head : GREEN.mid);
+          this.text(on && (s.menuRow === 0 || !s.allow2P) ? `[ ${label} ]` : label, x, s.allow2P ? 156 : 162, on ? 9 : 7, on ? GREEN.head : GREEN.mid);
         };
         voce('CAMPAGNA', 'classic', 78);
         voce('CASUALE', 'random', 178);
+        if (s.allow2P) {
+          const gioc = (label: string, n: 1 | 2, x: number): void => {
+            const on = s.menuPlayers === n;
+            this.text(on && s.menuRow === 1 ? `[ ${label} ]` : label, x, 168, on ? 9 : 7, on ? GREEN.head : GREEN.dim);
+          };
+          gioc('1 GIOCATORE', 1, 78);
+          gioc('2 GIOCATORI', 2, 178);
+        }
         this.text(menuSubtitle(s), 128, 178, 6, GREEN.mid);
         if (blink) this.text('< > scegli   BOLLA inizia', 128, 196, 7, GREEN.head);
         this.text(s.dev.enabled ? 'comandi sviluppatore attivi' : 'T cambia grafica   F1 o DEV: sviluppatore', 128, 210, 6, GREEN.dim);
@@ -345,12 +366,12 @@ export class MatrixRenderer {
       case 'gameover':
         this.veil(0.6);
         this.text('GAME OVER', 128, 100, 20, GREEN.danger, 'center', true);
-        this.text(`PUNTI ${s.score}`, 128, 126, 9, GREEN.bright);
+        this.text(finalScore(s), 128, 126, 9, GREEN.bright);
         break;
       case 'victory':
         this.veil(0.6);
         this.text('HAI VINTO', 128, 88, 20, GREEN.gold, 'center', true);
-        this.text(`PUNTI ${s.score}`, 128, 114, 9, GREEN.bright);
+        this.text(finalScore(s), 128, 114, 9, GREEN.bright);
         if (s.modeTimer > T.VICTORY_LOCK && blink) this.text(`BOLLA per il giro ${s.loop + 2}`, 128, 150, 8, GREEN.head);
         break;
       case 'play':

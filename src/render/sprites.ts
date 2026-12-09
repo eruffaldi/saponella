@@ -124,6 +124,9 @@ export const SPRITES: Readonly<Record<SpriteName, readonly string[]>> = {
   ],
 };
 
+/** Corpo della seconda rana in cooperativa: azzurra, come il compagno di Bub nei cabinati (SR-2P). */
+export const FROG2_BODY = '#4fa8ff';
+
 /** Colore del corpo di default per ogni sprite. */
 export const BODY: Readonly<Record<SpriteName, string>> = {
   frog: '#3fbf4f', frog2: '#3fbf4f',

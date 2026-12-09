@@ -31,11 +31,13 @@ export function bubbleLife(b: Bubble): number {
 export function nightLights(s: GameState): Light[] {
   if (!s.level.notte || s.mode === 'title') return [];
   const luci: Light[] = [];
-  const p = s.player;
   const respiro = Math.sin(s.tick / 20) * 1.5;
-  // da morto la luce si stringe, ma resta: si deve vedere dove si ripartirà
-  const r = p.dead > 0 ? PLAYER_LIGHT * 0.6 : PLAYER_LIGHT + respiro;
-  luci.push({ x: p.x / SUB + ENT_PX / 2, y: p.y / SUB + ENT_PX / 2 + HUD_H, r });
+  // ogni rana in partita fa luce; da morta la luce si stringe ma resta: si vede dove ripartirà
+  for (const p of s.player2 ? [s.player, s.player2] : [s.player]) {
+    if (p.lives <= 0 && p.dead === 0) continue; // fuori partita: niente luce
+    const r = p.dead > 0 ? PLAYER_LIGHT * 0.6 : PLAYER_LIGHT + respiro;
+    luci.push({ x: p.x / SUB + ENT_PX / 2, y: p.y / SUB + ENT_PX / 2 + HUD_H, r });
+  }
   for (const b of s.bubbles) {
     const vita = bubbleLife(b);
     const scala = b.phase === 'shot' ? 0.7 : 1;

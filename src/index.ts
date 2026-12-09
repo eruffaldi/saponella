@@ -12,6 +12,35 @@ export const BACKENDS = ['pixel', 'matrix'] as const;
 export type Backend = (typeof BACKENDS)[number];
 import { Sfx } from './audio/sfx';
 import { InputController } from './input';
+import { RESERVED, helpLine, loadKeys, type KeyConfig } from './keys';
+import { KeysDialog, pixelLabel } from './keysui';
+
+const KEYS_STORE = 'saponella.tasti.v1';
+
+function leggi(k: string): string | null {
+  try {
+    return window.localStorage.getItem(k);
+  } catch {
+    return null; // file:// o archiviazione negata: si gioca coi tasti predefiniti
+  }
+}
+
+function scrivi(k: string, v: string): void {
+  try {
+    window.localStorage.setItem(k, v);
+  } catch {
+    // niente da salvare: la configurazione vale per questa sessione
+  }
+}
+
+/** Etichette dei pulsanti della pagina, nel font a pixel (SR-FONT). */
+const LABELS: Readonly<Record<string, string>> = {
+  'btn-pause': 'II', 'btn-mute': '🔈)', 'btn-gfx': '01', 'btn-keys': 'TASTI', 'btn-dev': 'DEV',
+  'btn-shield': 'SCUDO', 'btn-jump': 'SALTO', 'btn-fire': 'BOLLA',
+  'dev-select': 'SCEGLI', 'dev-prev': '◀ LIV', 'dev-next': 'LIV ▶', 'dev-variant': 'MODO', 'dev-letter': 'LETT ▶',
+  'dev-god': 'GOD', 'dev-clear': 'SVUOTA', 'dev-power': 'POWER', 'dev-life': '+VITA', 'dev-restart': '↻',
+  'dev-gym': 'GYM', 'dev-night': 'NOTTE', 'dev-panel': 'INFO',
+};
 
 declare global {
   interface Window {
@@ -41,6 +70,9 @@ function main(): void {
     }
   };
   window.addEventListener('resize', fit);
+  // anche quando cambia lo spazio attorno (aiuto che va a capo, barra DEV): il canvas non deve
+  // mai debordare sopra le icone di servizio
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(stage);
   fit();
 
   const ctx = canvas.getContext('2d');
@@ -54,12 +86,72 @@ function main(): void {
     backend = b;
     document.body.classList.toggle('matrix', b === 'matrix');
     const btn = document.getElementById('btn-gfx');
-    if (btn) btn.textContent = b === 'matrix' ? '▦' : '01';
+    if (btn) pixelLabel(btn, b === 'matrix' ? '▦' : '01', 'Cambia grafica');
   };
+  for (const [id, testo] of Object.entries(LABELS)) {
+    const el = document.getElementById(id);
+    if (el) pixelLabel(el, testo, el.getAttribute('aria-label') ?? el.textContent ?? testo);
+  }
   setBackend(backend);
+  document.querySelectorAll('#dpad span').forEach((el, i) => pixelLabel(el, i === 0 ? '◀' : '▶', i === 0 ? 'Sinistra' : 'Destra'));
   const sfx = new Sfx();
-  const input = new InputController(window);
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  let tasti: KeyConfig = loadKeys(leggi(KEYS_STORE), mac);
+  const input = new InputController(window, tasti);
   const state = createGame((Date.now() % 2147483647) | 0);
+  // due giocatori solo dove c'è una tastiera: sul telefono i comandi touch sono per uno
+  state.allow2P = typeof window.matchMedia === 'function' && window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+
+  /** Riga d'aiuto costruita dai tasti veri: cambia con la rimappatura e con la partita in due. */
+  let aiuto = '';
+  const help = document.getElementById('help');
+  const aggiornaAiuto = (): void => {
+    if (!help) return;
+    const nome = (c: string): string => dialog.name(c);
+    const righe: [string, string, string[]][] = input.duo
+      ? [['1UP', 'who', helpLine(tasti.p1, nome)], ['2UP', 'who2', helpLine(tasti.p2, nome)]]
+      : [['', '', helpLine(tasti.solo, nome)]];
+    const pagina = ['P PAUSA', 'M AUDIO', 'T GRAFICA', 'O TASTI', 'F1 SVILUPPATORE'];
+    const firma = JSON.stringify([righe, dialog.layout.size]);
+    if (firma === aiuto) return;
+    aiuto = firma;
+    help.replaceChildren();
+    const pezzo = (testo: string, cls = ''): void => {
+      const el = document.createElement('span');
+      if (cls) el.className = cls;
+      pixelLabel(el, testo);
+      help.append(el);
+    };
+    for (const [chi, cls, parti] of righe) {
+      if (chi) pezzo(`${chi}:`, cls);
+      for (const t of parti) pezzo(t);
+    }
+    for (const t of pagina) pezzo(t);
+    help.setAttribute('aria-label', [...righe.flatMap(([chi, , parti]) => [chi, ...parti]), ...pagina].filter(Boolean).join(', '));
+  };
+  let pausaDaTasti = false;
+  const keysRoot = document.getElementById('keys');
+  const dialog = new KeysDialog(keysRoot ?? document.createElement('div'), tasti, mac, (cfg) => {
+    tasti = cfg;
+    input.configure(cfg);
+    scrivi(KEYS_STORE, JSON.stringify(cfg));
+    aggiornaAiuto();
+  }, (aperta) => {
+    input.muted = aperta;
+    if (aperta && !paused) {
+      paused = true;
+      pausaDaTasti = true;
+    } else if (!aperta && pausaDaTasti) {
+      paused = false;
+      pausaDaTasti = false;
+    }
+  });
+  // etichette reali dei tasti (tastiere AZERTY, QWERTZ...), dove il browser le sa dare
+  const kb = (navigator as Navigator & { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard;
+  kb?.getLayoutMap?.().then((m) => {
+    dialog.layout = new Map(m);
+    aggiornaAiuto();
+  }).catch(() => undefined);
 
   /**
    * La modalità sviluppatore non si attiva mai per caso: serve l'hash #dev nell'indirizzo
@@ -77,6 +169,7 @@ function main(): void {
   };
 
   let paused = false;
+  aggiornaAiuto();
   input.onAnyPress = () => {
     sfx.unlock();
     if (paused) paused = false;
@@ -144,7 +237,7 @@ function main(): void {
   bind('btn-mute', (el) =>
     el.addEventListener('pointerdown', () => {
       sfx.muted = !sfx.muted;
-      el.textContent = sfx.muted ? '🔇' : '🔊';
+      pixelLabel(el, sfx.muted ? '🔈×' : '🔈)', sfx.muted ? 'Audio spento' : 'Audio');
     }),
   );
   canvas.addEventListener('pointerdown', () => {
@@ -167,7 +260,19 @@ function main(): void {
     KeyH: devAddLife,
     KeyN: devToggleNight,
   };
+  bind('btn-keys', (el) =>
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dialog.open(state.player2 && state.mode !== 'title' ? 'p1' : 'solo');
+    }),
+  );
   window.addEventListener('keydown', (e) => {
+    if (dialog.isOpen) return;
+    if (e.code === 'KeyO') {
+      e.preventDefault();
+      dialog.open(state.player2 && state.mode !== 'title' ? 'p1' : 'solo');
+      return;
+    }
     if (e.code === 'KeyP' || e.code === 'Escape') paused = !paused;
     if (e.code === 'KeyM') sfx.muted = !sfx.muted;
     if (e.code === 'KeyT') setBackend(backend === 'pixel' ? 'matrix' : 'pixel');
@@ -183,7 +288,8 @@ function main(): void {
       devTogglePanel(state);
       return;
     }
-    if (!state.dev.enabled) return;
+    // un tasto assegnato al gioco non fa anche il comando di sviluppo
+    if (!state.dev.enabled || input.bound(e.code) || RESERVED.includes(e.code)) return;
     if (e.code === 'Period') {
       paused = true;
       stepOnce = true;
@@ -214,16 +320,22 @@ function main(): void {
     if (dt > 250) dt = 250;
     if (stepOnce) {
       stepOnce = false;
-      step(state, input.read());
+      step(state, ...input.sample());
       for (const ev of state.events) sfx.play(ev);
       acc = 0;
     } else if (!paused) {
       acc += dt;
       while (acc >= STEP_MS) {
-        step(state, input.read());
+        step(state, ...input.sample());
         for (const ev of state.events) sfx.play(ev);
         acc -= STEP_MS;
       }
+    }
+    // in due la tastiera si divide; sul titolo si torna allo schema da soli per i menu
+    const duo = state.player2 !== null && state.mode !== 'title';
+    if (duo !== input.duo) {
+      input.duo = duo;
+      aggiornaAiuto();
     }
     if (state.dev.enabled !== devShown) {
       devShown = state.dev.enabled;

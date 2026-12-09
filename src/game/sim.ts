@@ -94,19 +94,59 @@ export function createGame(seed: number): GameState {
   return {
     mode: 'title', variant: 'classic', menu: 'classic', randSeed: 0, modeTimer: 0, levelIndex: 0, loop: 0, level,
     levelTick: 0, hurry: false, score: 0, hiScore: 0,
-    player: newPlayer(level),
+    player: newPlayer(level), player2: null, score2: 0, menuPlayers: 1, menuRow: 0, allow2P: false,
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
     room: 0, rooms: [], transit: null,
     freeze: 0, popups: [], storm: null,
     rng: seed | 0, nextId: 1,
-    prevInput: { ...NO_INPUT }, events: [], tick: 0,
+    prevInput: { ...NO_INPUT }, prevInput2: { ...NO_INPUT }, events: [], tick: 0,
     dev: { enabled: false, panel: false, godMode: false, used: false, forced: null, select: false, cursor: 0 },
   };
 }
 
 /** Il record non registra le partite toccate dai comandi di sviluppo (SSR-DEV-06). */
 function recordScore(s: GameState): void {
-  if (!s.dev.used) s.hiScore = Math.max(s.hiScore, s.score);
+  if (!s.dev.used) s.hiScore = Math.max(s.hiScore, s.score, s.score2);
+}
+
+// ---------------------------------------------------------------- due giocatori (SR-2P)
+
+/** I giocatori della partita: il primo sempre, il secondo in cooperativa. */
+export function players(s: GameState): Player[] {
+  return s.player2 ? [s.player, s.player2] : [s.player];
+}
+
+/** In gioco: vivo e con vite. Chi non lo è non attira i nemici e non raccoglie nulla. */
+function inGioco(p: Player): boolean {
+  return p.dead === 0 && p.lives > 0;
+}
+
+/** Fuori partita: vite finite e animazione di morte conclusa. Può rientrare con una vita in prestito. */
+export function isOut(p: Player): boolean {
+  return p.lives <= 0 && p.dead === 0;
+}
+
+function addScore(s: GameState, p: Player, n: number): void {
+  if (p === s.player2) s.score2 += n;
+  else s.score += n;
+}
+
+/**
+ * Il giocatore in gioco più vicino, a cui puntano nemici e tempesta (a pari distanza il primo).
+ * Se nessuno è in gioco, il primo: chi lo usa controlla comunque se è in gioco.
+ */
+function bersaglio(s: GameState, at: { x: number; y: number }): Player {
+  let best: Player | null = null;
+  let dist = Infinity;
+  for (const p of players(s)) {
+    if (!inGioco(p)) continue;
+    const d = Math.abs(p.x - at.x) + Math.abs(p.y - at.y);
+    if (d < dist) {
+      dist = d;
+      best = p;
+    }
+  }
+  return best ?? s.player;
 }
 
 function emit(s: GameState, e: SfxName): void {
@@ -131,15 +171,20 @@ function makeEnemy(s: GameState, kind: EnemyKind, x: number, y: number, angry: b
   };
 }
 
-export function startGame(s: GameState, variant: Variant = 'classic'): void {
+export function startGame(s: GameState, variant: Variant = 'classic', giocatori: 1 | 2 = 1): void {
   s.score = 0;
+  s.score2 = 0;
   s.loop = 0;
   s.dev.used = false;
   s.variant = variant;
   s.randSeed = randInt(s, 0x7fffffff);
-  loadLevel(s, 0);
   s.player.lives = START_LIVES;
-  s.player.powers = { ...NO_POWERS };
+  s.player2 = giocatori === 2 ? newPlayer(s.level) : null;
+  loadLevel(s, 0);
+  for (const p of players(s)) {
+    p.lives = START_LIVES;
+    p.powers = { ...NO_POWERS };
+  }
   emit(s, 'start');
 }
 
@@ -188,8 +233,11 @@ function startRooms(s: GameState, stanze: ParsedLevel[]): void {
   s.storm = null;
   s.levelTick = 0;
   s.hurry = false;
-  respawn(s);
-  s.player.invuln = 0;
+  for (const p of players(s)) {
+    if (isOut(p)) continue;
+    respawn(s, p);
+    p.invuln = 0;
+  }
   s.mode = 'intro';
   s.modeTimer = T.INTRO;
 }
@@ -216,20 +264,25 @@ function loadRoom(s: GameState, i: number): void {
   s.water = r.water;
 }
 
-/** Passa per una porta: solo il giocatore attraversa, il resto resta nella stanza lasciata. */
+/**
+ * Passa per una porta: attraversano i giocatori, il resto resta nella stanza lasciata. In due si passa
+ * insieme: il compagno segue chi ha aperto la porta, così nessuno resta in una stanza congelata (SR-2P).
+ */
 function enterRoom(s: GameState, d: Door): void {
   const da = s.room;
   stashRoom(s);
   loadRoom(s, d.to);
   const arrivo = s.level.doors.find((x) => x.side !== d.side && x.to === da);
   if (!arrivo) throw new Error(`stanza ${d.to + 1}: manca la porta di ritorno`);
-  const p = s.player;
-  p.x = arrivo.side === 'sx' ? WALL_L : WALL_R;
-  p.y = (arrivo.row + 3) * TILE - ENT;
-  p.vx = 0;
-  p.vy = 0;
-  p.grounded = true;
-  p.facing = arrivo.side === 'sx' ? 1 : -1;
+  for (const p of players(s)) {
+    if (isOut(p)) continue;
+    p.x = arrivo.side === 'sx' ? WALL_L : WALL_R;
+    p.y = (arrivo.row + 3) * TILE - ENT;
+    p.vx = 0;
+    p.vy = 0;
+    p.grounded = true;
+    p.facing = arrivo.side === 'sx' ? 1 : -1;
+  }
   s.storm = null; // la tempesta, se è ora, ricompare nella stanza nuova
   s.popups = [];
   s.transit = { dir: d.side === 'dx' ? 1 : -1, t: T.DOOR };
@@ -237,8 +290,7 @@ function enterRoom(s: GameState, d: Door): void {
 }
 
 /** Il giocatore in piedi sul davanzale di una porta che spinge verso il muro la attraversa. */
-function doorCheck(s: GameState, input: Input): void {
-  const p = s.player;
+function doorCheck(s: GameState, p: Player, input: Input): void {
   if (p.dead > 0 || !p.grounded) return;
   for (const d of s.level.doors) {
     const spinge = d.side === 'sx' ? input.left && p.x <= WALL_L : input.right && p.x >= WALL_R;
@@ -255,14 +307,30 @@ function tuttoVuoto(s: GameState): boolean {
   return s.rooms.every((r, i) => i === s.room || (r.enemies.length === 0 && !r.bubbles.some((b) => b.trapped)));
 }
 
-function respawn(s: GameState): void {
-  const p = s.player;
-  p.x = s.level.player.col * TILE;
-  p.y = s.level.player.row * TILE;
+/**
+ * Partenza del secondo giocatore: speculare al primo, come nei cabinati, se lo schema lì è uguale;
+ * altrimenti dallo stesso punto del primo, che è certo raggiungibile e sicuro.
+ */
+export function spawnOf(s: GameState, p: Player): { x: number; y: number } {
+  const { col, row } = s.level.player;
+  const base = { x: col * TILE, y: row * TILE };
+  if (p !== s.player2) return base;
+  const mcol = COLS - 2 - col;
+  for (let r = Math.max(0, row - 1); r <= Math.min(ROWS - 1, row + 2); r++) {
+    const riga = s.level.grid[r] ?? '';
+    for (let k = 0; k < 2; k++) if (riga.charAt(col + k) !== riga.charAt(mcol + 1 - k)) return base;
+  }
+  return { x: mcol * TILE, y: base.y };
+}
+
+function respawn(s: GameState, p: Player): void {
+  const at = spawnOf(s, p);
+  p.x = at.x;
+  p.y = at.y;
   p.vx = 0;
   p.vy = 0;
   p.grounded = false;
-  p.facing = 1;
+  p.facing = p === s.player2 ? -1 : 1;
   p.dead = 0;
   p.fireCd = 0;
   p.jumpBuf = 0;
@@ -387,8 +455,7 @@ function clampX(x: number): number {
 
 // ---------------------------------------------------------------- giocatore
 
-function killPlayer(s: GameState): void {
-  const p = s.player;
+function killPlayer(s: GameState, p: Player): void {
   p.dead = T.DEATH;
   p.lives -= 1;
   p.vx = 0;
@@ -402,17 +469,17 @@ function killPlayer(s: GameState): void {
   emit(s, 'death');
 }
 
-function updatePlayer(s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean): void {
-  const p = s.player;
+function updatePlayer(s: GameState, p: Player, input: Input, pressedJump: boolean, pressedFire: boolean): void {
+  if (isOut(p)) return;
   if (p.dead > 0) {
     p.dead -= 1;
     if (p.dead === 0) {
-      if (p.lives <= 0) {
+      if (p.lives > 0) respawn(s, p);
+      else if (players(s).every(isOut)) {
+        // la partita finisce quando sono fuori tutti, non il primo che resta senza vite
         s.mode = 'gameover';
         s.modeTimer = T.GAMEOVER;
         recordScore(s);
-      } else {
-        respawn(s);
       }
     }
     return;
@@ -513,7 +580,7 @@ function updateBubbles(s: GameState): void {
     if (b.trapped) {
       if (b.age >= trapLimit(b)) {
         const e = makeEnemy(s, b.trapped.kind, b.x, b.y, true);
-        e.facing = s.player.x >= e.x ? 1 : -1;
+        e.facing = bersaglio(s, e).x >= e.x ? 1 : -1;
         s.enemies.push(e);
         // il Chicco che sfugge si raddoppia, finché c'è posto a schermo (SR-POPPER)
         if (b.trapped.kind === 'popper' && s.enemies.length < MAX_ENEMIES) {
@@ -533,7 +600,7 @@ function updateBubbles(s: GameState): void {
 }
 
 /** Scoppio a catena: ogni bolla fluttuante entro 18 px da una scoppiata scoppia a sua volta. */
-function popChain(s: GameState, start: Bubble): void {
+function popChain(s: GameState, start: Bubble, p: Player): void {
   const chain: Bubble[] = [start];
   const inChain = new Set<number>([start.id]);
   for (let i = 0; i < chain.length; i++) {
@@ -552,14 +619,14 @@ function popChain(s: GameState, start: Bubble): void {
   for (const b of chain) {
     if (b.trapped) {
       const spec = ENEMY_SPEC[b.trapped.kind];
-      s.score += each;
+      addScore(s, p, each);
       popup(s, b.x, b.y, String(each));
       s.items.push({
         id: s.nextId++, kind: spec.item, value: spec.value, age: 0,
         x: b.x, y: b.y, vx: (randInt(s, 2) === 0 ? -1 : 1) * (8 + randInt(s, 16)), vy: -40, grounded: false,
       });
     } else {
-      s.score += 10;
+      addScore(s, p, 10);
     }
   }
   s.bubbles = s.bubbles.filter((b) => !inChain.has(b.id));
@@ -572,9 +639,8 @@ function popChain(s: GameState, start: Bubble): void {
  * (buffer), si rimbalza; la finestra è più larga di quella di scoppio. Dopo un rimbalzo le
  * bolle non scoppiano al contatto per BOUNCE_GRACE tick, così si possono scalare in catena.
  */
-function playerBubbles(s: GameState, input: Input): void {
-  const p = s.player;
-  if (p.dead > 0) return;
+function playerBubbles(s: GameState, p: Player, input: Input): void {
+  if (!inGioco(p)) return;
   const wantBounce = input.jump || p.jumpBuf > 0;
   if (p.vy > 0 && wantBounce) {
     for (const b of s.bubbles) {
@@ -591,7 +657,7 @@ function playerBubbles(s: GameState, input: Input): void {
   if (p.bubbleGrace > 0) return;
   for (const b of s.bubbles) {
     if (b.phase !== 'float' || !overlap(p, b, 3 * SUB)) continue;
-    popChain(s, b);
+    popChain(s, b, p);
     return;
   }
 }
@@ -628,10 +694,11 @@ function gapCols(s: GameState): number[] {
  * si rompe e libera un fiotto che scorre sui ripiani e cade dai bordi: travolge i nemici, che lasciano
  * un diamante, e trascina anche il giocatore — che si libera saltando.
  */
-function updateWater(s: GameState, pressedJump: boolean): void {
-  const p = s.player;
-  if (pressedJump) p.waterFree = WATER_FREE;
-  else if (p.waterFree > 0) p.waterFree -= 1;
+function updateWater(s: GameState, ins: readonly Turno[]): void {
+  for (const { p, pressedJump } of ins) {
+    if (pressedJump) p.waterFree = WATER_FREE;
+    else if (p.waterFree > 0) p.waterFree -= 1;
+  }
   if (s.level.palestra) return;
 
   // cadenza regolare, ma solo dopo l'attesa dichiarata dallo schema
@@ -659,8 +726,9 @@ function updateWater(s: GameState, pressedJump: boolean): void {
       s.waterBubbles.splice(i, 1);
       continue;
     }
-    if (p.dead === 0 && overlap(p, wb, 3 * SUB)) {
-      breakWater(s, wb.x, wb.y);
+    const chi = players(s).find((p) => inGioco(p) && overlap(p, wb, 3 * SUB));
+    if (chi) {
+      breakWater(s, wb.x, wb.y, chi === s.player2 ? 2 : 1);
       s.waterBubbles.splice(i, 1);
     }
   }
@@ -681,19 +749,19 @@ function updateWater(s: GameState, pressedJump: boolean): void {
         x: e.x, y: e.y, vx: 0, vy: -32, grounded: false,
       });
       s.enemies.splice(k, 1);
-      s.score += valore;
+      addScore(s, d.by === 2 && s.player2 ? s.player2 : s.player, valore);
       popup(s, e.x, e.y, String(valore));
       emit(s, 'splash');
     }
-    if (p.dead === 0 && p.waterFree === 0 && overlap(p, d, 4 * SUB)) {
-      p.x = clampX(p.x + d.dir * WATER_DRAG);
+    for (const p of players(s)) {
+      if (inGioco(p) && p.waterFree === 0 && overlap(p, d, 4 * SUB)) p.x = clampX(p.x + d.dir * WATER_DRAG);
     }
     if (d.life <= 0 || d.y < 0) s.water.splice(i, 1);
   }
 }
 
 /** Rompe una bolla d'acqua: il fiotto parte verso il lato con più spazio. */
-export function breakWater(s: GameState, x: number, y: number): void {
+export function breakWater(s: GameState, x: number, y: number, chi: 1 | 2 = 1): void {
   const dir: 1 | -1 = x < CENTER_X ? 1 : -1;
   for (let k = 0; k < WATER_DROPS; k++) {
     s.water.push({
@@ -701,6 +769,7 @@ export function breakWater(s: GameState, x: number, y: number): void {
       // distribuite all'indietro lungo il flusso: formano una scia continua che scorre
       x: clampX(x - dir * k * 7 * SUB), y: Math.max(TOP_Y, y),
       vx: dir * WATER_VX, vy: 0, grounded: false,
+      ...(chi === 2 ? { by: 2 as const } : {}),
     });
   }
   emit(s, 'splash');
@@ -713,9 +782,8 @@ export function breakWater(s: GameState, x: number, y: number): void {
  * mentre è attivo il giocatore è invulnerabile. Con lo scudo potenziato i nemici colpiti restano
  * anche storditi. Chi è respinto o stordito non ferisce: altrimenti lo scudo ucciderebbe al termine.
  */
-export function activateShield(s: GameState): void {
-  const p = s.player;
-  if (p.dead > 0 || p.shieldTicks > 0) return;
+export function activateShield(s: GameState, p: Player = s.player): void {
+  if (!inGioco(p) || p.shieldTicks > 0) return;
   if (p.shields <= 0) {
     emit(s, 'empty');
     return;
@@ -723,12 +791,11 @@ export function activateShield(s: GameState): void {
   p.shields -= 1;
   p.shieldTicks = SHIELD_TICKS;
   emit(s, 'shield');
-  shieldSweep(s);
+  shieldSweep(s, p);
 }
 
 /** Colpisce quanto si trova nel raggio: vale all'attivazione e per chi entra mentre è attivo. */
-function shieldSweep(s: GameState): void {
-  const p = s.player;
+function shieldSweep(s: GameState, p: Player): void {
   const potenziato = p.powers.shield;
   let stunned = false;
   for (const e of s.enemies) {
@@ -756,8 +823,8 @@ function shieldSweep(s: GameState): void {
 
 // ---------------------------------------------------------------- nemici
 
-function towardPlayer(s: GameState, e: Enemy): Facing {
-  return s.player.x >= e.x ? 1 : -1;
+function towardPlayer(p: Player, e: Enemy): Facing {
+  return p.x >= e.x ? 1 : -1;
 }
 
 function flip(f: Facing): Facing {
@@ -807,16 +874,17 @@ function updateEnemy(s: GameState, e: Enemy): void {
   // più il livello dura, più i nemici sono svelti: +10% ogni RAMP_STEP, fino a +50% (SR-RAMP)
   const base = e.angry ? spec.angrySpeed : spec.speed;
   const spd = Math.floor((base * (10 + rampStep(s))) / 10);
-  const p = s.player;
+  // in due, ciascun nemico punta il giocatore in gioco più vicino (SR-2P)
+  const p = bersaglio(s, e);
   const grid = s.level.grid;
-  const alive = p.dead === 0;
+  const alive = inGioco(p);
   switch (e.kind) {
     // il Chicco cammina come la Molla: la sua particolarità è nella bolla (SR-POPPER)
     case 'walker':
     case 'popper': {
       if (e.timer > 0) e.timer -= 1;
       if (e.grounded) {
-        if (alive && randInt(s, 120) === 0) e.facing = towardPlayer(s, e);
+        if (alive && randInt(s, 120) === 0) e.facing = towardPlayer(p, e);
         const voglia = Math.max(8, (e.angry ? 20 : 40) - rampStep(s) * 5);
         if (alive && p.y + 8 * SUB < e.y && Math.abs(p.x - e.x) < 64 * SUB && randInt(s, voglia) === 0) {
           e.vy = JUMP_V;
@@ -835,7 +903,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
         if (e.timer > 0) {
           e.timer -= 1;
         } else {
-          if (alive) e.facing = towardPlayer(s, e);
+          if (alive) e.facing = towardPlayer(p, e);
           e.vy = alive && p.y < e.y - 16 * SUB ? JUMP_V : HOP_V;
           e.vx = e.facing * spd;
           e.timer = e.angry ? 20 : 45;
@@ -882,7 +950,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
           e.timer = cd;
           emit(s, 'spit');
         } else if (alive && randInt(s, 150) === 0) {
-          e.facing = towardPlayer(s, e);
+          e.facing = towardPlayer(p, e);
         }
       }
       e.vx = pausing ? 0 : e.facing * spd;
@@ -893,7 +961,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
       // rimbalza senza sosta come una palla di gomma
       if (e.grounded) {
         e.vy = e.angry ? BOUNCER_V - 6 : BOUNCER_V;
-        if (alive && randInt(s, 6) === 0) e.facing = towardPlayer(s, e);
+        if (alive && randInt(s, 6) === 0) e.facing = towardPlayer(p, e);
       }
       e.vx = e.facing * spd;
       if (moveBody(e, grid)) e.facing = flip(e.facing);
@@ -909,7 +977,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
       if (alive) {
         e.x += Math.sign(p.x - e.x) * Math.min(spd, Math.abs(p.x - e.x));
         e.y += Math.sign(p.y - e.y) * Math.min(spd, Math.abs(p.y - e.y));
-        e.facing = towardPlayer(s, e);
+        e.facing = towardPlayer(p, e);
       }
       e.x = clampX(e.x);
       e.y = Math.max(TOP_Y, Math.min(FLY_MAX_Y, e.y));
@@ -939,31 +1007,32 @@ function updateSeeds(s: GameState): void {
 function updateStorm(s: GameState): void {
   const st = s.storm;
   if (!st) return;
-  const p = s.player;
+  const p = bersaglio(s, st);
   st.x += Math.sign(p.x - st.x) * Math.min(STORM_V, Math.abs(p.x - st.x));
   st.y += Math.sign(p.y - st.y) * Math.min(STORM_V, Math.abs(p.y - st.y));
 }
 
 function collisions(s: GameState): void {
-  const p = s.player;
-  if (p.dead > 0 || p.invuln > 0 || s.dev.godMode || p.shieldTicks > 0) return;
   if (s.freeze > 0) return;
-  const hit = s.enemies.some((e) => !e.phased && e.knock === 0 && e.stun === 0 && e.asleep === 0 && overlap(p, e, 4 * SUB))
-    || s.seeds.some((sd) => overlap(p, sd, 5 * SUB))
-    || (s.storm !== null && overlap(p, s.storm, 4 * SUB));
-  if (hit) killPlayer(s);
+  for (const p of players(s)) {
+    if (!inGioco(p) || p.invuln > 0 || s.dev.godMode || p.shieldTicks > 0) continue;
+    const hit = s.enemies.some((e) => !e.phased && e.knock === 0 && e.stun === 0 && e.asleep === 0 && overlap(p, e, 4 * SUB))
+      || s.seeds.some((sd) => overlap(p, sd, 5 * SUB))
+      || (s.storm !== null && overlap(p, s.storm, 4 * SUB));
+    if (hit) killPlayer(s, p);
+  }
 }
 
 function updateItems(s: GameState): void {
-  const p = s.player;
   for (let i = s.items.length - 1; i >= 0; i--) {
     const it = s.items[i];
     if (!it) continue;
     it.age += 1;
     if (it.grounded) it.vx = 0;
     if (moveBody(it, s.level.grid)) it.vx = -it.vx;
-    if (p.dead === 0 && it.age >= T.ITEM_GRACE && overlap(p, it, 2 * SUB)) {
-      s.score += it.value;
+    const p = it.age >= T.ITEM_GRACE ? players(s).find((q) => inGioco(q) && overlap(q, it, 2 * SUB)) : undefined;
+    if (p) {
+      addScore(s, p, it.value);
       popup(s, it.x, it.y, String(it.value));
       s.items.splice(i, 1);
       emit(s, 'pickup');
@@ -981,16 +1050,27 @@ function updatePopups(s: GameState): void {
   s.popups = s.popups.filter((pu) => pu.ttl > 0);
 }
 
-function updateWorld(
-  s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean, pressedShield: boolean,
-): void {
-  updatePlayer(s, input, pressedJump, pressedFire);
-  doorCheck(s, input);
-  if (s.transit) return; // appena passati per una porta: la stanza nuova parte dal prossimo tick
-  if (pressedShield) activateShield(s);
-  else if (s.player.shieldTicks > 0) shieldSweep(s);
+/** Il turno di un giocatore in questo tick: i suoi tasti tenuti e quelli appena premuti. */
+interface Turno {
+  p: Player;
+  input: Input;
+  pressedJump: boolean;
+  pressedFire: boolean;
+  pressedShield: boolean;
+}
+
+function updateWorld(s: GameState, ins: readonly Turno[]): void {
+  for (const t of ins) updatePlayer(s, t.p, t.input, t.pressedJump, t.pressedFire);
+  for (const t of ins) {
+    doorCheck(s, t.p, t.input);
+    if (s.transit) return; // appena passati per una porta: la stanza nuova parte dal prossimo tick
+  }
+  for (const t of ins) {
+    if (t.pressedShield) activateShield(s, t.p);
+    else if (t.p.shieldTicks > 0) shieldSweep(s, t.p);
+  }
   updateBubbles(s);
-  playerBubbles(s, input);
+  for (const t of ins) playerBubbles(s, t.p, t.input);
   if (s.freeze > 0) {
     s.freeze -= 1;
   } else {
@@ -998,7 +1078,7 @@ function updateWorld(
     updateSeeds(s);
     updateStorm(s);
   }
-  updateWater(s, pressedJump);
+  updateWater(s, ins);
   collisions(s);
   updateItems(s);
   updatePowerUps(s);
@@ -1010,7 +1090,7 @@ function updateWorld(
 export { standableSpots };
 
 function pickPower(s: GameState): PowerKind {
-  const pool = POWER_KINDS.filter((k) => k !== 'cuore' || s.player.lives < MAX_LIVES);
+  const pool = POWER_KINDS.filter((k) => k !== 'cuore' || players(s).some((p) => p.lives < MAX_LIVES));
   const total = pool.reduce((n, k) => n + POWER_SPEC[k].weight, 0);
   let r = randInt(s, total);
   for (const k of pool) {
@@ -1040,8 +1120,7 @@ export function spawnPowerUp(s: GameState, at: { x: number; y: number } | null, 
   s.powerups.push({ id: s.nextId++, kind: kind ?? pickPower(s), x, y, vx: 0, vy, grounded: false, age: 0 });
 }
 
-function applyPower(s: GameState, kind: PowerKind): void {
-  const p = s.player;
+function applyPower(s: GameState, kind: PowerKind, p: Player): void {
   switch (kind) {
     case 'scarpe':
       p.powers.speed = true;
@@ -1077,17 +1156,17 @@ function applyPower(s: GameState, kind: PowerKind): void {
 }
 
 function updatePowerUps(s: GameState): void {
-  const p = s.player;
   for (let i = s.powerups.length - 1; i >= 0; i--) {
     const pu = s.powerups[i];
     if (!pu) continue;
     pu.age += 1;
     moveBody(pu, s.level.grid);
     if (pu.grounded) pu.vx = 0;
-    if (p.dead === 0 && pu.age >= T.ITEM_GRACE && overlap(p, pu, 2 * SUB)) {
-      applyPower(s, pu.kind);
+    const p = pu.age >= T.ITEM_GRACE ? players(s).find((q) => inGioco(q) && overlap(q, pu, 2 * SUB)) : undefined;
+    if (p) {
+      applyPower(s, pu.kind, p);
       popup(s, pu.x, pu.y, POWER_SPEC[pu.kind].label);
-      s.score += 100;
+      addScore(s, p, 100);
       s.powerups.splice(i, 1);
       emit(s, 'powerup');
     } else if (pu.age >= T.POWER_LIFE) {
@@ -1111,7 +1190,7 @@ function levelRules(s: GameState): void {
     emit(s, 'hurry');
   }
   if (s.levelTick === T.POWER_SPAWN) spawnPowerUp(s, null);
-  if (!s.level.palestra && s.levelTick >= T.STORM && s.storm === null && s.player.dead === 0) {
+  if (!s.level.palestra && s.levelTick >= T.STORM && s.storm === null && players(s).some(inGioco)) {
     s.storm = { x: CENTER_X, y: -ENT };
   }
   if (!s.level.palestra && tuttoVuoto(s)) {
@@ -1124,7 +1203,25 @@ function levelRules(s: GameState): void {
 }
 
 /** Avanza la simulazione di un tick. Muta lo stato; gli eventi sonori del tick sono in s.events. */
-export function step(s: GameState, input: Input): void {
+/**
+ * Rientro in cooperativa (SR-2P): chi è fuori preme BOLLA e prende in prestito una vita dal compagno,
+ * purché al compagno ne resti almeno una oltre a quella in gioco.
+ */
+function rientro(s: GameState, ins: readonly Turno[]): void {
+  if (!s.player2) return;
+  for (const t of ins) {
+    const altro = t.p === s.player ? s.player2 : s.player;
+    if (!t.pressedFire || !isOut(t.p) || altro.lives < 2) continue;
+    altro.lives -= 1;
+    t.p.lives = 1;
+    t.p.powers = { ...NO_POWERS };
+    respawn(s, t.p);
+    emit(s, 'start');
+  }
+}
+
+/** Avanza la simulazione di un tick. `input2` comanda il secondo giocatore, se c'è. */
+export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void {
   s.events.length = 0;
   if (s.dev.enabled && s.dev.select) {
     // col selettore aperto il gioco resta fermo: si sceglie e si conferma
@@ -1149,16 +1246,33 @@ export function step(s: GameState, input: Input): void {
   const pressedFire = input.fire && !s.prevInput.fire;
   const pressedShield = input.shield && !s.prevInput.shield;
   const pressedAny = pressedJump || pressedFire;
+  const ins: Turno[] = [{ p: s.player, input, pressedJump, pressedFire, pressedShield }];
+  if (s.player2) {
+    const prev = s.prevInput2;
+    ins.push({
+      p: s.player2, input: input2,
+      pressedJump: input2.jump && !prev.jump, pressedFire: input2.fire && !prev.fire, pressedShield: input2.shield && !prev.shield,
+    });
+  }
   switch (s.mode) {
     case 'title': {
       const pl = input.left && !s.prevInput.left;
       const pr = input.right && !s.prevInput.right;
-      if (pl || pr) {
-        const d = pr ? 1 : VARIANTS.length - 1;
-        s.menu = VARIANTS[(VARIANTS.indexOf(s.menu) + d) % VARIANTS.length] ?? 'classic';
+      // SCUDO scende alla riga dei giocatori e torna su; la riga c'è solo con una tastiera per due
+      if (pressedShield && s.allow2P) {
+        s.menuRow = s.menuRow === 0 ? 1 : 0;
         emit(s, 'menu');
       }
-      if (pressedAny) startGame(s, s.menu);
+      if (pl || pr) {
+        if (s.menuRow === 1 && s.allow2P) {
+          s.menuPlayers = s.menuPlayers === 1 ? 2 : 1;
+        } else {
+          const d = pr ? 1 : VARIANTS.length - 1;
+          s.menu = VARIANTS[(VARIANTS.indexOf(s.menu) + d) % VARIANTS.length] ?? 'classic';
+        }
+        emit(s, 'menu');
+      }
+      if (pressedAny) startGame(s, s.menu, s.allow2P ? s.menuPlayers : 1);
       break;
     }
     case 'intro':
@@ -1166,11 +1280,12 @@ export function step(s: GameState, input: Input): void {
       if (s.modeTimer <= 0) s.mode = 'play';
       break;
     case 'play':
-      updateWorld(s, input, pressedJump, pressedFire, pressedShield);
+      rientro(s, ins);
+      updateWorld(s, ins);
       if (s.mode === 'play') levelRules(s);
       break;
     case 'clear':
-      updateWorld(s, input, pressedJump, pressedFire, pressedShield);
+      updateWorld(s, ins);
       if (s.mode === 'clear') {
         s.modeTimer -= 1;
         if (s.modeTimer <= 0) {
@@ -1199,6 +1314,7 @@ export function step(s: GameState, input: Input): void {
       break;
   }
   s.prevInput = { ...input };
+  s.prevInput2 = { ...input2 };
   s.tick += 1;
 }
 

@@ -1,6 +1,6 @@
 # Saponella
 
-![Saponella: la Statua in grafica a pixel, Mais in grafica Matrix, Camere di notte](docs/screenshot.png)
+![Saponella: la Statua in due giocatori, il titolo col font a pixel, Camere di notte](docs/screenshot.png)
 
 **Gioca:** <https://eruffaldi.github.io/saponella/> — gira nel browser, anche da telefono, senza installare nulla.
 
@@ -15,8 +15,9 @@ Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, p
 catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **26 schemi** disegnati a
 mano in ordine di difficoltà — alcuni a più stanze collegate da porte, alcuni al buio — sette tipi di
 nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
-comoda. In più una modalità **CASUALE** con schemi infiniti, alcuni a forma di lettera dell'alfabeto, e una
-seconda grafica a caratteri ispirata a Matrix.
+comoda. In più una modalità **CASUALE** con schemi infiniti, alcuni a forma di lettera dell'alfabeto, una
+seconda grafica a caratteri ispirata a Matrix e, su PC, la **cooperativa a due giocatori** sulla stessa
+tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato apposta per il gioco.
 
 È anche un esercizio di metodo, portato avanti come un software regolato:
 
@@ -24,30 +25,59 @@ seconda grafica a caratteri ispirata a Matrix.
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 145 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (85 su 85 intercettati).
+- **Test verificati per mutazione**: 169 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (142 iniettati: 138 intercettati, 4 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
 Il sorgente sta in questo branch; il gioco compilato è pubblicato separatamente sul branch `gh-pages`.
 
-Output della build: **un solo file HTML** (`dist/saponella.html`, ~120 KiB).
+Output della build: **un solo file HTML** (`dist/saponella.html`, ~145 KiB).
 
 ## Come si gioca
 
-| Azione | Tastiera | Touch |
+| Azione | Tastiera (da soli) | Touch |
 |---|---|---|
-| Muovi | ← → / A D | croce direzionale (metà sinistra/destra) |
-| Salta | Z · Spazio · ↑ · W | SALTO |
-| Bolla | X · Invio · J · Ctrl | BOLLA |
-| Scudo | C · Shift · ↓ | SCUDO |
-| Pausa / Audio | P · Esc / M | icone in alto a destra |
-| Grafica | T | pulsante `01` / `▦` in alto a destra |
+| Muovi | ← → · A D | croce direzionale (metà sinistra/destra) |
+| Salta | Spazio · ↑ | SALTO |
+| Bolla | Ctrl · X (sul Mac X · Option) | BOLLA |
+| Scudo | Shift · ↓ | SCUDO |
+| Pausa / Audio | P · Esc / M | icone sopra lo schermo |
+| Grafica | T | pulsante `01` / `▦` sopra lo schermo |
+| Tasti | O | pulsante TASTI sopra lo schermo |
+
+I tasti sono quelli più diffusi nei giochi da PC, e si possono cambiare: **O** (o il pulsante TASTI) apre
+una finestra con tre schede — da soli, 1UP e 2UP — in cui si clicca un tasto e si preme quello nuovo. Ogni
+azione ne ha uno o due; lo stesso tasto non può fare due cose (se serve, i due tasti si scambiano). La
+scelta resta salvata nel browser, PREDEFINITI la annulla. Sotto lo schermo c'è sempre l'elenco dei tasti
+in uso. P, Esc, M, T, O, F1, F2 e Tab restano alla pagina.
+
+Sul Mac la bolla non è su Ctrl perché Ctrl+frecce cambia scrivania.
 
 - Le piattaforme si attraversano dal basso; cadendo dal varco del pavimento si rientra dall'alto.
 - Tieni premuto SALTO mentre cadi su una bolla per rimbalzarci sopra invece di romperla: si possono scalare
   più bolle di fila e arrivare dove le piattaforme non portano. Basta premere poco prima del contatto.
 - Senza SALTO, toccare una bolla la fa scoppiare — anche di lato o da sotto.
+
+### Due giocatori
+
+Su PC, nel titolo SCUDO porta alla riga dei giocatori e ← → sceglie **2 GIOCATORI**. Due rane insieme in
+campo, la seconda azzurra, sulla stessa tastiera:
+
+| | 1UP (parte sinistra) | 2UP (frecce) |
+|---|---|---|
+| Muovi | A D | ← → |
+| Salta | Spazio · W | ↑ · Shift destro |
+| Bolla | Ctrl · X | Invio · 0 del tastierino |
+| Scudo | Shift · S | ↓ · Ctrl destro |
+
+Ognuno ha vite, scudi, poteri e punti suoi: le catene, gli oggetti, i power-up e i nemici travolti dal
+proprio fiotto d'acqua contano per chi li ha presi. I nemici inseguono la rana più vicina. Dalle porte si
+passa insieme. Chi finisce le vite resta fuori, e può rientrare premendo BOLLA prendendo in prestito una
+vita dal compagno, se a lui ne resta almeno una oltre a quella in gioco. La partita finisce quando sono
+fuori tutti e due. L'HUD è da sala giochi: 1UP a sinistra, livello e record al centro, 2UP a destra.
+
+Sul telefono la modalità non compare: i comandi touch sono per uno.
 
 ### Scudo
 
@@ -146,7 +176,7 @@ tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
   (lettera dell'alfabeto, specchio, gradinata, arcipelago). I nemici nuovi si sbloccano man mano, e dallo
   schema 13 partono già arrabbiati. Ogni schema viene scartato se contiene un punto non raggiungibile.
 
-Nel titolo, ← → scelgono la modalità e BOLLA avvia.
+Nel titolo, ← → scelgono la modalità e BOLLA avvia; su PC SCUDO passa alla riga dei giocatori.
 
 ### Power-up
 
@@ -163,14 +193,15 @@ Restano 10 s (lampeggiano prima di sparire), al massimo 2 alla volta.
 | Cuore | una vita in più (max 9) | istantaneo |
 | Scudo | +1 carica di scudo e scudo potenziato (respinge e stordisce) | fino alla prossima vita persa |
 
-I poteri attivi sono mostrati in alto, accanto al numero del livello.
+I poteri attivi sono mostrati nell'HUD, sotto l'etichetta del giocatore, accanto alle cariche di scudo.
 
 ## Modalità sviluppatore
 
 Serve a provare un livello preciso senza rigiocare tutto. È spenta di default e non si attiva per caso:
 apri il file con `#dev` nell'indirizzo (`saponella.html#dev`, funziona anche da disco), premi **F1**,
 esegui `__SAPONELLA__.dev()` dalla console, oppure tocca il pulsante **DEV** in alto a destra, accanto
-a pausa e audio. Un secondo tocco li spegne. F1 apre e chiude il pannello con l'elenco dei comandi.
+a pausa e audio. Un secondo tocco li spegne. Un tasto che hai assegnato al gioco non esegue anche il comando di
+sviluppo. F1 apre e chiude il pannello con l'elenco dei comandi.
 
 | Tasto | Comando | Tasto | Comando |
 |---|---|---|---|
@@ -203,7 +234,7 @@ simulazione è identica a quella di una build senza codice di sviluppo (verifica
 Unica interfaccia richiesta: `make` + Docker.
 
 ```
-make test    # tsc --noEmit + 145 test (unitari e smoke jsdom sul file impacchettato)
+make test    # tsc --noEmit + 169 test (unitari e smoke jsdom sul file impacchettato)
 make build   # test, poi dist/saponella.html (si ferma se un test fallisce)
 make dev     # ricompila a ogni modifica di src/*.ts, serve su http://localhost:3000
 make check   # solo type-check
@@ -221,8 +252,11 @@ src/game/      simulazione pura: tipi, livelli ASCII, fisica, IA, regole (nessun
                schemi.ts  i 12 schemi disegnati a mano
 src/render/    backend a pixel (sprite ASCII → Canvas 2D, logica 256×224 a ×3), backend Matrix
                (matrix.ts) e testi condivisi fra i due (texts.ts)
+               pixelfont.ts  font bitmap 5×7: glifi, misure, disegno a pixel interi, etichette SVG
 src/audio/     effetti sintetizzati con Web Audio
-src/input.ts   tastiera + touch multi-tocco
+src/keys.ts    schemi dei tasti (da soli, 1UP, 2UP): predefiniti, assegnazione, validazione, nomi
+src/keysui.ts  finestra TASTI
+src/input.ts   tastiera (secondo lo schema attivo) + touch multi-tocco
 src/index.ts   loop a passo fisso 60 Hz
 scripts/bundle.ts  esbuild → IIFE → Base64 in <script type="text/plain"> + bootstrap inline
 ```
@@ -236,7 +270,8 @@ Requisiti, tracciabilità, rischi e decisioni: [SPEC.md](SPEC.md).
 ## Attribuzioni e licenze
 
 Nessuna libreria, font, immagine o suono di terzi è incluso nel file finale: grafica (sprite ASCII disegnati
-per questo progetto), livelli ed effetti sonori (sintesi Web Audio) sono originali. Il testo usa i font di sistema.
+per questo progetto), livelli ed effetti sonori (sintesi Web Audio) sono originali, e così il font a pixel
+delle scritte, disegnato per il gioco. Solo la grafica Matrix usa i font monospazio del sistema.
 
 Strumenti di sviluppo (solo build/test, non distribuiti):
 

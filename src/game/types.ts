@@ -250,6 +250,8 @@ export interface WaterDrop extends Body {
   id: number;
   dir: 1 | -1;
   life: number;
+  /** Chi ha rotto la bolla d'acqua: i punti dei nemici travolti vanno a lui (assente = primo giocatore). */
+  by?: 2;
 }
 
 export interface Storm {
@@ -359,6 +361,16 @@ export interface GameState {
   score: number;
   hiScore: number;
   player: Player;
+  /** Secondo giocatore della cooperativa (SR-2P); null in partita da soli. */
+  player2: Player | null;
+  /** Punti del secondo giocatore: ognuno ha i suoi, come nei cabinati. */
+  score2: number;
+  /** Voce del titolo: quanti giocatori (2 solo se il dispositivo lo consente). */
+  menuPlayers: 1 | 2;
+  /** Riga del menu del titolo con il cursore: 0 = modalità, 1 = giocatori. */
+  menuRow: 0 | 1;
+  /** Il dispositivo ha una tastiera per due (deciso dalla pagina, non dalla simulazione). */
+  allow2P: boolean;
   enemies: Enemy[];
   bubbles: Bubble[];
   items: Item[];
@@ -378,6 +390,7 @@ export interface GameState {
   rng: number;
   nextId: number;
   prevInput: Input;
+  prevInput2: Input;
   events: SfxName[];
   tick: number;
   dev: Dev;

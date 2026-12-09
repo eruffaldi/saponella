@@ -1,6 +1,6 @@
 {
   "name": "saponella",
-  "version": "1.17.1",
+  "version": "1.18.0",
   "private": true,
   "type": "module",
   "description": "Platform arcade a bolle, single-file HTML in TypeScript",

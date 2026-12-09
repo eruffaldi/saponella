@@ -22,9 +22,17 @@ export function devPanelLines(s: GameState): string[] {
 }
 
 export function menuSubtitle(s: GameState): string {
+  if (s.allow2P && s.menuRow === 1) {
+    return s.menuPlayers === 2 ? 'DUE RANE INSIEME, STESSA TASTIERA' : 'UNA RANA SOLA CONTRO TUTTI';
+  }
   return s.menu === 'classic'
     ? `${levelCount({ ...s, variant: 'classic' })} schemi, dal più facile al più duro`
     : 'schemi infiniti, anche a forma di lettera';
+}
+
+/** Punteggio finale: in due, quello di ciascuno. */
+export function finalScore(s: GameState): string {
+  return s.player2 ? `1UP ${s.score}   2UP ${s.score2}` : `PUNTI ${s.score}`;
 }
 
 /** Etichetta del livello nell'HUD: palestra, oppure livello e — se ci sono più stanze — stanza. */
