@@ -25,6 +25,10 @@ import {
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
 } from '../game/types';
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText } from '../render/renderer';
+import {
+  ADVANCE, GLYPHS, GLYPH_H, GLYPH_W, bestScale, drawPixelText, fitText, measure, missingGlyphs, normalize, pixelSvg, runs, textBox,
+} from '../render/pixelfont';
 import {
   ENEMY_ART, ITEM_GLYPH, MatrixRenderer, PLAYER_ART, POWER_GLYPH, STORM_ART, rainGlyph,
 } from '../render/matrix';
@@ -2572,6 +2576,205 @@ describe('Determinismo e architettura', () => {
 });
 
 // ------------------------------------------------------------ asset procedurali
+
+// ------------------------------------------------------------ font a pixel
+
+/** Tutte le schermate che mostrano scritte, ciascuna nel caso più affollato. */
+function galleria(): { nome: string; s: GameState; paused: boolean }[] {
+  const out: { nome: string; s: GameState; paused: boolean }[] = [];
+  const add = (nome: string, s: GameState, paused = false): void => void out.push({ nome, s, paused });
+  for (const menu of ['classic', 'random'] as const) {
+    const s = createGame(3);
+    s.menu = menu;
+    s.tick = 32; // la scritta lampeggiante è accesa
+    add(`titolo ${menu}`, s);
+  }
+  const titoloDev = createGame(3);
+  devEnable(titoloDev, true);
+  add('titolo dev', titoloDev);
+  CAMPAGNA.forEach((_, i) => {
+    const s = createGame(1);
+    startGame(s);
+    loadLevel(s, i);
+    s.loop = 3;
+    add(`intro ${i + 1}`, s);
+  });
+  const gym = playing();
+  devEnable(gym, true);
+  devGoToGym(gym);
+  add('intro palestra', gym);
+  const affollato = playing(livello('Tre stanze'));
+  devEnable(affollato, true);
+  affollato.score = 999_999;
+  affollato.hiScore = 999_999;
+  affollato.player.lives = MAX_LIVES;
+  affollato.player.shields = SHIELD_MAX;
+  affollato.player.powers = { ...affollato.player.powers, speed: true, range: true, rapid: true, shield: true };
+  add('hud pieno', affollato);
+  const popup = playing();
+  popup.popups = [
+    { x: 0, y: 10 * TILE, text: '8000', ttl: 20 },
+    { x: (COLS - 2) * TILE, y: 5 * TILE, text: '+1 VITA!', ttl: 20 },
+  ];
+  add('popup ai bordi', popup);
+  const pausa = playing();
+  add('pausa', pausa, true);
+  for (const mode of ['clear', 'gameover', 'victory'] as const) {
+    const s = playing();
+    s.mode = mode;
+    s.modeTimer = T.VICTORY_LOCK + 1;
+    s.tick = 32;
+    s.score = 999_999;
+    s.loop = 8;
+    add(mode, s);
+  }
+  for (const v of ['classic', 'random'] as const) {
+    const pan = playing();
+    devEnable(pan, true);
+    devSetVariant(pan, v);
+    pan.mode = 'play';
+    pan.popups = [];
+    devTogglePanel(pan);
+    add(`pannello ${v}`, pan);
+    const sel = playing();
+    devEnable(sel, true);
+    devSetVariant(sel, v);
+    devToggleSelect(sel);
+    add(`elenco ${v}`, sel);
+  }
+  return out;
+}
+
+function disegnaTesti(s: GameState, paused: boolean): { testi: DrawnText[]; log: string[] } {
+  const { ctx, log } = registratore();
+  const r = new Renderer(ctx, telaFinta());
+  r.textLog = [];
+  r.draw(s, paused);
+  return { testi: r.textLog, log };
+}
+
+function siToccano(a: DrawnText, b: DrawnText): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+describe('Font a pixel', () => {
+  it('SSR-FONT-01: glifi 5×7 ben formati, tutti diversi, lettere uguali agli schemi a lettera', () => {
+    for (const [ch, g] of Object.entries(GLYPHS)) {
+      expect(g, ch).toHaveLength(GLYPH_H);
+      for (const riga of g) expect(riga, `${ch}: ${riga}`).toMatch(/^[#.]{5}$/);
+      if (ch !== ' ') expect(g.join('').includes('#'), ch).toBe(true);
+    }
+    expect(GLYPH_W).toBe(5);
+    expect(ADVANCE).toBe(6);
+    // nessuna coppia di caratteri disegnata uguale: O e 0, I e 1, S e 5 si distinguono
+    const firme = Object.entries(GLYPHS).map(([, g]) => g.join('/'));
+    expect(new Set(firme).size).toBe(firme.length);
+    // il font riusa le lettere degli schemi; fa eccezione solo la V, appuntita per non sembrare una U
+    for (const ch of ALPHABET) if (ch !== 'V') expect(GLYPHS[ch], ch).toEqual(LETTERS[ch]);
+    expect(GLYPHS.V).not.toEqual(GLYPHS.U);
+    for (const ch of '0123456789!?.,:;-+/<>()\'"=%*◀▶↻▦♪×') expect(GLYPHS[ch], ch).toBeDefined();
+  });
+
+  it('SSR-FONT-02: maiuscolo, accenti all\'italiana d\'epoca, ignoti come ?, misure e corse esatte', () => {
+    expect(normalize('più già')).toBe("PIU' GIA'");
+    expect(normalize('a€b')).toBe('A?B');
+    expect(missingGlyphs('ciao € ü')).toEqual(['€', 'Ü']);
+    expect(missingGlyphs("Modalità: più 1/2!")).toEqual([]);
+    expect(measure('', 3)).toBe(0);
+    expect(measure('A', 1)).toBe(5);
+    expect(measure('AB', 2)).toBe(22);
+    expect(measure('più', 1)).toBe(measure("PIU'", 1));
+    // le corse coprono esattamente i pixel accesi dei glifi, senza uscire dalla loro cella
+    for (const t of ['SAPONELLA', '0123456789', "PIU'!?", '◀ ▶ ↻']) {
+      const r = runs(t);
+      const accesi = [...normalize(t)].reduce((n, ch) => n + (GLYPHS[ch] ?? []).join('').split('#').length - 1, 0);
+      expect(r.reduce((n, x) => n + x.w, 0), t).toBe(accesi);
+      for (const x of r) {
+        expect(x.w).toBeGreaterThan(0);
+        expect(Math.floor(x.x / ADVANCE)).toBe(Math.floor((x.x + x.w - 1) / ADVANCE));
+        expect(x.x % ADVANCE + x.w).toBeLessThanOrEqual(GLYPH_W);
+      }
+    }
+    expect(bestScale('SAPONELLA', 256, 4)).toBe(4);
+    expect(bestScale('SAPONELLA', 100, 4)).toBe(1);
+    expect(bestScale('SAPONELLA', 106, 4)).toBe(2);
+    expect(measure(fitText('NOTTE DEGLI SPETTRI', 60, 1), 1)).toBeLessThanOrEqual(60);
+    expect(fitText('NOTTE DEGLI SPETTRI', 60, 1)).toBe('NOTTE DEG.');
+    expect(fitText('CORTO', 60, 1)).toBe('CORTO');
+  });
+
+  it('SSR-FONT-03: solo rettangoli pieni a coordinate intere, con ombra; mai il font del sistema', () => {
+    for (const [x, align] of [[128, 'center'], [7, 'left'], [250, 'right'], [100.5, 'center']] as const) {
+      for (const scale of [1, 2, 3]) {
+        const { ctx, log } = registratore();
+        drawPixelText(ctx, 'Ab9!', x, 50.5, scale, '#fff', align);
+        const rect = log.filter((l) => l.startsWith('fillRect('));
+        expect(rect.length).toBe(runs('Ab9!').length * 2); // glifo + ombra
+        for (const l of rect) expect(l, l).toMatch(/^fillRect\((-?\d+\.00,){3}-?\d+\.00\)$/);
+        expect(log.some((l) => /Text|font=/.test(l))).toBe(false);
+        // l'ombra sta un pixel del glifo in basso a destra e si disegna prima del testo
+        expect(log.indexOf('fillStyle=#0b0820')).toBeLessThan(log.indexOf('fillStyle=#fff'));
+      }
+    }
+    const b = textBox('AB', 128, 50, 2, 'center');
+    expect(b).toEqual({ x: 117, y: 43, w: 22, h: 14 });
+    expect(textBox('AB', 10, 50, 1, 'right').x).toBe(-1);
+    // il renderer a pixel non usa più testo vettoriale in nessuna schermata
+    for (const { nome, s, paused } of galleria()) {
+      const { log } = disegnaTesti(s, paused);
+      expect(log.filter((l) => /^(fill|stroke)Text\(|^font=/.test(l)), nome).toEqual([]);
+    }
+  });
+
+  it('SSR-FONT-04: ogni scritta di ogni schermata sta nello schermo, ha i suoi glifi e non ne copre altre', () => {
+    let quante = 0;
+    for (const { nome, s, paused } of galleria()) {
+      const { testi } = disegnaTesti(s, paused);
+      expect(testi.length, nome).toBeGreaterThan(0);
+      for (const t of testi) {
+        quante++;
+        const dove = `${nome}: '${t.text}' @${t.x},${t.y} ${t.w}×${t.h}`;
+        expect(missingGlyphs(t.text), dove).toEqual([]);
+        expect(t.x, dove).toBeGreaterThanOrEqual(0);
+        expect(t.x + t.w, dove).toBeLessThanOrEqual(VIEW_W);
+        expect(t.y, dove).toBeGreaterThanOrEqual(0);
+        expect(t.y + t.h, dove).toBeLessThanOrEqual(VIEW_H);
+        if (t.zone === 'hud') expect(t.y + t.h, dove).toBeLessThanOrEqual(HUD_H);
+        else expect(t.y, dove).toBeGreaterThanOrEqual(HUD_H);
+      }
+      const fissi = testi.filter((t) => t.zone !== 'popup');
+      for (let i = 0; i < fissi.length; i++) {
+        for (let j = i + 1; j < fissi.length; j++) {
+          const a = fissi[i]!;
+          const b = fissi[j]!;
+          expect(siToccano(a, b), `${nome}: '${a.text}' @${a.x},${a.y} copre '${b.text}' @${b.x},${b.y}`).toBe(false);
+        }
+      }
+    }
+    expect(quante).toBeGreaterThan(200);
+  });
+
+  it('SSR-FONT-05: HUD da sala giochi su due righe, con i valori più larghi possibili', () => {
+    const s = galleria().find((g) => g.nome === 'hud pieno')!.s;
+    const hud = disegnaTesti(s, false).testi.filter((t) => t.zone === 'hud');
+    const testi = hud.map((t) => t.text).filter(Boolean);
+    expect(testi).toEqual(expect.arrayContaining(['1UP', '999999', 'DEV']));
+    // etichette sulla prima riga, numeri sulla seconda
+    for (const t of hud.filter((h) => /^\d{6}$/.test(h.text))) expect(t.y).toBe(9);
+    for (const t of hud.filter((h) => h.text === '1UP')) expect(t.y).toBe(1);
+    // vite (max 5 mostrate), scudi e poteri: tutte le icone ci sono
+    const icone = hud.filter((h) => h.text === '');
+    expect(icone).toHaveLength(5 + SHIELD_MAX + 3);
+  });
+
+  it('SSR-FONT-06: etichette dei pulsanti come SVG a pixel netti, accessibili', () => {
+    const svg = pixelSvg('◀ LIV');
+    expect(svg).toContain('shape-rendering="crispEdges"');
+    expect(svg).toContain(`viewBox="0 0 ${measure('◀ LIV', 1)} 7"`);
+    expect(svg).toContain('aria-hidden="true"');
+    expect((svg.match(/<rect /g) ?? []).length).toBe(runs('◀ LIV').length);
+  });
+});
 
 describe('Grafica e audio', () => {
   it('SSR-SPR-01: ogni sprite è 16x16 e usa solo colori della palette', () => {

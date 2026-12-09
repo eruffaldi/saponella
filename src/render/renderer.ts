@@ -4,9 +4,10 @@ import {
   type Bubble, type EnemyKind, type Facing, type GameState,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
-import { levelCount, selectCount, selectLabel } from '../game/sim';
-import { curtain, devPanelLines, introTitle, levelTag } from './texts';
+import { selectCount, selectLabel } from '../game/sim';
+import { curtain, devPanelLines, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
+import { bestScale, drawPixelText, fitText, measure, textBox, type Align } from './pixelfont';
 
 export const VIEW_W = 256;
 export const VIEW_H = 224;
@@ -47,7 +48,55 @@ const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
   popper: '255,240,170',
 };
 
-const FONT = 'ui-monospace, "SFMono-Regular", Menlo, Consolas, "Courier New", monospace';
+/** Un testo disegnato: riquadro occupato, per i test di impaginazione (SSR-FONT). */
+export interface DrawnText {
+  text: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  scale: number;
+  /** hud = barra in alto; testo = scritte delle schermate; popup = punti che volano sul campo. */
+  zone: 'hud' | 'testo' | 'popup';
+}
+
+/** Centri verticali delle due righe dell'HUD: glifi alle righe 1–7 e 9–15. */
+const HUD_ROW1 = 4.5;
+const HUD_ROW2 = 12.5;
+const HUD_MARGIN = 4;
+const HUD_DEV_X = 162;
+
+/** Icone minuscole dell'HUD: 'x' = colore dato, 'w' bianco, 'k' nero. */
+const LIFE_ICON = ['wk.wk', 'xxxxx', 'xxxxx', 'xxxxx', '.xxx.'] as const;
+const SHIELD_ICON = ['.x.', 'xxx', '.x.'] as const;
+
+function pixelIcon(g: CanvasRenderingContext2D, rows: readonly string[], x: number, y: number, color: string): void {
+  rows.forEach((r, j) => {
+    for (let i = 0; i < r.length; i++) {
+      const c = r.charAt(i);
+      if (c === '.') continue;
+      g.fillStyle = c === 'w' ? '#ffffff' : c === 'k' ? '#0b0820' : color;
+      g.fillRect(x + i, y + j, 1, 1);
+    }
+  });
+}
+
+interface HudPlayer {
+  label: string;
+  color: string;
+  body: string;
+  score: number;
+  player: GameState['player'];
+}
+
+/** I giocatori come li mostra l'HUD. */
+function hudPlayers(s: GameState): HudPlayer[] {
+  return [{ label: '1UP', color: '#8ad63a', body: BODY.frog, score: s.score, player: s.player }];
+}
+
+function hudScores(s: GameState): number[] {
+  return hudPlayers(s).map((h) => h.score);
+}
 
 function px(v: number): number {
   return Math.round(v / SUB);
@@ -57,13 +106,16 @@ export class Renderer {
   private readonly sprites = new Map<string, HTMLCanvasElement>();
   private readonly levels = new Map<string, HTMLCanvasElement>();
 
-  constructor(private readonly ctx: CanvasRenderingContext2D | null) {}
+  constructor(
+    private readonly ctx: CanvasRenderingContext2D | null,
+    private readonly makeCanvas: () => HTMLCanvasElement = () => document.createElement('canvas'),
+  ) {}
 
   private sprite(name: SpriteName, body: string): HTMLCanvasElement {
     const key = `${name}|${body}`;
     const hit = this.sprites.get(key);
     if (hit) return hit;
-    const c = document.createElement('canvas');
+    const c = this.makeCanvas();
     c.width = 16;
     c.height = 16;
     const g = c.getContext('2d');
@@ -87,7 +139,7 @@ export class Renderer {
     if (hit) return hit;
     if (this.levels.size > 8) this.levels.clear();
     const theme = THEMES[s.level.theme % THEMES.length] ?? THEMES[0]!;
-    const c = document.createElement('canvas');
+    const c = this.makeCanvas();
     c.width = COLS * TILE_PX * SCALE;
     c.height = ROWS * TILE_PX * SCALE;
     const g = c.getContext('2d');
@@ -160,18 +212,19 @@ export class Renderer {
     }
   }
 
-  private text(str: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = 'center'): void {
+  /** Registro dei testi del fotogramma, solo se qualcuno lo chiede (i test). */
+  textLog: DrawnText[] | null = null;
+  private zone: DrawnText['zone'] = 'testo';
+
+  /**
+   * Ogni scritta passa da qui: font bitmap a pixel interi, mai il font del sistema (SR-FONT).
+   * `scale` è il lato in pixel di un pixel del glifo; `y` è il centro verticale.
+   */
+  private text(str: string, x: number, y: number, scale: number, color: string, align: Align = 'center'): void {
     const g = this.ctx;
     if (!g) return;
-    g.font = `bold ${size}px ${FONT}`;
-    g.textAlign = align;
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    g.lineWidth = Math.max(1.5, size / 4);
-    g.strokeStyle = '#0b0820';
-    g.strokeText(str, x, y);
-    g.fillStyle = color;
-    g.fillText(str, x, y);
+    drawPixelText(g, str, x, y, scale, color, align);
+    if (this.textLog) this.textLog.push({ text: str, ...textBox(str, x, y, scale, align), scale, zone: this.zone });
   }
 
   private bubble(b: Bubble, tick: number): void {
@@ -209,40 +262,67 @@ export class Renderer {
     g.fill();
   }
 
+  /**
+   * HUD da sala giochi su due righe (SR-FONT): etichette sopra, numeri sotto. A sinistra il primo
+   * giocatore, a destra il secondo, al centro livello e record. Tutto a pixel interi.
+   */
   private hud(s: GameState): void {
     const g = this.ctx;
     if (!g) return;
     g.fillStyle = '#0b0820';
     g.fillRect(0, 0, VIEW_W, HUD_H);
-    this.text(`PUNTI ${String(s.score).padStart(6, '0')}`, 4, 8, 7, '#ffd23f', 'left');
-    this.text(`REC ${String(Math.max(s.hiScore, s.score)).padStart(6, '0')}`, 118, 8, 7, '#8fe8ff');
-    if (s.dev.enabled) this.text('DEV', 147, 8, 6, s.dev.used ? '#ff5a7a' : '#8ad63a');
-    if (s.mode !== 'title') {
-      this.text(levelTag(s), 197, 8, 6, s.variant === 'classic' && !s.level.palestra ? '#ffffff' : '#ffd23f');
-      for (let i = 0; i < s.player.shields; i++) {
-        const x = 160 + i * 6;
-        g.beginPath();
-        g.arc(x, 8, 2.5, 0, Math.PI * 2);
-        g.fillStyle = s.player.powers.shield ? '#ffd23f' : '#8fe8ff';
-        g.fill();
-      }
-      const pw = s.player.powers;
-      const icons = ([['scarpe', pw.speed], ['gittata', pw.range], ['raffica', pw.rapid]] as const)
-        .filter(([, on]) => on);
-      icons.forEach(([k], i) => {
-        const look = POWER_LOOK[k];
-        g.drawImage(this.sprite(look.sprite, look.body), 166 + i * 8, 4, 8, 8);
-      });
-      const spare = Math.max(0, s.player.lives - 1);
-      for (let i = 0; i < Math.min(spare, 5); i++) {
-        g.fillStyle = BODY.frog;
-        g.beginPath();
-        g.arc(219 + i * 8, 8, 3, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = '#fff';
-        g.fillRect(217 + i * 8, 5, 1, 1);
-        g.fillRect(220 + i * 8, 5, 1, 1);
-      }
+    this.zone = 'hud';
+    const centro = s.mode === 'title' ? 'RECORD' : levelTag(s);
+    const coloreLiv = s.mode === 'title' || (s.variant === 'classic' && !s.level.palestra) ? '#ffffff' : '#ffd23f';
+    this.text(centro, VIEW_W / 2, HUD_ROW1, 1, coloreLiv);
+    this.text(String(Math.max(s.hiScore, ...hudScores(s))).padStart(6, '0'), VIEW_W / 2, HUD_ROW2, 1, '#8fe8ff');
+    if (s.dev.enabled) this.text('DEV', HUD_DEV_X, HUD_ROW1, 1, s.dev.used ? '#ff5a7a' : '#8ad63a', 'left');
+    hudPlayers(s).forEach((h, lato) => this.hudPlayer(s, h, lato === 0 ? 'left' : 'right'));
+    this.zone = 'testo';
+  }
+
+  /** Un pannello opaco nasconde le scritte che ha sotto: nel registro non contano più. */
+  private cover(x: number, y: number, w: number, h: number): void {
+    if (!this.textLog) return;
+    this.textLog = this.textLog.filter((t) => t.x >= x + w || t.x + t.w <= x || t.y >= y + h || t.y + t.h <= y);
+  }
+
+  /** Registra l'ingombro di un'icona dell'HUD, per i test di sovrapposizione. */
+  private mark(x: number, y: number, rows: readonly string[]): void {
+    this.textLog?.push({ text: '', x, y, w: rows[0]?.length ?? 0, h: rows.length, scale: 1, zone: 'hud' });
+  }
+
+  private hudPlayer(s: GameState, h: HudPlayer, lato: 'left' | 'right'): void {
+    const g = this.ctx;
+    if (!g) return;
+    const x0 = lato === 'left' ? HUD_MARGIN : VIEW_W - HUD_MARGIN;
+    const v = lato === 'left' ? 1 : -1;
+    this.text(h.label, x0, HUD_ROW1, 1, h.color, lato);
+    this.text(String(h.score).padStart(6, '0'), x0, HUD_ROW2, 1, '#ffd23f', lato);
+    if (s.mode === 'title') return;
+    const p = h.player;
+    // vite di scorta: testine di rana a pixel accanto all'etichetta
+    const spare = Math.min(Math.max(0, p.lives - 1), 5);
+    for (let i = 0; i < spare; i++) {
+      const x = lato === 'left' ? x0 + 22 + i * 7 : x0 - 27 - i * 7;
+      pixelIcon(g, LIFE_ICON, x, 1, h.body);
+      this.mark(x, 1, LIFE_ICON);
+    }
+    // cariche di scudo (rombi) e poteri attivi, sotto, dopo il punteggio
+    let x = lato === 'left' ? x0 + 38 : x0 - 38;
+    for (let i = 0; i < p.shields; i++) {
+      pixelIcon(g, SHIELD_ICON, lato === 'left' ? x : x - 3, 10, p.powers.shield ? '#ffd23f' : '#8fe8ff');
+      this.mark(lato === 'left' ? x : x - 3, 10, SHIELD_ICON);
+      x += v * 5;
+    }
+    const pw = p.powers;
+    const icons = ([['scarpe', pw.speed], ['gittata', pw.range], ['raffica', pw.rapid]] as const).filter(([, on]) => on);
+    x += v * 2;
+    for (const [k] of icons) {
+      const look = POWER_LOOK[k];
+      g.drawImage(this.sprite(look.sprite, look.body), lato === 'left' ? x : x - 8, 8, 8, 8);
+      this.textLog?.push({ text: '', x: lato === 'left' ? x : x - 8, y: 8, w: 8, h: 8, scale: 1, zone: 'hud' });
+      x += v * 8;
     }
   }
 
@@ -299,9 +379,11 @@ export class Renderer {
         const wob = Math.round(Math.sin(s.tick / 6));
         this.drawSprite('storm', frozen ? FROZEN_BODY : BODY.storm, px(s.storm.x) + (frozen ? 0 : wob), px(s.storm.y) + HUD_H, 0);
       }
+      this.zone = 'popup';
       for (const pu of s.popups) {
-        this.text(pu.text, px(pu.x) + 8, px(pu.y) + HUD_H, 7, pu.text.endsWith('!') ? '#ff5a7a' : '#ffffff');
+        this.text(pu.text, Math.max(measure(pu.text, 1) / 2 + 1, Math.min(VIEW_W - measure(pu.text, 1) / 2 - 1, px(pu.x) + 8)), px(pu.y) + HUD_H, 1, pu.text.endsWith('!') ? '#ff5a7a' : '#ffffff');
       }
+      this.zone = 'testo';
     }
     g.restore();
     drawNight(g, this.nightMask(), s);
@@ -409,7 +491,7 @@ export class Renderer {
   /** Tela di appoggio per il buio della notte, creata al primo uso. */
   private nightMask(): HTMLCanvasElement | null {
     if (!this.mask) {
-      this.mask = document.createElement('canvas');
+      this.mask = this.makeCanvas();
       this.mask.width = VIEW_W * SCALE;
       this.mask.height = VIEW_H * SCALE;
     }
@@ -477,7 +559,7 @@ export class Renderer {
       g.lineWidth = 1;
       g.strokeRect(x - 36, 158, 72, 16);
     }
-    this.text(label, x, 166, 9, on ? '#ffffff' : '#6b6a9a');
+    this.text(label, x, 166, 1, on ? '#ffffff' : '#6b6a9a');
   }
 
   /** Selettore di livello: elenco a griglia con la voce evidenziata (SSR-SEL). */
@@ -486,24 +568,25 @@ export class Renderer {
     if (!g) return;
     g.fillStyle = 'rgba(6,8,20,0.94)';
     g.fillRect(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
+    this.cover(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
     g.strokeStyle = '#8ad63a';
     g.lineWidth = 1;
     g.strokeRect(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
-    this.text('SCEGLI IL LIVELLO', 128, HUD_H + 16, 8, '#8ad63a');
+    this.text('SCEGLI IL LIVELLO', 128, HUD_H + 14, 1, '#8ad63a');
     const n = selectCount(s);
     const cols = 2;
     for (let i = 0; i < n; i++) {
       const x = 12 + (i % cols) * 118;
-      const y = HUD_H + 32 + Math.floor(i / cols) * 13;
+      const y = HUD_H + 30 + Math.floor(i / cols) * 12;
       const on = i === s.dev.cursor;
       if (on) {
         g.fillStyle = 'rgba(138,214,58,0.25)';
-        g.fillRect(x - 3, y - 6, 114, 12);
+        g.fillRect(x - 3, y - 5, 114, 11);
       }
-      this.text(`${String(i + 1).padStart(2, ' ')} ${selectLabel(s, i)}`, x, y, 7, on ? '#ffd23f' : '#cfe0ff', 'left');
+      this.text(fitText(`${String(i + 1).padStart(2, ' ')} ${selectLabel(s, i)}`, 110, 1), x, y, 1, on ? '#ffd23f' : '#cfe0ff', 'left');
     }
-    this.text('< >  scegli    SALTO/SCUDO  salta di 4', 128, VIEW_H - 22, 7, '#cfe0ff');
-    this.text('BOLLA  conferma    F2  chiude', 128, VIEW_H - 12, 7, '#8ad63a');
+    this.text('< > SCEGLI   SALTO/SCUDO SALTA DI 4', 128, VIEW_H - 22, 1, '#cfe0ff');
+    this.text('BOLLA CONFERMA   F2 CHIUDE', 128, VIEW_H - 12, 1, '#8ad63a');
   }
 
   /** Pannello dei comandi di sviluppo: sempre sopra tutto, mai in una build di gioco normale. */
@@ -514,12 +597,13 @@ export class Renderer {
     const h = 30 + lines.length * 9;
     g.fillStyle = 'rgba(6,8,20,0.88)';
     g.fillRect(6, HUD_H + 6, VIEW_W - 12, h);
+    this.cover(6, HUD_H + 6, VIEW_W - 12, h);
     g.strokeStyle = '#8ad63a';
     g.lineWidth = 1;
     g.strokeRect(6, HUD_H + 6, VIEW_W - 12, h);
-    this.text('MODALITA SVILUPPATORE', 12, HUD_H + 16, 7, '#8ad63a', 'left');
+    this.text("MODALITA' SVILUPPATORE", 12, HUD_H + 16, 1, '#8ad63a', 'left');
     lines.forEach((l, i) => {
-      if (l) this.text(l, 12, HUD_H + 28 + i * 9, 7, i < 3 ? '#ffd23f' : '#cfe0ff', 'left');
+      if (l) this.text(l, 12, HUD_H + 28 + i * 9, 1, i < 3 ? '#ffd23f' : '#cfe0ff', 'left');
     });
   }
 
@@ -535,50 +619,48 @@ export class Renderer {
     switch (s.mode) {
       case 'title':
         this.veil(0.35);
-        this.text('SAPONELLA', 128, 70, 24, '#8fe8ff');
-        this.text('una rana, mille bolle', 128, 92, 8, '#ffd23f');
+        this.text('SAPONELLA', 128, 62, 4, '#8fe8ff');
+        this.text('UNA RANA, MILLE BOLLE', 128, 90, 1, '#ffd23f');
         this.drawSprite('frog', BODY.frog, 120, 108, (s.tick >> 6) & 1 ? 1 : -1);
-        this.text('Intrappola i nemici nelle bolle e scoppiale', 128, 136, 7, '#ffffff');
-        this.text('Tieni SALTO per rimbalzare sulle bolle', 128, 147, 7, '#ffffff');
+        this.text('INTRAPPOLA I NEMICI NELLE BOLLE', 128, 134, 1, '#ffffff');
+        this.text('TIENI SALTO PER RIMBALZARCI SOPRA', 128, 145, 1, '#ffffff');
         this.menuItem('CAMPAGNA', 'classic', 78, s);
         this.menuItem('CASUALE', 'random', 178, s);
-        const sub = s.menu === 'classic'
-          ? `${levelCount(s)} schemi, dal più facile al più duro`
-          : 'schemi infiniti, anche a forma di lettera';
-        this.text(sub, 128, 184, 7, '#8fe8ff');
-        if (blink) this.text('< > scegli   BOLLA inizia', 128, 198, 7, '#ff7ab6');
-        this.text(s.dev.enabled ? 'comandi sviluppatore attivi' : 'F1 o pulsante DEV: sviluppatore', 128, 210, 6, '#8ad63a');
+        const sub = menuSubtitle(s);
+        this.text(sub, 128, 184, 1, '#8fe8ff');
+        if (blink) this.text('< > SCEGLI   BOLLA INIZIA', 128, 197, 1, '#ff7ab6');
+        this.text(s.dev.enabled ? 'COMANDI SVILUPPATORE ATTIVI' : 'F1 O PULSANTE DEV: SVILUPPATORE', 128, 210, 1, '#8ad63a');
         break;
       case 'intro':
         this.veil(0.25);
-        this.text(introTitle(s), 128, 100, 16, '#ffd23f');
-        this.text(s.level.name.toUpperCase(), 128, 120, 9, '#ffffff');
-        if (s.loop > 0) this.text(`GIRO ${s.loop + 1}`, 128, 136, 8, '#ff5a7a');
-        if (s.levelIndex === 0 && !s.level.palestra) this.text('Tieni SALTO cadendo su una bolla per rimbalzare', 128, 150, 7, '#8fe8ff');
-        if (s.rooms.length > 1) this.text(`${s.rooms.length} stanze: cerca le porte nei muri`, 128, 164, 7, '#8fe8ff');
-        if (s.level.notte) this.text('NOTTE: fanno luce solo la rana e le bolle', 128, 178, 7, '#ffd23f');
+        this.text(introTitle(s), 128, 96, 3, '#ffd23f');
+        this.text(s.level.name, 128, 120, bestScale(s.level.name, VIEW_W - 16, 2), '#ffffff');
+        if (s.loop > 0) this.text(`GIRO ${s.loop + 1}`, 128, 136, 1, '#ff5a7a');
+        if (s.levelIndex === 0 && !s.level.palestra) this.text('TIENI SALTO SU UNA BOLLA: RIMBALZI', 128, 150, 1, '#8fe8ff');
+        if (s.rooms.length > 1) this.text(`${s.rooms.length} STANZE: CERCA LE PORTE NEI MURI`, 128, 164, 1, '#8fe8ff');
+        if (s.level.notte) this.text('NOTTE: FANNO LUCE SOLO RANA E BOLLE', 128, 178, 1, '#ffd23f');
         break;
       case 'clear':
-        this.text('LIVELLO COMPLETATO!', 128, 110, 11, '#8fe8ff');
+        this.text('LIVELLO COMPLETATO!', 128, 110, 2, '#8fe8ff');
         break;
       case 'gameover':
         this.veil(0.55);
-        this.text('GAME OVER', 128, 100, 20, '#ff5a7a');
-        this.text(`PUNTI ${s.score}`, 128, 126, 9, '#ffffff');
+        this.text('GAME OVER', 128, 98, 3, '#ff5a7a');
+        this.text(`PUNTI ${s.score}`, 128, 126, 1, '#ffffff');
         break;
       case 'victory':
         this.veil(0.55);
-        this.text('HAI VINTO!', 128, 88, 20, '#ffd23f');
-        this.text(`PUNTI ${s.score}`, 128, 114, 9, '#ffffff');
-        if (s.modeTimer > T.VICTORY_LOCK && blink) this.text(`BOLLA per il giro ${s.loop + 2}`, 128, 150, 8, '#ff7ab6');
+        this.text('HAI VINTO!', 128, 86, 3, '#ffd23f');
+        this.text(`PUNTI ${s.score}`, 128, 114, 1, '#ffffff');
+        if (s.modeTimer > T.VICTORY_LOCK && blink) this.text(`BOLLA PER IL GIRO ${s.loop + 2}`, 128, 150, 1, '#ff7ab6');
         break;
       case 'play':
         break;
     }
     if (paused) {
       this.veil(0.6);
-      this.text('PAUSA', 128, 108, 18, '#ffffff');
-      this.text('tocca o premi P', 128, 128, 8, '#8fe8ff');
+      this.text('PAUSA', 128, 106, 3, '#ffffff');
+      this.text('TOCCA O PREMI P', 128, 128, 1, '#8fe8ff');
     }
   }
 }

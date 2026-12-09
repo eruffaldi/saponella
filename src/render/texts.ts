@@ -11,12 +11,12 @@ export function devPanelLines(s: GameState): string[] {
     s.variant === 'random' ? `schema: ${s.dev.forced ? s.dev.forced.letter ?? s.dev.forced.family : 'estratto'}` : 'modalita: campagna',
     `god: ${s.dev.godMode ? 'ON' : 'off'}   record: ${s.dev.used ? 'escluso' : 'valido'}`,
     '',
-    '[ ]  livello -/+        V  cambia modalita',
+    "[ ] livello -/+    V cambia modalita'",
     'F2 o TAB  elenco livelli',
-    'L ;  lettera -/+        F  famiglia schema',
-    'G  god     K  svuota    R  ricarica',
-    'B  power   H  +vita     .  1 fotogramma',
-    '0  palestra (prove di salto)   N  notte',
+    'L ; lettera -/+    F famiglia schema',
+    'G god   K svuota   R ricarica',
+    'B power   H +vita   . 1 fotogramma',
+    '0 palestra (salti)   N notte',
     'F1 chiude il pannello',
   ];
 }
