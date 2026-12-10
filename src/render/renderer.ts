@@ -181,18 +181,8 @@ export class Renderer {
           if (tile !== '#' && tile !== 'B') continue;
           const x = col * TILE_PX;
           const y = r * TILE_PX;
-          if (tile === 'B') {
-            // blocco pieno: si distingue a colpo d'occhio dai ripiani attraversabili
-            g.fillStyle = theme.lo;
-            g.fillRect(x, y, TILE_PX, TILE_PX);
-            g.fillStyle = theme.block;
-            g.fillRect(x + 1, y + 1, TILE_PX - 2, TILE_PX - 2);
-            g.fillStyle = theme.lo;
-            g.fillRect(x + 2, y + 2, TILE_PX - 4, TILE_PX - 4);
-            g.fillStyle = theme.hi;
-            g.fillRect(x + 3, y + 3, 2, 2);
-            continue;
-          }
+          // i bordini ('B') hanno lo stesso aspetto dei ripiani: lo schema si legge uniforme, come nel
+          // genere; la differenza (il bordino ferma di lato) si scopre giocando (DEC-83)
           g.fillStyle = theme.lo;
           g.fillRect(x, y, TILE_PX, TILE_PX);
           g.fillStyle = theme.hi;

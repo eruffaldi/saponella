@@ -848,6 +848,15 @@ function ripianoSopra(grid: readonly string[], e: Enemy): number | null {
   return null;
 }
 
+/** C'è un bordino (blocco 'B') subito davanti al corpo del nemico. */
+function bordinoDavanti(grid: readonly string[], e: Enemy): boolean {
+  const col = Math.floor((e.facing > 0 ? e.x + ENT : e.x - 1) / TILE);
+  const r0 = Math.floor(e.y / TILE);
+  const r1 = Math.floor((e.y + ENT - 1) / TILE);
+  for (let r = r0; r <= r1; r++) if (blockAt(grid, col, r)) return true;
+  return false;
+}
+
 function edgeAhead(grid: readonly string[], e: Enemy): boolean {
   const row = Math.floor((e.y + ENT) / TILE);
   const aheadX = e.facing > 0 ? e.x + ENT + SUB : e.x - SUB;
@@ -914,12 +923,15 @@ function updateEnemy(s: GameState, e: Enemy): void {
       break;
     }
     case 'cubo': {
-      // Quadrotto (SR-CUBO), il camminatore dell'omaggio: va avanti e indietro e cicla lo schema.
-      // Scendendo si lascia cadere dai bordi; arrivato al pavimento si gira verso l'alto e risale
+      // Quadrotto (SR-CUBO), il camminatore dell'omaggio. Va avanti e indietro sul suo ripiano: un
+      // bordino o un muro lo fermano e lo fanno girare, e un bordo aperto quasi sempre anche. Ogni
+      // tanto, a caso, invece di girarsi scavalca il bordino con un salto in avanti, o si lascia
+      // cadere dal bordo, e scende di sotto. Arrivato al pavimento si gira verso l'alto e risale
       // saltando di ripiano in ripiano; in cima ricomincia a scendere. Se resta incastrato, salta.
-      // Da arrabbiato (berserk) è più veloce e salta più spesso.
+      // Da arrabbiato (berserk) è più veloce e scavalca, cade e salta più spesso.
       if (e.timer > 0) e.timer -= 1;
-      if (e.grounded) {
+      if (e.grounded && e.vy >= 0) e.balzo = false; // atterrato (non nel tick in cui stacca)
+      if (e.grounded && !e.balzo) {
         const piedi = Math.floor((e.y + ENT) / TILE);
         if (piedi >= ROWS - 1) e.sale = true; // sul pavimento: si risale
         const sopra = ripianoSopra(grid, e);
@@ -927,8 +939,8 @@ function updateEnemy(s: GameState, e: Enemy): void {
         if (e.sale && sopra !== null && randInt(s, e.angry ? 12 : 30) === 0) {
           e.vy = JUMP_V;
         } else if (e.timer === 0 && edgeAhead(grid, e)) {
-          // salendo non si butta giù dai bordi; scendendo sì, quasi sempre
-          if (e.sale || randInt(s, 4) === 0) e.facing = flip(e.facing);
+          // bordo aperto: di solito si gira; scendendo, ogni tanto si lascia cadere
+          if (e.sale || randInt(s, e.angry ? 2 : 4) !== 0) e.facing = flip(e.facing);
           e.timer = 12;
         }
         if ((e.fermo ?? 0) >= 20) {
@@ -937,8 +949,18 @@ function updateEnemy(s: GameState, e: Enemy): void {
         }
       }
       const x0 = e.x;
-      e.vx = e.facing * spd;
-      if (moveBody(e, grid)) e.facing = flip(e.facing);
+      const g0 = e.grounded;
+      e.vx = e.facing * (e.balzo ? Math.max(spd, 2 * ENEMY_SPEC.cubo.speed) : spd);
+      if (moveBody(e, grid) && !e.balzo) {
+        // contro un bordino: di solito si gira, a volte lo scavalca saltando in avanti; contro il muro
+        // dello schema si gira e basta, perché di là non c'è nulla
+        if (g0 && !e.sale && bordinoDavanti(grid, e) && randInt(s, e.angry ? 2 : 4) === 0) {
+          e.vy = JUMP_V;
+          e.balzo = true;
+        } else {
+          e.facing = flip(e.facing);
+        }
+      }
       e.fermo = e.x === x0 ? (e.fermo ?? 0) + 1 : 0;
       break;
     }

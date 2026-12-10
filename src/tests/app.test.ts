@@ -20,7 +20,7 @@ import {
   NO_INPUT, POWER_SPEC, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
-  CENTER_X, COLS, ENT, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
+  CENTER_X, COLS, ENT, TOP_Y, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
 } from '../game/types';
@@ -1511,11 +1511,13 @@ describe('Blocchi', () => {
     expect(graph(senza).edges.get(k(2 + 8, 10)) ?? []).toContain(k(2 + 14, 10));
   });
 
-  it('SSR-BLK-02: un camminatore rimbalza fra i blocchi e non cade mai dal ripiano', () => {
+  it('SSR-BLK-02: una Molla rimbalza fra i blocchi e non cade mai dal ripiano', () => {
     const s = playing(livello('Scaffali'));
     sveglia(s);
     s.player.invuln = 1e9;
-    const e = s.enemies.find((x) => x.kind === 'walker')!;
+    // Scaffali ora ha i Quadrotti: la Molla si mette al posto del primo
+    const e = s.enemies[0]!;
+    e.kind = 'walker';
     run(s, 30); // lascio che si posi sul ripiano
     const rowIniziale = Math.floor((e.y + ENT) / TILE);
     const blocchi = colonneBlocchi(s, rowIniziale - 1);
@@ -1709,7 +1711,7 @@ describe('Blocchi', () => {
 
 describe('Acqua', () => {
   it("SSR-WAT-01: ogni tanto una bolla d'acqua entra da un varco del pavimento e sale", () => {
-    const s = playing(livello('Scaffali'));
+    const s = playing(livello('Primo tuffo'));
     s.player.invuln = 1e9;
     s.levelTick = WATER_EVERY - 1;
     run(s, 2); // il cronometro avanza a fine tick: la bolla arriva al passaggio successivo
@@ -3234,6 +3236,189 @@ describe('Due giocatori', () => {
     s.player2!.lives = 0;
     s.level = { ...s.level, notte: true };
     expect(nightLights(s).filter((l) => l.r >= PLAYER_LIGHT * 0.6)).toHaveLength(1);
+  });
+});
+
+// ------------------------------------------------------------ Quadrotto
+
+/** Riga d'appoggio (riga del ripiano sotto i piedi) di un nemico. */
+function appoggio(e: { y: number }): number {
+  return Math.floor((e.y + ENT) / TILE);
+}
+
+describe('Quadrotto', () => {
+  it('SSR-CUBO-01: in Omaggio entra cadendo dal soffitto e si posa sul ripiano più alto, catturabile', () => {
+    const s = createGame(5);
+    startGame(s, 'classic');
+    expect(s.level.name).toBe('Omaggio'); // primo della campagna: il più facile
+    expect(s.level.dallAlto).toBe(true);
+    expect(s.enemies.map((e) => e.kind)).toEqual(['cubo', 'cubo', 'cubo']);
+    for (const e of s.enemies) expect(e.y).toBe(TOP_Y);
+    s.mode = 'play';
+    s.player.invuln = 1e9;
+    run(s, 100);
+    const alto = Math.min(...s.enemies.map(appoggio));
+    for (const e of s.enemies) expect(appoggio(e)).toBe(alto);
+    expect(s.enemies.every((e) => e.asleep > 0)).toBe(true); // ancora inerti...
+    const t = createGame(5);
+    startGame(t, 'classic');
+    t.mode = 'play';
+    run(t, 2);
+    const e = t.enemies[0]!;
+    bubble(t, e.x, e.y).phase = 'shot'; // ...e già catturabili mentre cadono
+    step(t, NO_INPUT);
+    expect(t.bubbles.some((b) => b.trapped?.kind === 'cubo')).toBe(true);
+    // negli schemi normali si scende di tre righe soltanto
+    const n = playing(livello('Primo tuffo'));
+    expect(n.level.dallAlto).toBe(false);
+  });
+
+  it('SSR-CUBO-02: in Omaggio gira tutto lo schema: scende fino al pavimento e risale saltando', () => {
+    const s = playing(livello('Omaggio'));
+    sveglia(s);
+    const visti = s.enemies.map(() => new Set<number>());
+    let saltiInSalita = 0;
+    for (let t = 0; t < 60 * 60; t++) {
+      s.player.invuln = 2;
+      const prima = s.enemies.map((e) => ({ g: e.grounded, sale: e.sale }));
+      step(s, NO_INPUT);
+      s.enemies.forEach((e, i) => {
+        if (e.grounded) visti[i]!.add(appoggio(e));
+        if (prima[i]!.g && prima[i]!.sale && e.vy < 0) saltiInSalita++;
+      });
+    }
+    const ripiani = [10, 15, 20, ROWS - 1];
+    for (const v of visti) for (const r of ripiani) expect(v.has(r), `ripiano ${r}`).toBe(true);
+    expect(saltiInSalita).toBeGreaterThan(3);
+  });
+
+  it('SSR-CUBO-03: fra i bordini va avanti e indietro per un po\', poi a caso li scavalca saltando', () => {
+    const s = playing(livello('Scaffali'));
+    sveglia(s);
+    s.player.invuln = 1e9;
+    const e = s.enemies[0]!;
+    run(s, 30);
+    const riga = appoggio(e);
+    let giri = 0;
+    let prima = e.facing;
+    let uscito = -1;
+    for (let t = 0; t < 60 * 60 && uscito < 0; t++) {
+      step(s, NO_INPUT);
+      s.player.invuln = 2;
+      if (e.facing !== prima) {
+        giri++;
+        prima = e.facing;
+      }
+      if (e.grounded && appoggio(e) !== riga) uscito = t;
+    }
+    expect(uscito, 'prima o poi esce dal suo ripiano').toBeGreaterThan(0);
+    expect(giri, 'prima avanti e indietro').toBeGreaterThanOrEqual(1);
+    // statistica su molti semi: di solito si gira, solo a volte scavalca; e lo scavalco riesce
+    let scavalchi = 0;
+    let girate = 0;
+    let riusciti = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const q = playing(livello('Scaffali'), seed);
+      sveglia(q);
+      q.player.invuln = 1e9;
+      const partenza = new Map<number, number>();
+      for (let t = 0; t < 600; t++) {
+        const prima2 = q.enemies.map((x) => [x.facing, x.balzo === true, appoggio(x)] as const);
+        step(q, NO_INPUT);
+        q.levelTick = 0;
+        q.enemies.forEach((x, i) => {
+          if (!prima2[i]![1] && x.balzo) {
+            scavalchi++;
+            partenza.set(x.id, prima2[i]![2]);
+          } else if (x.grounded && x.facing !== prima2[i]![0]) girate++;
+          const da = partenza.get(x.id);
+          if (da !== undefined && x.grounded && !x.balzo) {
+            if (appoggio(x) !== da) riusciti++;
+            partenza.delete(x.id);
+          }
+        });
+      }
+    }
+    expect(scavalchi).toBeGreaterThan(0);
+    expect(girate).toBeGreaterThan(scavalchi);
+    expect(riusciti, 'chi scavalca finisce di là dal bordino, più in basso').toBeGreaterThanOrEqual(scavalchi * 0.8);
+  });
+
+  it('SSR-CUBO-06: al bordo aperto di un ripiano di solito si gira, a volte si lascia cadere', () => {
+    let cadute = 0;
+    let girate = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const q = playing(livello('Omaggio'), seed);
+      sveglia(q);
+      for (let t = 0; t < 900; t++) {
+        q.player.invuln = 2;
+        const prima = q.enemies.map((x) => [x.grounded, x.facing, x.sale === true] as const);
+        step(q, NO_INPUT);
+        q.levelTick = 0;
+        q.enemies.forEach((x, i) => {
+          const [g, f, sale] = prima[i]!;
+          if (!g || sale) return;
+          if (!x.grounded && x.vy >= 0) cadute++;
+          else if (x.grounded && x.facing !== f) girate++;
+        });
+      }
+    }
+    expect(cadute).toBeGreaterThan(0);
+    expect(girate).toBeGreaterThan(cadute);
+  });
+
+  it('SSR-CUBO-04: il Quadrotto non salta mai di sua iniziativa scendendo: solo per scavalcare, risalire o se incastrato', () => {
+    const s = playing(livello('Omaggio'));
+    sveglia(s);
+    for (let t = 0; t < 60 * 40; t++) {
+      s.player.invuln = 2;
+      const prima = s.enemies.map((e) => ({ g: e.grounded, sale: e.sale === true, fermo: e.fermo ?? 0, x: e.x }));
+      step(s, NO_INPUT);
+      s.enemies.forEach((e, i) => {
+        const p = prima[i]!;
+        // vale anche se ha appena toccato il pavimento: lì comincia subito a risalire
+        if (p.g && e.vy < 0 && !e.balzo) expect(p.sale || e.sale === true || p.fermo >= 19, `salto senza motivo al tick ${t}`).toBe(true);
+        expect(e.balzo === true, 'in Omaggio non ci sono bordini da scavalcare, e il muro non si scavalca').toBe(false);
+      });
+    }
+    // incastrato (fermo da 20 tick): salta
+    const q = playing(livello('Omaggio'));
+    sveglia(q);
+    q.player.invuln = 1e9;
+    run(q, 200);
+    const e = q.enemies.find((x) => x.grounded)!;
+    e.fermo = 20;
+    e.sale = false;
+    step(q, NO_INPUT);
+    expect(e.vy).toBeLessThan(0);
+  });
+
+  it('SSR-CUBO-05: arrabbiato scavalca e risale più spesso; è il mostro più mansueto', () => {
+    // frazione degli urti contro un bordino che finisce in uno scavalco (non dipende dalla velocità)
+    const conta = (arrabbiati: boolean): number => {
+      let balzi = 0;
+      let girate = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        const q = playing(livello('Scaffali'), seed);
+        sveglia(q);
+        q.player.invuln = 1e9;
+        for (const x of q.enemies) x.angry = arrabbiati;
+        for (let t = 0; t < 600; t++) {
+          const prima = q.enemies.map((x) => [x.balzo === true, x.facing, x.grounded] as const);
+          step(q, NO_INPUT);
+          q.enemies.forEach((x, i) => {
+            if (!prima[i]![0] && x.balzo) balzi++;
+            else if (prima[i]![2] && x.grounded && x.facing !== prima[i]![1]) girate++;
+          });
+        }
+      }
+      return balzi / Math.max(1, balzi + girate);
+    };
+    const [furia, calma] = [conta(true), conta(false)];
+    expect(furia, `arrabbiato ${furia.toFixed(2)} contro calmo ${calma.toFixed(2)}`).toBeGreaterThan(calma * 1.4);
+    expect(Math.min(...ENEMY_KINDS.map((k) => DANGER[k]))).toBe(DANGER.cubo);
+    expect(ENEMY_SPEC.cubo.angrySpeed).toBeGreaterThan(ENEMY_SPEC.cubo.speed);
+    expect(UNLOCK.cubo).toBeGreaterThan(100 - 2); // nella casuale non compare
   });
 });
 

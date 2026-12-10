@@ -191,6 +191,8 @@ export interface Enemy extends Body {
   sale?: boolean;
   /** Quadrotto: tick consecutivi senza spostarsi in orizzontale (incastrato). */
   fermo?: number;
+  /** Quadrotto: sta saltando in avanti per scavalcare un bordino; in volo non si gira. */
+  balzo?: boolean;
 }
 
 export interface Trapped {
