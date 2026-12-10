@@ -17,6 +17,8 @@ export const DANGER: Readonly<Record<EnemyKind, number>> = {
   ghost: 2.4,
   /** Poco pericoloso da solo, ma se sfugge si raddoppia. */
   popper: 1.7,
+  /** Il più mansueto: non salta e non insegue sui ripiani più alti. */
+  cubo: 0.8,
 };
 
 /**

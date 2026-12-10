@@ -36,6 +36,7 @@ const SPRITE_OF: Readonly<Record<EnemyKind, readonly [SpriteName, SpriteName]>> 
   bouncer: ['bouncer', 'bouncer'],
   ghost: ['ghost', 'ghost'],
   popper: ['popper', 'popper'],
+  cubo: ['cubo', 'cubo2'],
 };
 
 const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
@@ -46,6 +47,7 @@ const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
   bouncer: '255,120,220',
   ghost: '230,240,255',
   popper: '255,240,170',
+  cubo: '127,200,255',
 };
 
 /** Un testo disegnato: riquadro occupato, per i test di impaginazione (SSR-FONT). */
@@ -603,11 +605,13 @@ export class Renderer {
     const cols = 2;
     for (let i = 0; i < n; i++) {
       const x = 12 + (i % cols) * 118;
-      const y = HUD_H + 30 + Math.floor(i / cols) * 12;
+      // righe fitte quanto serve per stare sopra la didascalia, al massimo 12 px
+      const passo = Math.min(12, Math.floor(150 / Math.ceil(n / cols)));
+      const y = HUD_H + 30 + Math.floor(i / cols) * passo;
       const on = i === s.dev.cursor;
       if (on) {
         g.fillStyle = 'rgba(138,214,58,0.25)';
-        g.fillRect(x - 3, y - 5, 114, 11);
+        g.fillRect(x - 3, y - 5, 114, Math.min(11, passo - 1));
       }
       this.text(fitText(`${String(i + 1).padStart(2, ' ')} ${selectLabel(s, i)}`, 110, 1), x, y, 1, on ? '#ffd23f' : '#cfe0ff', 'left');
     }

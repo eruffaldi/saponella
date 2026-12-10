@@ -7,7 +7,7 @@ import type { PowerKind } from '../game/types';
 
 export const SPRITE_NAMES = [
   'frog', 'frog2', 'walker', 'walker2', 'flier', 'flier2', 'hopper', 'storm',
-  'spitter', 'bouncer', 'ghost', 'seme', 'popper',
+  'spitter', 'bouncer', 'ghost', 'seme', 'popper', 'cubo', 'cubo2',
   'mela', 'stella', 'diamante',
   'scarpe', 'caramella', 'clessidra', 'bomba', 'cuore', 'scudo',
 ] as const;
@@ -36,6 +36,12 @@ const FROG_TOP = [
 const WALKER_TOP = [
   '.......s', '......ss', '.......s', '..kkkkkk', '.kyyyyyy', '.kgggggg', '.kgwwwgg', '.kgwwwgg',
   '.kgggggg', '.kgkkkkk', '.kgggggg', '..kkkkkk',
+] as const;
+
+/** Quadrotto: scatola a molla con la chiave sul dorso, occhi grandi e bocca larga. */
+const CUBO_TOP = [
+  '...kk...', '..kssk.k', '...kk..k', '.kkkkkkk', '.kgggggg', '.kgggggg', '.kgwwwgg', '.kgwwwgg',
+  '.kgwwwgg', '.kgggggg', '.kgggrrr', '.kgggggg', '.kkkkkkk',
 ] as const;
 
 const FLIER_BOTTOM = ['...kgggg', '....kggg', '.....kgk', '......k.', B, B] as const;
@@ -93,6 +99,8 @@ export const SPRITES: Readonly<Record<SpriteName, readonly string[]>> = {
   frog2: [...FROG_TOP, '..kgk...', '..kggk..', '..kkkk..'],
   walker: [...WALKER_TOP, '...k.k..', '..kk.kk.', B, B],
   walker2: [...WALKER_TOP, '....k.k.', '...kk.kk', B, B],
+  cubo: [...CUBO_TOP, '...k.k..', '..kk.kk.', B],
+  cubo2: [...CUBO_TOP, '....k.k.', '...kk.kk', B],
   flier: [
     B, '......kk', 'k....kgg', 'kk..kggg', 'kwwkgggg', 'kwwkgwwg', 'kwwkgwwg', '.kwkgggg',
     '..kkgggg', '...kgggg', ...FLIER_BOTTOM,
@@ -131,6 +139,7 @@ export const FROG2_BODY = '#4fa8ff';
 export const BODY: Readonly<Record<SpriteName, string>> = {
   frog: '#3fbf4f', frog2: '#3fbf4f',
   walker: '#ff8c2b', walker2: '#ff8c2b',
+  cubo: '#7fc8ff', cubo2: '#7fc8ff',
   flier: '#b67cff', flier2: '#b67cff',
   hopper: '#3fa7ff',
   storm: '#454a6e',
@@ -167,6 +176,8 @@ export const EYES: Readonly<Partial<Record<SpriteName, Eyes>>> = {
   frog2: { y: 2, w: 2, h: 2, right: [5, 11], left: [3, 9] },
   walker: { y: 6, w: 1, h: 2, right: [5, 12], left: [3, 10] },
   walker2: { y: 6, w: 1, h: 2, right: [5, 12], left: [3, 10] },
+  cubo: { y: 7, w: 2, h: 2, right: [4, 11], left: [3, 10] },
+  cubo2: { y: 7, w: 2, h: 2, right: [4, 11], left: [3, 10] },
   flier: { y: 5, w: 1, h: 2, right: [6, 10], left: [5, 9] },
   flier2: { y: 5, w: 1, h: 2, right: [6, 10], left: [5, 9] },
   hopper: { y: 6, w: 1, h: 2, right: [4, 12], left: [3, 11] },

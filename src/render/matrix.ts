@@ -44,6 +44,7 @@ export const ENEMY_ART: Readonly<Record<EnemyKind, readonly [string, string]>> =
   bouncer: ['()', '()'],
   ghost: ['°°', '~~'],
   popper: ['@@', '""'],
+  cubo: ['[]', 'LL'],
 };
 
 export const PLAYER_ART: readonly [string, string] = ['oo', '/\\'];

@@ -9,7 +9,7 @@ import { LEVELS, LevelError, blockAt, parseLevel, parseRooms, solidAt, type Leve
 import { SCHEMI } from '../game/schemi';
 import { PALESTRA } from '../game/palestra';
 import type { ParsedLevel } from '../game/types';
-import { CAMPAGNA, CAMPAGNA_ENTRIES, NIGHT_DIFFICULTY, difficulty, difficultyOf } from '../game/campaign';
+import { CAMPAGNA, CAMPAGNA_ENTRIES, DANGER, NIGHT_DIFFICULTY, difficulty, difficultyOf } from '../game/campaign';
 import { graph, pockets } from '../game/reach';
 import { JUMP_ROWS, jumpReach, unreachable } from '../game/reach';
 import { ALPHABET, FAMILIES, LETTERS, UNLOCK, enemyCount, generate } from '../game/generator';
@@ -701,7 +701,7 @@ describe('Raggiungibilità', () => {
     const roofed = ledge.slice();
     put(roofed, 21, 17, 22); // tetto 3 righe sopra: fra l'apice del salto e la sporgenza
     const blocked = (grid: string[]): boolean =>
-      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false })
+      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false })
         .some((sp) => sp.row === 22 && sp.col === 19);
     expect(blocked(ledge)).toBe(false); // senza tetto ci si arriva con un salto
     expect(blocked(roofed)).toBe(true); // con il tetto la discesa si fermerebbe sul tetto
@@ -1027,9 +1027,9 @@ describe('Salto sulle bolle', () => {
 // ------------------------------------------------------------ schemi disegnati a mano
 
 describe('Schemi', () => {
-  it('SSR-SCH-01: venti schemi con nomi distinti e struttura valida', () => {
-    expect(SCHEMI).toHaveLength(20);
-    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(20);
+  it('SSR-SCH-01: ventuno schemi con nomi distinti e struttura valida', () => {
+    expect(SCHEMI).toHaveLength(21);
+    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(21);
     for (const def of SCHEMI) {
       const lv = parseLevel(def);
       expect(lv.grid).toHaveLength(ROWS);
@@ -1042,7 +1042,8 @@ describe('Schemi', () => {
       }
       // nemici contati su tutte le stanze dello schema
       const nemici = parseRooms(def).reduce((n, r) => n + r.enemies.length, 0);
-      expect(nemici, def.name).toBeGreaterThanOrEqual(4);
+      // almeno tre: l'omaggio d'apertura ne ha tre per scelta (DEC-81), gli altri di più
+      expect(nemici, def.name).toBeGreaterThanOrEqual(3);
     }
   });
 
@@ -1907,7 +1908,8 @@ describe('Campagna', () => {
     const base = parseLevel(CAMPAGNA[0]!);
     const piuNemici: ParsedLevel = { ...base, enemies: [...base.enemies, { kind: 'ghost', col: 4, row: 4 }] };
     expect(difficulty(piuNemici)).toBeGreaterThan(difficulty(base));
-    const soloCamminatori: ParsedLevel = { ...base, enemies: base.enemies.map((e) => ({ ...e, kind: 'walker' as const })) };
+    const mansueto = [...ENEMY_KINDS].sort((a, b) => DANGER[a] - DANGER[b])[0]!;
+    const soloCamminatori: ParsedLevel = { ...base, enemies: base.enemies.map((e) => ({ ...e, kind: mansueto })) };
     expect(difficulty(soloCamminatori)).toBeLessThanOrEqual(difficulty(base));
     // a parità di nemici, togliendo piattaforme restano meno posti dove stare: schema più duro
     const menoAppigli: ParsedLevel = {

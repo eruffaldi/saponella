@@ -41,6 +41,8 @@ export const ENEMY_SPEC: Readonly<Record<EnemyKind, EnemySpec>> = {
   bouncer: { speed: 12, angrySpeed: 20, item: 'stella', value: 1200, flies: false },
   ghost: { speed: 8, angrySpeed: 14, item: 'diamante', value: 1500, flies: true },
   popper: { speed: 12, angrySpeed: 20, item: 'stella', value: 900, flies: false },
+  // il Quadrotto è il mostro dell'omaggio d'apertura: lento, non salta mai (SR-CUBO)
+  cubo: { speed: 10, angrySpeed: 18, item: 'mela', value: 500, flies: false },
 };
 
 /** Punti per nemico in una catena di k nemici: 1000·2^(k-1), max 64000 (SSR-BUB-04). */
@@ -209,7 +211,8 @@ export function loadLevel(s: GameState, idx: number): void {
 function spawnEnemies(s: GameState, level: ParsedLevel): Enemy[] {
   return level.enemies.map((sp) => {
     const e = makeEnemy(s, sp.kind, sp.col * TILE, sp.row * TILE, startsAngry(s));
-    e.y = Math.max(TOP_Y, e.y - 3 * TILE);
+    // di solito si scende di tre righe; negli schemi 'dall'alto' si cade dal soffitto
+    e.y = level.dallAlto ? TOP_Y : Math.max(TOP_Y, e.y - 3 * TILE);
     e.vy = 0;
     e.asleep = T.SETTLE;
     return e;
@@ -832,6 +835,19 @@ function flip(f: Facing): Facing {
 }
 
 /** Vero se davanti ai piedi non c'è appoggio. */
+/**
+ * Riga di un ripiano raggiungibile saltando sopra il nemico (da 2 a 5 righe più su, come per il
+ * giocatore), o null se sopra non c'è nulla a portata.
+ */
+function ripianoSopra(grid: readonly string[], e: Enemy): number | null {
+  const piedi = Math.floor((e.y + ENT) / TILE);
+  const c0 = Math.floor(e.x / TILE);
+  for (let r = piedi - 2; r >= Math.max(1, piedi - 5); r--) {
+    for (let c = c0; c <= c0 + 1; c++) if (solidAt(grid, c, r)) return r;
+  }
+  return null;
+}
+
 function edgeAhead(grid: readonly string[], e: Enemy): boolean {
   const row = Math.floor((e.y + ENT) / TILE);
   const aheadX = e.facing > 0 ? e.x + ENT + SUB : e.x - SUB;
@@ -895,6 +911,35 @@ function updateEnemy(s: GameState, e: Enemy): void {
       }
       e.vx = e.facing * spd;
       if (moveBody(e, grid)) e.facing = e.facing === 1 ? -1 : 1;
+      break;
+    }
+    case 'cubo': {
+      // Quadrotto (SR-CUBO), il camminatore dell'omaggio: va avanti e indietro e cicla lo schema.
+      // Scendendo si lascia cadere dai bordi; arrivato al pavimento si gira verso l'alto e risale
+      // saltando di ripiano in ripiano; in cima ricomincia a scendere. Se resta incastrato, salta.
+      // Da arrabbiato (berserk) è più veloce e salta più spesso.
+      if (e.timer > 0) e.timer -= 1;
+      if (e.grounded) {
+        const piedi = Math.floor((e.y + ENT) / TILE);
+        if (piedi >= ROWS - 1) e.sale = true; // sul pavimento: si risale
+        const sopra = ripianoSopra(grid, e);
+        if (e.sale && sopra === null) e.sale = false; // in cima: si riscende
+        if (e.sale && sopra !== null && randInt(s, e.angry ? 12 : 30) === 0) {
+          e.vy = JUMP_V;
+        } else if (e.timer === 0 && edgeAhead(grid, e)) {
+          // salendo non si butta giù dai bordi; scendendo sì, quasi sempre
+          if (e.sale || randInt(s, 4) === 0) e.facing = flip(e.facing);
+          e.timer = 12;
+        }
+        if ((e.fermo ?? 0) >= 20) {
+          e.vy = JUMP_V; // incastrato: salta
+          e.fermo = 0;
+        }
+      }
+      const x0 = e.x;
+      e.vx = e.facing * spd;
+      if (moveBody(e, grid)) e.facing = flip(e.facing);
+      e.fermo = e.x === x0 ? (e.fermo ?? 0) + 1 : 0;
       break;
     }
     case 'hopper': {

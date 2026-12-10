@@ -107,7 +107,7 @@ export const T = {
   SETTLE: 150,
 } as const;
 
-export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper'] as const;
+export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper', 'cubo'] as const;
 export type EnemyKind = (typeof ENEMY_KINDS)[number];
 
 export const ITEM_KINDS = ['mela', 'stella', 'diamante'] as const;
@@ -187,6 +187,10 @@ export interface Enemy extends Body {
   stun: number;
   /** Fase d'ingresso: scende in posizione e resta inerte, catturabile ma innocuo. */
   asleep: number;
+  /** Quadrotto: sta risalendo lo schema verso l'alto (SR-CUBO). */
+  sale?: boolean;
+  /** Quadrotto: tick consecutivi senza spostarsi in orizzontale (incastrato). */
+  fermo?: number;
 }
 
 export interface Trapped {
@@ -278,6 +282,8 @@ export interface ParsedLevel {
   palestra: boolean;
   /** Notte: solo presentazione, la simulazione non ne tiene conto (SR-NIGHT). */
   notte: boolean;
+  /** I nemici entrano cadendo dal soffitto sopra il loro posto, come nel primo quadro del genere. */
+  dallAlto: boolean;
   /** ROWS stringhe di COLS caratteri: '#' pieno, '.' vuoto. */
   grid: string[];
   player: Spawn;

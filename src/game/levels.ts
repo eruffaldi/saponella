@@ -8,6 +8,7 @@ import { COLS, ROWS, type Door, type EnemyKind, type ParsedLevel, type Spawn, ty
  *   ':' decoro (non solido, disegnato attenuato: completa le forme delle lettere)
  *   'a' Molla (camminatore)   'b' Svolazzo (volante)   'c' Saltarello (saltatore)
  *   'd' Spruzzo (sputa semi)  'e' Gommolo (rimbalza)   'f' Spettro (a tratti incorporeo)
+ *   'g' Chicco (si raddoppia) 'h' Quadrotto (cammina e basta, non salta)
  * Vincoli verificati dai test (SSR-LVL-01..03): 26 righe, 28 caratteri, varchi di soffitto e
  * pavimento allineati per il wrap verticale, un solo 'P', spawn su celle libere.
  */
@@ -27,6 +28,8 @@ export interface LevelDef {
   readonly palestra?: boolean;
   /** Schema notturno: buio, con luce attorno al giocatore e alle bolle (SR-NIGHT). */
   readonly notte?: boolean;
+  /** I nemici entrano cadendo dal soffitto sopra il loro posto (SR-CUBO). */
+  readonly dallAlto?: boolean;
 }
 
 /** Stanza aggiuntiva di uno schema multi-stanza. */
@@ -212,7 +215,7 @@ export const LEVELS: readonly LevelDef[] = [
 
 /** Carattere di spawn per ogni tipo di nemico (esaustivo). */
 export const KIND_MARK: Readonly<Record<EnemyKind, string>> = {
-  walker: 'a', flier: 'b', hopper: 'c', spitter: 'd', bouncer: 'e', ghost: 'f', popper: 'g',
+  walker: 'a', flier: 'b', hopper: 'c', spitter: 'd', bouncer: 'e', ghost: 'f', popper: 'g', cubo: 'h',
 };
 const MARKS: Readonly<Record<string, EnemyKind>> = Object.fromEntries(
   Object.entries(KIND_MARK).map(([k, m]) => [m, k as EnemyKind]),
@@ -271,6 +274,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     doors,
     palestra: def.palestra ?? false,
     notte: def.notte ?? false,
+    dallAlto: def.dallAlto ?? false,
   };
 }
 
