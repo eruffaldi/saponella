@@ -20,7 +20,7 @@ import {
   NO_INPUT, POWER_SPEC, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
-  CENTER_X, COLS, ENT, TOP_Y, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
+  CENTER_X, COLS, ENT, TOP_Y, GRAVITY, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
 } from '../game/types';
@@ -3589,6 +3589,87 @@ describe('Riva', () => {
     }
     expect(drips(punti, 77)).toEqual(drips(punti, 77)); // deterministiche
     }
+  });
+
+  it('SSR-RIVA-05: nell\'atto dell\'acqua niente Gommolo né Spettro; lo Spruzzo debutta nell\'ultimo schema', () => {
+    const a = atto2();
+    for (const d of a) {
+      const tipi = parseRooms(d).flatMap((lv) => lv.enemies.map((e) => e.kind));
+      expect(tipi, d.name).not.toContain('bouncer');
+      expect(tipi, d.name).not.toContain('ghost');
+    }
+    const primo = CAMPAGNA.findIndex((d) => parseRooms(d).some((lv) => lv.enemies.some((e) => e.kind === 'spitter')));
+    expect(CAMPAGNA[primo]!.name).toBe(a[a.length - 1]!.name);
+    expect(a[a.length - 1]!.name).toBe('Torri di sapone');
+  });
+
+  it('SSR-RIVA-06: nelle vasche i pesciolini restano chiusi, ma escono se la rana sta più in alto', () => {
+    // dentro la vasca: tra i bordini, sopra il fondo
+    const lv = parseLevel(livelloDef('Torri di sapone'));
+    const dentro = (e: { x: number; y: number }): boolean => {
+      const c = Math.floor((e.x + ENT / 2) / TILE);
+      const r = Math.floor((e.y + ENT - 1) / TILE);
+      if (r < 12 || r > 18) return false;
+      let sx = c;
+      while (sx > 0 && lv.grid[r]?.charAt(sx) !== 'B') sx--;
+      let dx = c;
+      while (dx < COLS - 1 && lv.grid[r]?.charAt(dx) !== 'B') dx++;
+      return lv.grid[r]?.charAt(sx) === 'B' && lv.grid[r]?.charAt(dx) === 'B' && dx - sx <= 6;
+    };
+    const fuori = (inAlto: boolean): number => {
+      let usciti = 0;
+      for (let seed = 1; seed <= 6; seed++) {
+        const s = playing(livello('Torri di sapone'), seed);
+        sveglia(s);
+        s.enemies = s.enemies.filter((e) => e.kind === 'hopper');
+        expect(s.enemies.every(dentro)).toBe(true);
+        for (let t = 0; t < 60 * 20; t++) {
+          // la rana ferma: in basso sul pavimento, oppure in cima sopra le vasche
+          s.player.x = 14 * TILE;
+          s.player.y = inAlto ? 5 * TILE : (ROWS - 3) * TILE;
+          s.player.vy = 0;
+          s.player.invuln = 2;
+          s.levelTick = 0;
+          step(s, NO_INPUT);
+        }
+        usciti += s.enemies.filter((e) => !dentro(e)).length;
+      }
+      return usciti;
+    };
+    expect(fuori(false)).toBe(0);
+    // dall'alto ne esce qualcuno, ma non la maggior parte: "quasi" non riescono
+    const n = fuori(true);
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThan(6 * 4 / 2);
+  });
+
+  it('SSR-RIVA-07: il Saltarello tenta il salto grande solo con la rana quasi sopra, e non sempre', () => {
+    const salti = (dx: number): { grandi: number; piccoli: number } => {
+      let grandi = 0;
+      let piccoli = 0;
+      for (let seed = 1; seed <= 30; seed++) {
+        const s = playing(livello('Torri di sapone'), seed);
+        sveglia(s);
+        const e = s.enemies.find((x) => x.kind === 'hopper')!;
+        s.enemies = [e];
+        for (let t = 0; t < 200; t++) {
+          s.player.x = e.x + dx;
+          s.player.y = e.y - 5 * TILE;
+          s.player.vy = 0;
+          s.player.invuln = 2;
+          s.levelTick = 0;
+          const g = e.grounded;
+          step(s, NO_INPUT);
+          if (g && e.vy === JUMP_V + GRAVITY) grandi++;
+          else if (g && e.vy === HOP_V + GRAVITY) piccoli++;
+        }
+      }
+      return { grandi, piccoli };
+    };
+    const sopra = salti(0);
+    expect(sopra.grandi).toBeGreaterThan(0);
+    expect(sopra.piccoli).toBeGreaterThan(sopra.grandi); // non sempre
+    expect(salti(4 * TILE).grandi).toBe(0); // più in alto ma di lato: saltello normale
   });
 
   it('SSR-RIVA-04: nei temi d\'acqua i mostri cambiano veste, non comportamento; è solo grafica', () => {

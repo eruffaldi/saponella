@@ -827,6 +827,9 @@ function shieldSweep(s: GameState, p: Player): void {
 
 // ---------------------------------------------------------------- nemici
 
+/** Distanza orizzontale entro cui il Saltarello considera il giocatore "sopra di sé". */
+const SOPRA_DX = 2 * TILE;
+
 function towardPlayer(p: Player, e: Enemy): Facing {
   return p.x >= e.x ? 1 : -1;
 }
@@ -972,7 +975,10 @@ function updateEnemy(s: GameState, e: Enemy): void {
           e.timer -= 1;
         } else {
           if (alive) e.facing = towardPlayer(p, e);
-          e.vy = alive && p.y < e.y - 16 * SUB ? JUMP_V : HOP_V;
+          // col giocatore più in alto e quasi sopra di lui, ogni tanto (non sempre) tenta il salto
+          // grande: nelle vasche di Torri di sapone così i pesciolini quasi non escono (SR-RIVA)
+          const sopra = alive && p.y < e.y - 16 * SUB && Math.abs(p.x - e.x) <= SOPRA_DX;
+          e.vy = sopra && randInt(s, e.angry ? 2 : 3) === 0 ? JUMP_V : HOP_V;
           e.vx = e.facing * spd;
           e.timer = e.angry ? 20 : 45;
         }
