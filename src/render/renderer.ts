@@ -8,6 +8,7 @@ import { isOut, players, selectCount, selectLabel } from '../game/sim';
 import { curtain, devPanelLines, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
 import { grassBlades } from './grass';
+import { dripSpots, drips, type DripSpot } from './drips';
 import { bestScale, drawPixelText, fitText, measure, textBox, type Align } from './pixelfont';
 
 export const VIEW_W = 256;
@@ -15,7 +16,7 @@ export const VIEW_H = 224;
 export const HUD_H = 16;
 export const SCALE = 3;
 
-interface Theme {
+export interface Theme {
   bg1: string;
   bg2: string;
   block: string;
@@ -23,15 +24,74 @@ interface Theme {
   lo: string;
   /** Tema erba (SR-ERBA): i ripiani sono zolle di terra con i fili d'erba sopra, di questi due verdi. */
   erba?: readonly [string, string];
+  /** Riva (SR-RIVA): pietra bagnata, con velo d'acqua sopra e gocce che cadono dal bordo inferiore. */
+  bagnato?: boolean;
+  /** Fasce orizzontali (righe fino a `fino` compresa) con un aspetto diverso: la discesa nell'acqua. */
+  fasce?: readonly Fascia[];
+  /** Mostri vestiti d'acqua: pesciolino, libellula, gocce al posto dei semi. */
+  acquatico?: boolean;
 }
+
+interface Fascia {
+  fino: number;
+  block: string;
+  hi: string;
+  lo: string;
+  erba?: readonly [string, string];
+  bagnato?: boolean;
+}
+
+/** L'aspetto dei ripiani a una data riga dello schema. */
+export function fasciaDi(theme: Theme, row: number): Fascia {
+  const f = theme.fasce?.find((x) => row <= x.fino);
+  if (f) return f;
+  return {
+    fino: Infinity, block: theme.block, hi: theme.hi, lo: theme.lo,
+    ...(theme.erba ? { erba: theme.erba } : {}), ...(theme.bagnato ? { bagnato: true } : {}),
+  };
+}
+
+const SUOLO = { block: '#8a5a32', hi: '#c08850', lo: '#4e3018' } as const;
+const MUSCHIO = { block: '#6f8a6a', hi: '#a7c49a', lo: '#3a5042' } as const;
+const PIETRA = { block: '#5f8494', hi: '#a8d0dc', lo: '#2e4a58' } as const;
+const ERBA: readonly [string, string] = ['#7fdc4a', '#4fae3a'];
+/** Velo d'acqua e gocce. */
+const ACQUA = { velo: '#7fd0e0', luce: '#e0fbff', goccia: '#9fe8ff' } as const;
 const THEMES: readonly Theme[] = [
   { bg1: '#10183a', bg2: '#2a1046', block: '#ff7ab6', hi: '#ffc2de', lo: '#a3326e' },
   { bg1: '#07262a', bg2: '#0a1636', block: '#5fe0c0', hi: '#c0fff0', lo: '#1f8a74' },
   { bg1: '#2a180a', bg2: '#1a0c28', block: '#ffb347', hi: '#ffe0a8', lo: '#b0621a' },
   { bg1: '#12122a', bg2: '#2a0e1e', block: '#9aa4ff', hi: '#dde0ff', lo: '#4a52b0' },
   // 4: erba, il primo tratto della discesa nell'acquitrino: prato verde, zolle di terra, niente rosa
-  { bg1: '#2c5a36', bg2: '#163a26', block: '#8a5a32', hi: '#c08850', lo: '#4e3018', erba: ['#7fdc4a', '#4fae3a'] },
+  { bg1: '#2c5a36', bg2: '#163a26', ...SUOLO, erba: ERBA },
+  // 5: la riva, primo schema dell'acqua: dall'erba in alto alla pietra bagnata in basso (SR-RIVA)
+  {
+    bg1: '#2c5a36', bg2: '#0d3a4a', ...PIETRA, bagnato: true, acquatico: true,
+    fasce: [
+      { fino: 8, ...SUOLO, erba: ERBA },
+      { fino: 13, ...MUSCHIO, erba: ['#5fae4a', '#3f8a3a'], bagnato: true },
+      { fino: 99, ...PIETRA, bagnato: true },
+    ],
+  },
+  // 6: lo stagno basso, il resto del gruppo dell'acqua: pietra bagnata ovunque
+  { bg1: '#0f4a52', bg2: '#08243a', ...PIETRA, bagnato: true, acquatico: true },
 ];
+
+/** Sprite dei mostri: nei temi d'acqua alcuni cambiano veste, non comportamento (SR-RIVA). */
+const SPRITE_ACQUA: Partial<Record<EnemyKind, readonly [SpriteName, SpriteName]>> = {
+  hopper: ['pesce', 'pesce'],
+  flier: ['libellula', 'libellula2'],
+};
+
+/** Il tema di indice dato (gli indici oltre la lista ricominciano da capo). */
+export function temaDi(i: number): Theme {
+  return THEMES[i % THEMES.length] ?? THEMES[0]!;
+}
+
+export function spriteOf(kind: EnemyKind, themeIndex: number): readonly [SpriteName, SpriteName] {
+  const t = THEMES[themeIndex % THEMES.length];
+  return (t?.acquatico ? SPRITE_ACQUA[kind] : undefined) ?? SPRITE_OF[kind];
+}
 
 const SPRITE_OF: Readonly<Record<EnemyKind, readonly [SpriteName, SpriteName]>> = {
   walker: ['walker', 'walker2'],
@@ -188,14 +248,21 @@ export class Renderer {
           const y = r * TILE_PX;
           // i bordini ('B') hanno lo stesso aspetto dei ripiani: lo schema si legge uniforme, come nel
           // genere; la differenza (il bordino ferma di lato) si scopre giocando (DEC-83)
-          g.fillStyle = theme.lo;
+          const f = fasciaDi(theme, r);
+          g.fillStyle = f.lo;
           g.fillRect(x, y, TILE_PX, TILE_PX);
-          g.fillStyle = theme.hi;
+          g.fillStyle = f.hi;
           g.fillRect(x, y, TILE_PX - 1, TILE_PX - 1);
-          g.fillStyle = theme.block;
+          g.fillStyle = f.block;
           g.fillRect(x + 1, y + 1, TILE_PX - 2, TILE_PX - 2);
-          g.fillStyle = theme.hi;
+          g.fillStyle = f.hi;
           g.fillRect(x + 2, y + 2, 2, 1);
+          // pietra bagnata: velo d'acqua sul lato in vista (fuori dai muri laterali)
+          const sopra = s.level.grid[r - 1]?.charAt(col);
+          if (f.bagnato && !f.erba && r > 0 && col >= 2 && col < COLS - 2 && sopra !== '#' && sopra !== 'B') {
+            g.fillStyle = ACQUA.velo;
+            g.fillRect(x, y, TILE_PX, 1);
+          }
         }
       });
     }
@@ -242,7 +309,7 @@ export class Renderer {
     let alpha = 0.18;
     if (b.trapped) {
       const t = b.trapped;
-      const sp = SPRITE_OF[t.kind][(tick >> 4) & 1] ?? 'walker';
+      const sp = spriteOf(t.kind, this.tema)[(tick >> 4) & 1] ?? 'walker';
       this.drawSprite(sp, t.angry ? ANGRY_BODY : BODY[sp], x, y, 0);
       tint = BUBBLE_TINT[t.kind];
       alpha = 0.32;
@@ -289,13 +356,15 @@ export class Renderer {
   private grass(s: GameState): void {
     const g = this.ctx;
     const theme = THEMES[s.level.theme % THEMES.length];
-    if (!g || !theme?.erba) return;
+    if (!g || !theme || !(theme.erba || theme.fasce?.some((f) => f.erba))) return;
     const corpi = [...players(s).filter((p) => !isOut(p) && p.dead === 0), ...s.enemies];
-    const fili = grassBlades(s.level.grid, s.tick, corpi);
+    const fili = grassBlades(s.level.grid, s.tick, corpi).filter((f) => fasciaDi(theme, f.y / TILE_PX).erba);
     for (const tono of [0, 1] as const) {
-      g.fillStyle = theme.erba[tono];
+      let colore = '';
       for (const f of fili) {
         if (f.tono !== tono) continue;
+        const c = fasciaDi(theme, f.y / TILE_PX).erba?.[tono] ?? ERBA[tono];
+        if (c !== colore) g.fillStyle = colore = c;
         const base = HUD_H + f.y;
         // fusto dritto, poi la punta spostata dal vento o dal passaggio
         if (f.h > 1) g.fillRect(f.x, base - f.h + 1, 1, f.h - 1);
@@ -304,6 +373,47 @@ export class Renderer {
       }
     }
   }
+
+  /** Gocce dai bordi inferiori dei ripiani bagnati e luccichio sul velo d'acqua (SR-RIVA). */
+  private wet(s: GameState): void {
+    const g = this.ctx;
+    const theme = THEMES[s.level.theme % THEMES.length];
+    if (!g || !theme?.bagnato) return;
+    const key = s.level.grid.join('');
+    if (this.dripKey !== key) {
+      this.dripKey = key;
+      // le gocce cadono solo dai ripiani delle fasce bagnate
+      this.dripCache = dripSpots(s.level.grid).filter((d) => fasciaDi(theme, d.from / TILE_PX - 1).bagnato);
+    }
+    g.fillStyle = ACQUA.goccia;
+    for (const d of drips(this.dripCache, s.tick)) {
+      const y = HUD_H + d.y;
+      if (d.phase === 'forma') g.fillRect(d.x, y, 1, d.size);
+      else if (d.phase === 'cade') g.fillRect(d.x, y - 1, 1, 2);
+      else {
+        g.fillRect(d.x - d.size, y - d.size, 1, 1);
+        g.fillRect(d.x + d.size, y - d.size, 1, 1);
+      }
+    }
+    // un riflesso che scorre lento sul velo dei ripiani bagnati
+    g.fillStyle = ACQUA.luce;
+    const grid = s.level.grid;
+    for (let r = 1; r < grid.length; r++) {
+      const f = fasciaDi(theme, r);
+      if (!f.bagnato || f.erba) continue;
+      const riga = grid[r] ?? '';
+      for (let col = 2; col < COLS - 2; col++) {
+        const c = riga.charAt(col);
+        const su = grid[r - 1]?.charAt(col);
+        if ((c !== '#' && c !== 'B') || su === '#' || su === 'B') continue;
+        const k = (s.tick >> 2) + col * 5 + r * 11;
+        if (k % 24 < 2) g.fillRect(col * TILE_PX + (k % 8), HUD_H + r * TILE_PX, 2, 1);
+      }
+    }
+  }
+
+  private dripKey = '';
+  private dripCache: DripSpot[] = [];
 
   /** Un pannello opaco nasconde le scritte che ha sotto: nel registro non contano più. */
   private cover(x: number, y: number, w: number, h: number): void {
@@ -351,7 +461,11 @@ export class Renderer {
     }
   }
 
+  /** Tema dello schema in corso, per le vesti dei mostri nelle bolle. */
+  private tema = 0;
+
   draw(s: GameState, paused: boolean): void {
+    this.tema = s.level.theme;
     const g = this.ctx;
     if (!g) return;
     g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -359,6 +473,7 @@ export class Renderer {
     g.clearRect(0, 0, VIEW_W, VIEW_H);
     g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
     this.grass(s);
+    this.wet(s);
     this.doors(s);
 
     g.save();
@@ -386,7 +501,7 @@ export class Renderer {
       const frozen = s.freeze > 0;
       for (const e of s.enemies) {
         const moving = !frozen && (e.kind === 'flier' || !e.grounded || e.vx !== 0);
-        const sp = SPRITE_OF[e.kind][moving ? (s.tick >> 3) & 1 : 0] ?? 'walker';
+        const sp = spriteOf(e.kind, s.level.theme)[moving ? (s.tick >> 3) & 1 : 0] ?? 'walker';
         const thaw = frozen && s.freeze < 90 && (s.tick >> 3) & 1;
         const dazed = e.stun > 0 || e.knock > 0;
         const body = (frozen && !thaw) || dazed ? FROZEN_BODY : e.angry ? ANGRY_BODY : BODY[sp];
@@ -395,7 +510,8 @@ export class Renderer {
         g.globalAlpha = 1;
       }
       for (const sd of s.seeds) {
-        this.drawSprite('seme', BODY.seme, px(sd.x), px(sd.y) + HUD_H + Math.round(Math.sin(sd.age / 3)), 0);
+        const acqua = THEMES[s.level.theme % THEMES.length]?.acquatico === true;
+        this.drawSprite(acqua ? 'goccia' : 'seme', acqua ? BODY.goccia : BODY.seme, px(sd.x), px(sd.y) + HUD_H + Math.round(Math.sin(sd.age / 3)), 0);
       }
       this.water(s);
       for (const b of s.bubbles) this.bubble(b, s.tick);

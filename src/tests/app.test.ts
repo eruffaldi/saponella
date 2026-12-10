@@ -9,7 +9,7 @@ import { LEVELS, LevelError, blockAt, parseLevel, parseRooms, solidAt, type Leve
 import { SCHEMI } from '../game/schemi';
 import { PALESTRA } from '../game/palestra';
 import type { ParsedLevel } from '../game/types';
-import { CAMPAGNA, CAMPAGNA_ENTRIES, DANGER, NIGHT_DIFFICULTY, difficulty, difficultyOf } from '../game/campaign';
+import { CAMPAGNA, CAMPAGNA_ENTRIES, DANGER, NIGHT_DIFFICULTY, SENZA_ATTO, difficulty, difficultyOf } from '../game/campaign';
 import { graph, pockets } from '../game/reach';
 import { JUMP_ROWS, jumpReach, unreachable } from '../game/reach';
 import { ALPHABET, FAMILIES, LETTERS, UNLOCK, enemyCount, generate } from '../game/generator';
@@ -31,6 +31,8 @@ import {
 import { InputController } from '../input';
 import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
+import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
+import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
 import {
   ADVANCE, GLYPHS, GLYPH_H, GLYPH_W, bestScale, drawPixelText, fitText, measure, missingGlyphs, normalize, pixelSvg, runs, textBox,
 } from '../render/pixelfont';
@@ -702,7 +704,7 @@ describe('Raggiungibilità', () => {
     const roofed = ledge.slice();
     put(roofed, 21, 17, 22); // tetto 3 righe sopra: fra l'apice del salto e la sporgenza
     const blocked = (grid: string[]): boolean =>
-      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false })
+      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false, waterEvery: 540 })
         .some((sp) => sp.row === 22 && sp.col === 19);
     expect(blocked(ledge)).toBe(false); // senza tetto ci si arriva con un salto
     expect(blocked(roofed)).toBe(true); // con il tetto la discesa si fermerebbe sul tetto
@@ -1898,11 +1900,16 @@ describe('Campagna', () => {
     for (const d of [...LEVELS, ...SCHEMI]) expect(nomi).toContain(d.name);
   });
 
-  it('SSR-CAMP-02: è ordinata per difficoltà crescente', () => {
+  it('SSR-CAMP-02: è ordinata per atto della storia e, dentro l\'atto, per difficoltà crescente', () => {
     const punteggi = CAMPAGNA_ENTRIES.map((e) => e.score);
+    const atto = (i: number): number => CAMPAGNA[i]!.atto ?? SENZA_ATTO;
     for (let i = 1; i < punteggi.length; i++) {
-      expect(punteggi[i]!, `${CAMPAGNA[i]!.name} dopo ${CAMPAGNA[i - 1]!.name}`).toBeGreaterThanOrEqual(punteggi[i - 1]!);
+      const dove = `${CAMPAGNA[i]!.name} dopo ${CAMPAGNA[i - 1]!.name}`;
+      expect(atto(i), dove).toBeGreaterThanOrEqual(atto(i - 1));
+      if (atto(i) === atto(i - 1)) expect(punteggi[i]!, dove).toBeGreaterThanOrEqual(punteggi[i - 1]!);
     }
+    // i primi due atti, cinque schemi ciascuno, aprono la campagna
+    expect(CAMPAGNA.slice(0, 10).map((d) => d.atto)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
     // e la difficoltà misura davvero qualcosa: l'ultimo è ben più duro del primo
     expect(punteggi[punteggi.length - 1]!).toBeGreaterThan(punteggi[0]! * 2);
   });
@@ -3494,6 +3501,125 @@ describe('Erba', () => {
     expect(partita(4)).toBe(partita(0));
   });
 });
+
+// ------------------------------------------------------------ riva bagnata
+
+describe('Riva', () => {
+  const pieno = (g: readonly string[], c: number, r: number): boolean => ['#', 'B'].includes(g[r]?.charAt(c) ?? '');
+  const atto2 = (): LevelDef[] => CAMPAGNA.filter((d) => d.atto === 2);
+
+  it('SSR-RIVA-01: il secondo atto entra in acqua: si comincia dalla riva, poi lo stagno', () => {
+    const a = atto2();
+    expect(a).toHaveLength(5);
+    expect(a[0]!.name).toBe('Scale della riva');
+    expect(a[0]!.theme).toBe(5);
+    for (const d of a.slice(1)) expect(d.theme, d.name).toBe(6);
+    // primo schema: niente bolle d'acqua; dal secondo arrivano il doppio più spesso
+    expect(a[0]!.waterEvery).toBe(0);
+    for (const d of a.slice(1)) expect(d.waterEvery, d.name).toBe(WATER_EVERY / 2);
+    const s = playing(livello('Scale della riva'));
+    sveglia(s);
+    for (let t = 0; t < 60 * 60; t++) {
+      s.player.invuln = 2;
+      step(s, NO_INPUT);
+      expect(s.waterBubbles, `tick ${t}`).toHaveLength(0);
+    }
+    const z = playing(livello('Zigzag'));
+    sveglia(z);
+    let bolle = 0;
+    for (let t = 0; t < 60 * 30; t++) {
+      z.player.invuln = 2;
+      const n = z.waterBubbles.length;
+      step(z, NO_INPUT);
+      if (z.waterBubbles.length > n) bolle++;
+    }
+    expect(bolle).toBeGreaterThanOrEqual(5);
+  });
+
+  it('SSR-RIVA-02: nella riva i ripiani passano dall\'erba in alto alla pietra bagnata in basso', () => {
+    const lv = parseLevel(livelloDef('Scale della riva'));
+    const ripiani = [...new Set(lv.grid.flatMap((r, i) => (i > 0 && i < ROWS - 1 && r.slice(2, COLS - 2).includes('#') ? [i] : [])))];
+    const alto = fasciaDiTema(5, ripiani[0]!);
+    const basso = fasciaDiTema(5, ripiani[ripiani.length - 1]!);
+    expect(alto.erba).toBeDefined();
+    expect(alto.bagnato ?? false).toBe(false);
+    expect(basso.bagnato).toBe(true);
+    expect(basso.erba).toBeUndefined();
+    // in mezzo il muschio: un po' d'erba e già bagnato
+    const mezzo = ripiani.map((r) => fasciaDiTema(5, r)).find((f) => f.erba && f.bagnato);
+    expect(mezzo).toBeDefined();
+    // il tema dello stagno è bagnato ovunque, senz'erba
+    expect(fasciaDiTema(6, 3).bagnato).toBe(true);
+    expect(fasciaDiTema(6, 3).erba).toBeUndefined();
+  });
+
+  it('SSR-RIVA-03: le gocce si staccano dal bordo inferiore di un ripiano, cadono e schizzano sul primo appoggio', () => {
+    // Zigzag ha gradini sottili; Scaffali ha bordini alti due caselle: dentro un blocco non si gocciola
+    for (const nome of ['Zigzag', 'Scaffali']) {
+    const lv = parseLevel(livelloDef(nome));
+    const punti = dripSpots(lv.grid);
+    expect(punti.length).toBeGreaterThan(5);
+    for (const p of punti) {
+      const col = Math.floor(p.x / 8);
+      const r0 = p.from / 8 - 1;
+      expect(pieno(lv.grid, col, r0) && !pieno(lv.grid, col, r0 + 1), `sotto un ripiano @${col},${r0}`).toBe(true);
+      const r1 = p.to / 8;
+      expect(pieno(lv.grid, col, r1)).toBe(true);
+      for (let r = r0 + 1; r < r1; r++) expect(pieno(lv.grid, col, r)).toBe(false);
+      expect(col).toBeGreaterThanOrEqual(2);
+      expect(col).toBeLessThan(COLS - 2);
+    }
+    // ogni ciclo completo: si forma, cade sempre più in basso senza attraversare l'appoggio, schizza
+    for (const p of punti) {
+    const fasi: string[] = [];
+    let yPrima = -1;
+    for (let t = 0; t < p.period; t++) {
+      const d = drips([p], t - p.phase + p.period * 10)[0];
+      if (!d) continue;
+      if (fasi[fasi.length - 1] !== d.phase) fasi.push(d.phase);
+      if (d.phase === 'cade') {
+        expect(d.y).toBeGreaterThanOrEqual(yPrima);
+        expect(d.y).toBeLessThan(p.to);
+        yPrima = d.y;
+      }
+      if (d.phase === 'schizzo') expect(d.y).toBe(p.to);
+    }
+    expect(fasi.join(' ')).toContain('forma cade schizzo');
+    expect(p.period).toBeGreaterThanOrEqual(FORMA + cadutaTick(p.to - p.from) + SCHIZZO);
+    }
+    expect(drips(punti, 77)).toEqual(drips(punti, 77)); // deterministiche
+    }
+  });
+
+  it('SSR-RIVA-04: nei temi d\'acqua i mostri cambiano veste, non comportamento; è solo grafica', () => {
+    expect(spriteOf('hopper', 5)[0]).toBe('pesce');
+    expect(spriteOf('flier', 6)).toEqual(['libellula', 'libellula2']);
+    expect(spriteOf('hopper', 4)[0]).toBe('hopper');
+    expect(spriteOf('walker', 6)[0]).toBe('walker');
+    const s = playing(livello('Zigzag'));
+    const { ctx, log } = registratore();
+    new Renderer(ctx, telaFinta()).draw(s, false);
+    expect(log.some((l) => l.includes('fillStyle=#9fe8ff') || l.includes('fillStyle=#7fd0e0'))).toBe(true);
+    // stessa partita con o senza acqua dipinta
+    const partita = (tema: number): string => {
+      const q = playing(livello('Zigzag'), 4);
+      q.level = { ...q.level, theme: tema };
+      for (let i = 0; i < 600; i++) step(q, inp({ right: i % 80 < 40, left: i % 80 >= 40, fire: i % 25 === 0 }));
+      return JSON.stringify({ ...q, level: null, rooms: null });
+    };
+    expect(partita(6)).toBe(partita(1));
+  });
+});
+
+/** Definizione di uno schema della campagna per nome. */
+function livelloDef(nome: string): LevelDef {
+  return CAMPAGNA.find((d) => d.name === nome)!;
+}
+
+/** Aspetto di una riga in un tema, per indice di tema. */
+function fasciaDiTema(tema: number, riga: number): ReturnType<typeof fasciaDi> {
+  return fasciaDi(temaDi(tema), riga);
+}
 
 describe('Grafica e audio', () => {
   it('SSR-SPR-01: ogni sprite è 16x16 e usa solo colori della palette', () => {

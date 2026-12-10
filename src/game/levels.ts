@@ -1,4 +1,4 @@
-import { COLS, ROWS, type Door, type EnemyKind, type ParsedLevel, type Spawn, type WaterFrom } from './types';
+import { COLS, ROWS, type Door, type EnemyKind, type ParsedLevel, type Spawn, type WaterFrom, WATER_EVERY } from './types';
 
 /**
  * Livelli in ASCII. Ogni riga descrive le 28 colonne interne; i muri laterali (2 tile per lato)
@@ -20,6 +20,10 @@ export interface LevelDef {
   readonly waterFrom?: WaterFrom;
   /** Tick di livello prima che arrivi la prima bolla d'acqua (difetto: 0). */
   readonly waterAfter?: number;
+  /** Ogni quanti tick arriva una bolla d'acqua (difetto WATER_EVERY; 0 = mai). */
+  readonly waterEvery?: number;
+  /** Atto della storia (SR-ATTI): la campagna va per atti, e dentro l'atto per difficoltà. */
+  readonly atto?: number;
   /** Porte della prima stanza (SR-ROOMS). */
   readonly doors?: readonly Door[];
   /** Stanze successive dello stesso schema, ciascuna con il suo punto di ripartenza 'P'. */
@@ -44,6 +48,7 @@ const CEIL = '############....############';
 export const LEVELS: readonly LevelDef[] = [
   {
     name: 'Primo tuffo',
+    atto: 1,
     theme: 4,
     inner: [
       CEIL, E, E,
@@ -69,36 +74,46 @@ export const LEVELS: readonly LevelDef[] = [
     ],
   },
   {
-    name: 'Scale di vetro',
-    theme: 1,
+    // Primo schema dell'acqua (SR-RIVA): scale che scendono verso il basso dall'erba alla pietra
+    // bagnata; debutta il pesciolino (il Saltarello vestito d'acqua). Ancora niente bolle d'acqua.
+    name: 'Scale della riva',
+    atto: 2,
+    theme: 5,
+    waterEvery: 0,
     inner: [
-      CEIL, E, E,
-      '..a....................a....',
-      E,
       '##########........##########',
-      E,
-      '............b...............',
-      E,
-      '....######........######....',
-      E,
-      '......b.....................',
-      E,
+      '............................',
+      '............................',
+      '..c.....................c...',
+      '............................',
+      '#######..............#######',
+      '............................',
+      '............................',
+      '............................',
+      '............................',
+      '...######..........######...',
+      '............................',
+      '............................',
+      '.......h...........h........',
+      '............................',
+      '......######....######......',
+      '............................',
+      '............................',
+      '.............c..............',
+      '............................',
+      '.........##########.........',
+      '............................',
+      '............................',
+      '.P..........................',
+      '............................',
       '##########........##########',
-      E,
-      '......a...........a.........',
-      E,
-      '....######........######....',
-      E, E, E,
-      '##########........##########',
-      E,
-      '...P........................',
-      E,
-      CEIL,
     ],
   },
   {
     name: 'Torri di sapone',
-    theme: 2,
+    atto: 2,
+    theme: 6,
+    waterEvery: 270,
     inner: [
       CEIL, E, E,
       '....c...............c.......',
@@ -271,6 +286,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     name: def.name, theme: def.theme, grid, player, enemies,
     waterFrom: def.waterFrom ?? 'sotto',
     waterAfter: def.waterAfter ?? 0,
+    waterEvery: def.waterEvery ?? WATER_EVERY,
     doors,
     palestra: def.palestra ?? false,
     notte: def.notte ?? false,

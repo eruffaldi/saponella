@@ -8,7 +8,7 @@ import {
   HOP_V, JUMP_V, MAX_BUBBLES, MAX_FALL, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, BOUNCER_V, SEED_V,
   JUMP_BUFFER, KNOCK_TICKS, KNOCK_VX, KNOCK_VY, MAX_ENEMIES, SHIELD_MAX, SHIELD_RADIUS, SHIELD_START,
   RAMP_MAX, RAMP_STEP, SHIELD_TICKS, START_LIVES, STORM_V, STUN_TICKS, SUB, T, TILE, TOP_Y,
-  WATER_DROPS, WATER_EVERY, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
+  WATER_DROPS, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
   WALK, WALK_FAST, WALL_L,
   WALL_R,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
@@ -706,7 +706,8 @@ function updateWater(s: GameState, ins: readonly Turno[]): void {
 
   // cadenza regolare, ma solo dopo l'attesa dichiarata dallo schema
   const atteso = s.levelTick - s.level.waterAfter;
-  if (atteso > 0 && atteso % WATER_EVERY === 0 && s.waterBubbles.length < WATER_MAX) {
+  const ogni = s.level.waterEvery;
+  if (ogni > 0 && atteso > 0 && atteso % ogni === 0 && s.waterBubbles.length < WATER_MAX) {
     const cols = gapCols(s);
     const col = cols[randInt(s, cols.length)];
     if (col !== undefined) {

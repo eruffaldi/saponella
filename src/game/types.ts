@@ -278,6 +278,8 @@ export interface ParsedLevel {
   theme: number;
   waterFrom: WaterFrom;
   waterAfter: number;
+  /** Ogni quanti tick arriva una bolla d'acqua; 0 = mai (SR-RIVA). */
+  waterEvery: number;
   /** Porte sui muri laterali verso altre stanze dello stesso schema. */
   doors: Door[];
   /** Schema di prova (palestra): non finisce mai, niente SBRIGATI, tempesta né acqua. */

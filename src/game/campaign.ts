@@ -51,10 +51,15 @@ export function difficultyOf(def: LevelDef): number {
 /** Peso della notte nella difficoltà di uno schema. */
 export const NIGHT_DIFFICULTY = 1.5;
 
+/** Atto degli schemi non ancora assegnati alla storia: vengono dopo tutti gli atti. */
+export const SENZA_ATTO = 99;
+
+/** Prima per atto della storia (SR-ATTI), poi per difficoltà crescente dentro l'atto. */
 function ordina(defs: readonly LevelDef[]): CampaignEntry[] {
   return defs
     .map((def) => ({ def, score: difficultyOf(def) }))
-    .sort((a, b) => a.score - b.score || a.def.name.localeCompare(b.def.name));
+    .sort((a, b) => (a.def.atto ?? SENZA_ATTO) - (b.def.atto ?? SENZA_ATTO)
+      || a.score - b.score || a.def.name.localeCompare(b.def.name));
 }
 
 export const CAMPAGNA_ENTRIES: readonly CampaignEntry[] = ordina([...LEVELS, ...SCHEMI]);
