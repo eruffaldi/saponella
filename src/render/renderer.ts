@@ -7,6 +7,7 @@ import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, S
 import { isOut, players, selectCount, selectLabel } from '../game/sim';
 import { curtain, devPanelLines, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
+import { grassBlades } from './grass';
 import { bestScale, drawPixelText, fitText, measure, textBox, type Align } from './pixelfont';
 
 export const VIEW_W = 256;
@@ -20,12 +21,16 @@ interface Theme {
   block: string;
   hi: string;
   lo: string;
+  /** Tema erba (SR-ERBA): i ripiani sono zolle di terra con i fili d'erba sopra, di questi due verdi. */
+  erba?: readonly [string, string];
 }
 const THEMES: readonly Theme[] = [
   { bg1: '#10183a', bg2: '#2a1046', block: '#ff7ab6', hi: '#ffc2de', lo: '#a3326e' },
   { bg1: '#07262a', bg2: '#0a1636', block: '#5fe0c0', hi: '#c0fff0', lo: '#1f8a74' },
   { bg1: '#2a180a', bg2: '#1a0c28', block: '#ffb347', hi: '#ffe0a8', lo: '#b0621a' },
   { bg1: '#12122a', bg2: '#2a0e1e', block: '#9aa4ff', hi: '#dde0ff', lo: '#4a52b0' },
+  // 4: erba, il primo tratto della discesa nell'acquitrino: prato verde, zolle di terra, niente rosa
+  { bg1: '#2c5a36', bg2: '#163a26', block: '#8a5a32', hi: '#c08850', lo: '#4e3018', erba: ['#7fdc4a', '#4fae3a'] },
 ];
 
 const SPRITE_OF: Readonly<Record<EnemyKind, readonly [SpriteName, SpriteName]>> = {
@@ -280,6 +285,26 @@ export class Renderer {
     this.zone = 'testo';
   }
 
+  /** Fili d'erba sui ripiani negli schemi a tema erba (SR-ERBA): ondeggiano e si piegano al passaggio. */
+  private grass(s: GameState): void {
+    const g = this.ctx;
+    const theme = THEMES[s.level.theme % THEMES.length];
+    if (!g || !theme?.erba) return;
+    const corpi = [...players(s).filter((p) => !isOut(p) && p.dead === 0), ...s.enemies];
+    const fili = grassBlades(s.level.grid, s.tick, corpi);
+    for (const tono of [0, 1] as const) {
+      g.fillStyle = theme.erba[tono];
+      for (const f of fili) {
+        if (f.tono !== tono) continue;
+        const base = HUD_H + f.y;
+        // fusto dritto, poi la punta spostata dal vento o dal passaggio
+        if (f.h > 1) g.fillRect(f.x, base - f.h + 1, 1, f.h - 1);
+        if (Math.abs(f.dx) === 2 && f.h > 1) g.fillRect(f.x + f.dx / 2, base - f.h + 1, 1, 1);
+        g.fillRect(f.x + f.dx, base - f.h, 1, 1);
+      }
+    }
+  }
+
   /** Un pannello opaco nasconde le scritte che ha sotto: nel registro non contano più. */
   private cover(x: number, y: number, w: number, h: number): void {
     if (!this.textLog) return;
@@ -333,6 +358,7 @@ export class Renderer {
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, VIEW_W, VIEW_H);
     g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
+    this.grass(s);
     this.doors(s);
 
     g.save();

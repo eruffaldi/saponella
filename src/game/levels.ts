@@ -44,7 +44,7 @@ const CEIL = '############....############';
 export const LEVELS: readonly LevelDef[] = [
   {
     name: 'Primo tuffo',
-    theme: 0,
+    theme: 4,
     inner: [
       CEIL, E, E,
       '........a.........a.........',

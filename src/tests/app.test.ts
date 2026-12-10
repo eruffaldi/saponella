@@ -30,6 +30,7 @@ import {
 } from '../keys';
 import { InputController } from '../input';
 import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText } from '../render/renderer';
+import { PIEGA_PX, grassBlades } from '../render/grass';
 import {
   ADVANCE, GLYPHS, GLYPH_H, GLYPH_W, bestScale, drawPixelText, fitText, measure, missingGlyphs, normalize, pixelSvg, runs, textBox,
 } from '../render/pixelfont';
@@ -3419,6 +3420,78 @@ describe('Quadrotto', () => {
     expect(Math.min(...ENEMY_KINDS.map((k) => DANGER[k]))).toBe(DANGER.cubo);
     expect(ENEMY_SPEC.cubo.angrySpeed).toBeGreaterThan(ENEMY_SPEC.cubo.speed);
     expect(UNLOCK.cubo).toBeGreaterThan(100 - 2); // nella casuale non compare
+  });
+});
+
+// ------------------------------------------------------------ erba
+
+describe('Erba', () => {
+  const pieno = (g: readonly string[], c: number, r: number): boolean => ['#', 'B'].includes(g[r]?.charAt(c) ?? '');
+
+  it('SSR-ERBA-01: i primi cinque schemi sono a tema erba; i fili crescono solo sulle superfici calpestabili', () => {
+    for (const def of CAMPAGNA.slice(0, 5)) expect(def.theme, def.name).toBe(4);
+    // Scaffali: i bordini sono alti due caselle, e su quella di sotto l'erba non cresce
+    const lv = parseLevel(CAMPAGNA.find((d) => d.name === 'Scaffali')!);
+    const fili = grassBlades(lv.grid, 0, []);
+    const superfici = new Set<string>();
+    for (let r = 1; r < ROWS; r++) {
+      for (let c = 2; c < COLS - 2; c++) if (pieno(lv.grid, c, r) && !pieno(lv.grid, c, r - 1)) superfici.add(`${c},${r}`);
+    }
+    expect(fili.length).toBe(superfici.size * 4);
+    for (const f of fili) {
+      const c = Math.floor(f.x / 8);
+      const r = f.y / 8;
+      expect(superfici.has(`${c},${r}`), `${c},${r}`).toBe(true);
+      expect(f.h).toBeGreaterThanOrEqual(1);
+      expect(f.h).toBeLessThanOrEqual(4);
+    }
+    expect(fili.some((f) => lv.grid[f.y / 8 - 1]?.charAt(Math.floor(f.x / 8)) === 'B' && lv.grid[f.y / 8]?.charAt(Math.floor(f.x / 8)) === 'B')).toBe(false);
+    // mai sui muri laterali, neanche sulla soglia di una porta
+    const porte = parseLevel(CAMPAGNA.find((d) => (d.doors ?? []).length > 0)!);
+    expect(grassBlades(porte.grid, 0, []).every((f) => f.x >= 16 && f.x < (COLS - 2) * 8)).toBe(true);
+  });
+
+  it('SSR-ERBA-02: ondeggiano col tempo e si piegano lontano da chi ci passa sopra', () => {
+    const lv = parseLevel(CAMPAGNA[0]!);
+    const a = grassBlades(lv.grid, 0, []);
+    expect(grassBlades(lv.grid, 0, [])).toEqual(a); // deterministico
+    expect(a.every((f) => Math.abs(f.dx) <= 1)).toBe(true);
+    expect(JSON.stringify(grassBlades(lv.grid, 60, []))).not.toBe(JSON.stringify(a));
+    // un corpo fermo sul pavimento, a metà schermo
+    const corpo = { x: 14 * TILE, y: (ROWS - 1) * TILE - ENT };
+    const cx = (corpo.x + ENT / 2) / SUB;
+    const fili = grassBlades(lv.grid, 0, [corpo]);
+    let piegati = 0;
+    for (const f of fili) {
+      const sotto = f.y === (ROWS - 1) * 8 && Math.abs(f.x - cx) < PIEGA_PX;
+      if (sotto) {
+        piegati++;
+        expect(f.dx, `filo a ${f.x}`).toBe(f.x < cx ? -2 : 2);
+      } else {
+        expect(Math.abs(f.dx)).toBeLessThanOrEqual(1);
+      }
+    }
+    expect(piegati).toBeGreaterThan(4);
+  });
+
+  it('SSR-ERBA-03: il renderer disegna l\'erba solo negli schemi a tema erba, ed è solo grafica', () => {
+    const verdi = (s: GameState): number => {
+      const { ctx, log } = registratore();
+      new Renderer(ctx, telaFinta()).draw(s, false);
+      return log.filter((l) => l === 'fillStyle=#7fdc4a' || l === 'fillStyle=#4fae3a').length;
+    };
+    const erba = playing(livello('Omaggio'));
+    expect(verdi(erba)).toBe(2);
+    const altro = playing(livello('Cattedrale'));
+    expect(verdi(altro)).toBe(0);
+    // la simulazione non guarda il tema: stessa partita con o senza erba
+    const partita = (tema: number): string => {
+      const s = playing(livello('Omaggio'), 9);
+      s.level = { ...s.level, theme: tema };
+      for (let i = 0; i < 600; i++) step(s, inp({ right: i % 90 < 45, left: i % 90 >= 45, fire: i % 30 === 0 }));
+      return JSON.stringify({ ...s, level: null, rooms: null });
+    };
+    expect(partita(4)).toBe(partita(0));
   });
 });
 

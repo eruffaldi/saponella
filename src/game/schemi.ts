@@ -8,7 +8,7 @@ import type { LevelDef } from './levels';
 export const SCHEMI: readonly LevelDef[] = [
   {
     name: 'Trampolini',
-    theme: 0,
+    theme: 4,
     inner: [
       '############....############',
       '............................',
@@ -137,7 +137,7 @@ export const SCHEMI: readonly LevelDef[] = [
   },
   {
     name: 'Scala doppia',
-    theme: 0,
+    theme: 4,
     inner: [
       '############....############',
       '............................',
@@ -493,7 +493,7 @@ export const SCHEMI: readonly LevelDef[] = [
     // Omaggio al primo quadro del genere: campo chiuso senza varchi (quindi niente acqua), tre
     // ripiani semplici e tre Quadrotti che entrano dall'alto al centro e cadono sul ripiano più alto.
     name: 'Omaggio',
-    theme: 0,
+    theme: 4,
     dallAlto: true,
     inner: [
       '############################',
@@ -526,9 +526,9 @@ export const SCHEMI: readonly LevelDef[] = [
   },
   {
     name: 'Scaffali',
-    theme: 1,
+    theme: 4,
     inner: [
-      '############################',
+      '############....############',
       '............................',
       '............................',
       '............................',
@@ -553,7 +553,7 @@ export const SCHEMI: readonly LevelDef[] = [
       '............................',
       'P...........................',
       '............................',
-      '############################',
+      '############....############',
     ],
   },
   {
