@@ -167,6 +167,14 @@ export class MatrixRenderer {
           } else if (t === ':') {
             g.fillStyle = GREEN.dim;
             g.fillText(TILE_GLYPH.decor, cx, cy);
+          } else if (t === ',') {
+            // rifugio: aria per la rana, un puntino fioco per riconoscerlo (SR-TENDA)
+            g.fillStyle = GREEN.dim;
+            g.fillText('.', cx, cy);
+          } else if (t === '|') {
+            // tenda d'alghe: la rana passa, i mostri no (SR-TENDA)
+            g.fillStyle = GREEN.dim;
+            g.fillText('|', cx, cy);
           }
         }
       });

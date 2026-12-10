@@ -16,7 +16,7 @@ import {
   type Variant, VARIANTS,
 } from './types';
 import { FAMILIES, generate, generateLevel, type Family } from './generator';
-import { LEVELS, blockAt, parseLevel, parseRooms, solidAt, standableSpots, type LevelDef } from './levels';
+import { LEVELS, blockAt, parseLevel, parseRooms, solidAt, standableSpots, type LevelDef, gridMostri } from './levels';
 import { PALESTRA } from './palestra';
 import { CAMPAGNA } from './campaign';
 import { randInt } from './rng';
@@ -380,7 +380,14 @@ function spaceAbove(grid: readonly string[], x: number, row: number): boolean {
  * del tile in questo tick (SSR-PHY-01..03). MAX_FALL < TILE garantisce l'assenza di tunneling.
  * Uscendo dal fondo si rientra dall'alto (SSR-PHY-04).
  */
-function moveVertical(b: Body, grid: readonly string[]): void {
+/**
+ * Aggancio dei mostri: chi è sprofondato di non più di 3 px in una superficie (lo stesso margine
+ * che il movimento laterale concede ai piedi) ci viene rimesso sopra invece di attraversarla.
+ * Solo per i mostri: la rana conserva la sua scala dei salti (SSR-GYM-02, RISK-76).
+ */
+const AGGANCIO = 3 * SUB;
+
+function moveVertical(b: Body, grid: readonly string[], aggancio = 0): void {
   const prevBottom = b.y + ENT;
   let ny = b.y + b.vy;
   // chi era già appoggiato su questa stessa superficie ci resta: la regola dello spazio vale per
@@ -392,7 +399,7 @@ function moveVertical(b: Body, grid: readonly string[]): void {
     const row = Math.floor(newBottom / TILE);
     const top = row * TILE;
     const regge = giaAppoggiato && prevBottom === top ? supportAt(grid, b.x, row) : footSolid(grid, b.x, row);
-    if (prevBottom <= top && newBottom >= top && regge) {
+    if (prevBottom <= top + aggancio && newBottom >= top && regge) {
       ny = top - ENT;
       b.vy = 0;
       b.grounded = true;
@@ -441,9 +448,9 @@ function moveHorizontal(b: Body, grid: readonly string[]): boolean {
   return false;
 }
 
-function moveBody(b: Body, grid: readonly string[]): boolean {
+function moveBody(b: Body, grid: readonly string[], aggancio = 0): boolean {
   b.vy = Math.min(b.vy + GRAVITY, MAX_FALL);
-  moveVertical(b, grid);
+  moveVertical(b, grid, aggancio);
   return moveHorizontal(b, grid);
 }
 
@@ -879,7 +886,7 @@ function updateKnocked(s: GameState, e: Enemy): void {
     e.y = Math.max(TOP_Y, Math.min(FLY_MAX_Y, e.y + e.knockVy));
   } else {
     e.vx = e.knockVx;
-    if (moveBody(e, s.level.grid)) {
+    if (moveBody(e, gridMostri(s.level.grid), AGGANCIO)) {
       e.knockVx = -e.knockVx;
       e.facing = e.facing === 1 ? -1 : 1;
     }
@@ -892,7 +899,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
     e.asleep -= 1;
     e.vx = 0;
     if (e.kind === 'flier' || e.kind === 'ghost') e.grounded = false;
-    else moveBody(e, s.level.grid);
+    else moveBody(e, gridMostri(s.level.grid), AGGANCIO);
     return;
   }
   if (e.stun > 0 || e.knock > 0) {
@@ -905,7 +912,8 @@ function updateEnemy(s: GameState, e: Enemy): void {
   const spd = Math.floor((base * (10 + rampStep(s))) / 10);
   // in due, ciascun nemico punta il giocatore in gioco più vicino (SR-2P)
   const p = bersaglio(s, e);
-  const grid = s.level.grid;
+  // i mostri non passano la tenda d'alghe (SR-TENDA)
+  const grid = gridMostri(s.level.grid);
   const alive = inGioco(p);
   switch (e.kind) {
     // il Chicco cammina come la Molla: la sua particolarità è nella bolla (SR-POPPER)
@@ -923,7 +931,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
         }
       }
       e.vx = e.facing * spd;
-      if (moveBody(e, grid)) e.facing = e.facing === 1 ? -1 : 1;
+      if (moveBody(e, grid, AGGANCIO)) e.facing = e.facing === 1 ? -1 : 1;
       break;
     }
     case 'cubo': {
@@ -955,7 +963,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
       const x0 = e.x;
       const g0 = e.grounded;
       e.vx = e.facing * (e.balzo ? Math.max(spd, 2 * ENEMY_SPEC.cubo.speed) : spd);
-      if (moveBody(e, grid) && !e.balzo) {
+      if (moveBody(e, grid, AGGANCIO) && !e.balzo) {
         // contro un bordino: di solito si gira, a volte lo scavalca saltando in avanti; contro il muro
         // dello schema si gira e basta, perché di là non c'è nulla
         if (g0 && !e.sale && bordinoDavanti(grid, e) && randInt(s, e.angry ? 2 : 4) === 0) {
@@ -983,7 +991,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
           e.timer = e.angry ? 20 : 45;
         }
       }
-      if (moveBody(e, grid)) {
+      if (moveBody(e, grid, AGGANCIO)) {
         e.facing = e.facing === 1 ? -1 : 1;
         e.vx = -e.vx;
       }
@@ -1028,7 +1036,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
         }
       }
       e.vx = pausing ? 0 : e.facing * spd;
-      if (moveBody(e, grid)) e.facing = flip(e.facing);
+      if (moveBody(e, grid, AGGANCIO)) e.facing = flip(e.facing);
       break;
     }
     case 'bouncer': {
@@ -1038,7 +1046,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
         if (alive && randInt(s, 6) === 0) e.facing = towardPlayer(p, e);
       }
       e.vx = e.facing * spd;
-      if (moveBody(e, grid)) e.facing = flip(e.facing);
+      if (moveBody(e, grid, AGGANCIO)) e.facing = flip(e.facing);
       break;
     }
     case 'ghost': {

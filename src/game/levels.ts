@@ -6,6 +6,8 @@ import { COLS, ROWS, type Door, type EnemyKind, type ParsedLevel, type Spawn, ty
  *   '#' blocco (piattaforma attraversabile dal basso)   '.' vuoto
  *   'P' spawn giocatore (angolo alto-sinistro, entità 2x2 tile)
  *   ':' decoro (non solido, disegnato attenuato: completa le forme delle lettere)
+ *   '|' tenda d'alghe: la rana, le bolle e gli oggetti ci passano, i mostri no (SR-TENDA)
+ *   ',' rifugio: aria per la rana, roccia piena per i mostri, che così non ci possono stare (SR-TENDA)
  *   'a' Molla (camminatore)   'b' Svolazzo (volante)   'c' Saltarello (saltatore)
  *   'd' Spruzzo (sputa semi)  'e' Gommolo (rimbalza)   'f' Spettro (a tratti incorporeo)
  *   'g' Chicco (si raddoppia) 'h' Quadrotto (cammina e basta, non salta)
@@ -261,7 +263,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     let clean = '';
     for (let col = 0; col < COLS; col++) {
       const ch = full.charAt(col);
-      if (ch === '#' || ch === '.' || ch === ':' || ch === 'B') {
+      if (ch === '#' || ch === '.' || ch === ':' || ch === 'B' || ch === '|' || ch === ',') {
         clean += ch;
         continue;
       }
@@ -334,6 +336,22 @@ export function solidAt(grid: readonly string[], col: number, row: number): bool
 }
 
 /** Blocco pieno: ferma anche il movimento laterale e quello verso l'alto (SR-BLOCK). */
+const PER_MOSTRI = new WeakMap<readonly string[], readonly string[]>();
+
+/**
+ * La griglia come la vedono i mostri (SR-TENDA): la tenda d'alghe '|' e il rifugio ',' per loro
+ * sono roccia piena, per tutti gli altri sono aria. Calcolata una volta per griglia. Con tutto il
+ * rifugio pieno, e non solo la tenda, nessun margine del movimento li può far scivolare dentro.
+ */
+export function gridMostri(grid: readonly string[]): readonly string[] {
+  let g = PER_MOSTRI.get(grid);
+  if (!g) {
+    g = grid.some((r) => /[|,]/.test(r)) ? grid.map((r) => r.replace(/[|,]/g, 'B')) : grid;
+    PER_MOSTRI.set(grid, g);
+  }
+  return g;
+}
+
 export function blockAt(grid: readonly string[], col: number, row: number): boolean {
   if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
   return grid[row]?.charAt(col) === 'B';

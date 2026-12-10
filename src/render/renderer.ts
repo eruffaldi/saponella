@@ -30,6 +30,8 @@ export interface Theme {
   fasce?: readonly Fascia[];
   /** Mostri vestiti d'acqua: pesciolino, libellula, gocce al posto dei semi. */
   acquatico?: boolean;
+  /** Sott'acqua (SR-SCOGLI): alghe rade sugli scogli e bollicine che salgono dal fondo. */
+  sottacqua?: boolean;
 }
 
 interface Fascia {
@@ -75,7 +77,17 @@ const THEMES: readonly Theme[] = [
   },
   // 6: lo stagno basso, il resto del gruppo dell'acqua: pietra bagnata ovunque
   { bg1: '#0f4a52', bg2: '#08243a', ...PIETRA, bagnato: true, acquatico: true },
+  // 7: gli scogli, terzo atto: sott'acqua, roccia scura con alghe rade e bollicine (SR-SCOGLI)
+  {
+    bg1: '#0a3050', bg2: '#04101f', block: '#4c5466', hi: '#8590a6', lo: '#232838',
+    erba: ['#2fbf8a', '#1f8a66'], acquatico: true, sottacqua: true,
+  },
 ];
+
+/** Tenda d'alghe (SR-TENDA). */
+const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
+/** Ombra del rifugio dietro la tenda (SR-TENDA). */
+export const GROTTA = 'rgba(4,10,24,0.45)';
 
 /** Sprite dei mostri: nei temi d'acqua alcuni cambiano veste, non comportamento (SR-RIVA). */
 const SPRITE_ACQUA: Partial<Record<EnemyKind, readonly [SpriteName, SpriteName]>> = {
@@ -243,6 +255,12 @@ export class Renderer {
             continue;
           }
           const tile = row.charAt(col);
+          if (tile === ',') {
+            // il rifugio: una grotta in ombra, più scura del mare aperto (SR-TENDA)
+            g.fillStyle = GROTTA;
+            g.fillRect(col * TILE_PX, r * TILE_PX, TILE_PX, TILE_PX);
+            continue;
+          }
           if (tile !== '#' && tile !== 'B') continue;
           const x = col * TILE_PX;
           const y = r * TILE_PX;
@@ -358,7 +376,11 @@ export class Renderer {
     const theme = THEMES[s.level.theme % THEMES.length];
     if (!g || !theme || !(theme.erba || theme.fasce?.some((f) => f.erba))) return;
     const corpi = [...players(s).filter((p) => !isOut(p) && p.dead === 0), ...s.enemies];
-    const fili = grassBlades(s.level.grid, s.tick, corpi).filter((f) => fasciaDi(theme, f.y / TILE_PX).erba);
+    const fili = grassBlades(s.level.grid, s.tick, corpi)
+      .filter((f) => fasciaDi(theme, f.y / TILE_PX).erba)
+      // sott'acqua le alghe sono a ciuffi radi, più alte e più mosse
+      .filter((f) => !theme.sottacqua || (f.x >> 3) % 3 === 0)
+      .map((f) => (theme.sottacqua ? { ...f, h: f.h + 2, dx: f.dx === 0 ? Math.round(Math.sin((s.tick + f.x * 7) / 30)) : f.dx } : f));
     for (const tono of [0, 1] as const) {
       let colore = '';
       for (const f of fili) {
@@ -409,6 +431,33 @@ export class Renderer {
         const k = (s.tick >> 2) + col * 5 + r * 11;
         if (k % 24 < 2) g.fillRect(col * TILE_PX + (k % 8), HUD_H + r * TILE_PX, 2, 1);
       }
+    }
+  }
+
+  /** Tenda d'alghe e bollicine che salgono (SR-TENDA, SR-SCOGLI). */
+  private sea(s: GameState): void {
+    const g = this.ctx;
+    if (!g) return;
+    const grid = s.level.grid;
+    for (let r = 0; r < grid.length; r++) {
+      const riga = grid[r] ?? '';
+      for (let col = 0; col < riga.length; col++) {
+        if (riga.charAt(col) !== '|') continue;
+        // tre fili d'alga per casella, che ondeggiano piano
+        for (let k = 0; k < 3; k++) {
+          const ox = col * TILE_PX + 1 + k * 3;
+          const dx = Math.round(Math.sin((s.tick + col * 13 + r * 7 + k * 20) / 25));
+          g.fillStyle = TENDA[k % 2]!;
+          g.fillRect(ox + (r % 2 === 0 ? dx : 0), HUD_H + r * TILE_PX, 1, TILE_PX);
+        }
+      }
+    }
+    if (!THEMES[s.level.theme % THEMES.length]?.sottacqua) return;
+    g.fillStyle = 'rgba(200,240,255,0.55)';
+    for (let i = 0; i < 14; i++) {
+      const x = 20 + ((i * 97 + 13) % (COLS * TILE_PX - 40)) + Math.round(Math.sin((s.tick + i * 40) / 20) * 2);
+      const y = ROWS * TILE_PX - ((s.tick * (2 + (i % 3)) / 4 + i * 61) % (ROWS * TILE_PX));
+      g.fillRect(x, HUD_H + Math.floor(y), i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
     }
   }
 
@@ -474,6 +523,7 @@ export class Renderer {
     g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
     this.grass(s);
     this.wet(s);
+    this.sea(s);
     this.doors(s);
 
     g.save();

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import { LEVELS, LevelError, blockAt, parseLevel, parseRooms, solidAt, type LevelDef } from '../game/levels';
+import { LEVELS, LevelError, blockAt, gridMostri, parseLevel, parseRooms, solidAt, type LevelDef } from '../game/levels';
 import { SCHEMI } from '../game/schemi';
 import { PALESTRA } from '../game/palestra';
 import type { ParsedLevel } from '../game/types';
@@ -29,7 +29,7 @@ import {
   ACTIONS, RESERVED, SLOTS, bind, defaultKeys, helpLine, keyMap, keyName, loadKeys, problems, unbind, type KeyConfig,
 } from '../keys';
 import { InputController } from '../input';
-import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText } from '../render/renderer';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
 import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
 import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
@@ -132,7 +132,7 @@ describe('Livelli', () => {
       expect(lv.grid).toHaveLength(ROWS);
       for (const row of lv.grid) {
         expect(row).toHaveLength(COLS);
-        expect(row).toMatch(/^[#.:B]+$/);
+        expect(row).toMatch(/^[#.:B|,]+$/);
         expect(row.slice(0, 2)).toBe('##');
         expect(row.slice(-2)).toBe('##');
       }
@@ -1030,15 +1030,15 @@ describe('Salto sulle bolle', () => {
 // ------------------------------------------------------------ schemi disegnati a mano
 
 describe('Schemi', () => {
-  it('SSR-SCH-01: ventuno schemi con nomi distinti e struttura valida', () => {
-    expect(SCHEMI).toHaveLength(21);
-    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(21);
+  it('SSR-SCH-01: ventisei schemi con nomi distinti e struttura valida', () => {
+    expect(SCHEMI).toHaveLength(26);
+    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(26);
     for (const def of SCHEMI) {
       const lv = parseLevel(def);
       expect(lv.grid).toHaveLength(ROWS);
       for (const row of lv.grid) {
         expect(row).toHaveLength(COLS);
-        expect(row).toMatch(/^[#.:B]+$/);
+        expect(row).toMatch(/^[#.:B|,]+$/);
       }
       for (let c = 0; c < COLS; c++) {
         if (lv.grid[ROWS - 1]!.charAt(c) === '.') expect(lv.grid[0]!.charAt(c), `${def.name} colonna ${c}`).toBe('.');
@@ -1908,8 +1908,8 @@ describe('Campagna', () => {
       expect(atto(i), dove).toBeGreaterThanOrEqual(atto(i - 1));
       if (atto(i) === atto(i - 1)) expect(punteggi[i]!, dove).toBeGreaterThanOrEqual(punteggi[i - 1]!);
     }
-    // i primi due atti, cinque schemi ciascuno, aprono la campagna
-    expect(CAMPAGNA.slice(0, 10).map((d) => d.atto)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
+    // i primi tre atti, cinque schemi ciascuno, aprono la campagna
+    expect(CAMPAGNA.slice(0, 15).map((d) => d.atto)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3]);
     // e la difficoltà misura davvero qualcosa: l'ultimo è ben più duro del primo
     expect(punteggi[punteggi.length - 1]!).toBeGreaterThan(punteggi[0]! * 2);
   });
@@ -3701,6 +3701,128 @@ function livelloDef(nome: string): LevelDef {
 function fasciaDiTema(tema: number, riga: number): ReturnType<typeof fasciaDi> {
   return fasciaDi(temaDi(tema), riga);
 }
+
+// ------------------------------------------------------------ scogli e tenda d'alghe
+
+describe('Scogli', () => {
+  const atto3 = (): LevelDef[] => CAMPAGNA.filter((d) => d.atto === 3);
+  const tipi = (d: LevelDef): string[] => parseRooms(d).flatMap((lv) => lv.enemies.map((e) => e.kind));
+  const debutto = (k: string): number => CAMPAGNA.findIndex((d) => tipi(d).includes(k));
+
+  it('SSR-SCOGLI-01: il terzo atto è sott\'acqua fra gli scogli; debuttano il Gommolo e il Chicco, l\'imbuto chiude', () => {
+    const a = atto3();
+    expect(a.map((d) => d.name)).toEqual(['Scogliera', 'Arco di corallo', 'Faraglioni', 'Secche', 'Imbuto']);
+    for (const d of a) expect(temaDi(d.theme).sottacqua, d.name).toBe(true);
+    const primo = CAMPAGNA.indexOf(a[0]!);
+    expect(debutto('bouncer')).toBe(primo);
+    expect(CAMPAGNA[debutto('popper')]!.atto).toBe(3);
+    for (const d of a) expect(tipi(d), d.name).not.toContain('ghost');
+  });
+
+  it('SSR-TENDA-01: la tenda d\'alghe è aria per la rana e per le bolle, un muro per i mostri', () => {
+    const lv = parseLevel(livelloDef('Imbuto'));
+    const g = gridMostri(lv.grid);
+    expect(lv.grid.some((r) => r.includes('|'))).toBe(true);
+    lv.grid.forEach((r, i) => {
+      for (let c = 0; c < r.length; c++) {
+        if (r.charAt(c) === '|' || r.charAt(c) === ',') {
+          expect(solidAt(lv.grid, c, i)).toBe(false);
+          expect(blockAt(g, c, i)).toBe(true);
+        } else {
+          expect(g[i]!.charAt(c)).toBe(r.charAt(c));
+        }
+      }
+    });
+    const senza = parseLevel(livelloDef('Omaggio')).grid;
+    expect(gridMostri(senza)).toBe(senza); // senza tende la griglia è la stessa
+    expect(() => parseLevel({ name: 'x', theme: 0, inner: [...livelloDef('Imbuto').inner.slice(0, 25), '.|'.padEnd(28, '.')] })).not.toThrow();
+  });
+
+  it('SSR-TENDA-02: in Imbuto nessun mostro entra nel rifugio; la rana esce e rientra, e ci spara attraverso', () => {
+    const lv = parseLevel(livelloDef('Imbuto'));
+    // il rifugio: a sinistra della tenda, sotto il suo tetto
+    const tenda = lv.grid.findIndex((r) => r.includes('|'));
+    const colTenda = lv.grid[tenda]!.indexOf('|');
+    const nelRifugio = (b: { x: number; y: number }): boolean => b.x + ENT <= colTenda * TILE && b.y >= tenda * TILE;
+    for (let seed = 1; seed <= 8; seed++) {
+      const s = playing(livello('Imbuto'), seed);
+      sveglia(s);
+      for (let t = 0; t < 60 * 40; t++) {
+        s.player.invuln = 2;
+        step(s, NO_INPUT);
+        for (const e of s.enemies) expect(nelRifugio(e), `seme ${seed}, tick ${t}: ${e.kind} nel rifugio`).toBe(false);
+      }
+    }
+    const s = playing(livello('Imbuto'));
+    // mostri addormentati in cima: innocui, e lo schema non si chiude
+    for (const e of s.enemies) {
+      e.asleep = 1e9;
+      e.y = TOP_Y;
+    }
+    s.player.invuln = 1e9;
+    run(s, 30, inp({ right: true })); // fuori, prima della buca centrale del fondo
+    expect(s.player.x, 'la rana esce').toBeGreaterThan(colTenda * TILE);
+    run(s, 50, inp({ left: true }));
+    expect(nelRifugio(s.player), `e rientra: ${s.player.x / TILE},${s.player.y / TILE}`).toBe(true);
+    // vicino alla tenda, dentro: si affaccia e spara
+    s.player.x = (colTenda - 2) * TILE;
+    s.player.facing = 1;
+    step(s, inp({ fire: true }));
+    run(s, 30);
+    expect(s.bubbles.some((b) => b.x > colTenda * TILE), 'la bolla attraversa la tenda').toBe(true);
+    // neanche un mostro spinto via (scudo) ci finisce dentro
+    const k = playing(livello('Imbuto'));
+    k.enemies = k.enemies.slice(0, 1);
+    const e = k.enemies[0]!;
+    Object.assign(e, { kind: 'hopper', asleep: 0, x: (colTenda + 4) * TILE, y: 23 * TILE, vy: 0, knock: 40, knockVx: -48 });
+    k.player.x = 20 * TILE;
+    k.player.invuln = 1e9;
+    let minX = e.x;
+    for (let t = 0; t < 40; t++) {
+      step(k, NO_INPUT);
+      minX = Math.min(minX, e.x);
+      expect(nelRifugio(e), `spinto, tick ${t}`).toBe(false);
+    }
+    expect(minX, 'spinto fino alla tenda, e lì rimbalza').toBe((colTenda + 1) * TILE);
+  });
+
+  it('SSR-SCOGLI-02: sott\'acqua le alghe sono rade e salgono bollicine; è solo grafica', () => {
+    const s = playing(livello('Scogliera'));
+    const { ctx, log } = registratore();
+    new Renderer(ctx, telaFinta()).draw(s, false);
+    expect(log.some((l) => l.startsWith('fillStyle=rgba(200,240,255'))).toBe(true);
+    const partita = (tema: number): string => {
+      const q = playing(livello('Scogliera'), 6);
+      q.level = { ...q.level, theme: tema };
+      for (let i = 0; i < 600; i++) step(q, inp({ right: i % 70 < 35, left: i % 70 >= 35, fire: i % 20 === 0, jump: i % 50 === 0 }));
+      return JSON.stringify({ ...q, level: null, rooms: null });
+    };
+    expect(partita(7)).toBe(partita(0));
+    // il rifugio dell'Imbuto si vede: una grotta in ombra
+    // (lo strato fisso dello schema si disegna su una tela a parte: qui si registra anche quella)
+    const grotte = (q: GameState): number => {
+      const r = registratore();
+      const tela = (): HTMLCanvasElement => ({ width: 0, height: 0, getContext: () => r.ctx } as unknown as HTMLCanvasElement);
+      new Renderer(r.ctx, tela).draw(q, false);
+      return r.log.filter((l) => l === `fillStyle=${GROTTA}`).length;
+    };
+    const im = playing(livello('Imbuto'));
+    const caselle = im.level.grid.join('').split(',').length - 1;
+    expect(caselle).toBeGreaterThan(0);
+    expect(grotte(im)).toBe(caselle);
+    expect(grotte(s)).toBe(0);
+    // la tenda si disegna dove c'è, e le bollicine che salgono solo sott'acqua
+    const colori = (q: GameState): string[] => {
+      const r = registratore();
+      new Renderer(r.ctx, telaFinta()).draw(q, false);
+      return r.log;
+    };
+    expect(colori(im)).toContain('fillStyle=#3fcf8f');
+    expect(colori(s)).not.toContain('fillStyle=#3fcf8f');
+    const asciutto = playing(livello('Omaggio'));
+    expect(colori(asciutto).some((l) => l.startsWith('fillStyle=rgba(200,240,255'))).toBe(false);
+  });
+});
 
 describe('Grafica e audio', () => {
   it('SSR-SPR-01: ogni sprite è 16x16 e usa solo colori della palette', () => {
