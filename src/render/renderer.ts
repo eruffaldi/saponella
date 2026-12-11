@@ -7,7 +7,7 @@ import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, S
 import { isOut, players, selectCount, selectLabel } from '../game/sim';
 import { curtain, devPanelLines, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
-import { grassBlades } from './grass';
+import { grassBlades, type Blade } from './grass';
 import { dripSpots, drips, type DripSpot } from './drips';
 import { bestScale, drawPixelText, fitText, measure, textBox, type Align } from './pixelfont';
 
@@ -186,6 +186,17 @@ function hudScores(s: GameState): number[] {
 
 function px(v: number): number {
   return Math.round(v / SUB);
+}
+
+/**
+ * I fili d'erba che un tema mostra: solo nelle fasce d'erba; sott'acqua alghe a ciuffi radi (una colonna
+ * di tasselli su tre), più alte e più mosse (SR-ERBA, SR-SCOGLI). Pura: solo grafica.
+ */
+export function filiDelTema(theme: Theme, fili: readonly Blade[], tick: number): Blade[] {
+  return fili
+    .filter((f) => fasciaDi(theme, f.y / TILE_PX).erba)
+    .filter((f) => !theme.sottacqua || (f.x >> 3) % 3 === 0)
+    .map((f) => (theme.sottacqua ? { ...f, h: f.h + 2, dx: f.dx === 0 ? Math.round(Math.sin((tick + f.x * 7) / 30)) : f.dx } : f));
 }
 
 export class Renderer {
@@ -371,16 +382,19 @@ export class Renderer {
   }
 
   /** Fili d'erba sui ripiani negli schemi a tema erba (SR-ERBA): ondeggiano e si piegano al passaggio. */
+  /** I fili d'erba o le alghe che si vedono in questo fotogramma (SR-ERBA, SR-SCOGLI). */
+  filiVisibili(s: GameState): Blade[] {
+    const theme = THEMES[s.level.theme % THEMES.length];
+    if (!theme) return [];
+    const corpi = [...players(s).filter((p) => !isOut(p) && p.dead === 0), ...s.enemies];
+    return filiDelTema(theme, grassBlades(s.level.grid, s.tick, corpi), s.tick);
+  }
+
   private grass(s: GameState): void {
     const g = this.ctx;
     const theme = THEMES[s.level.theme % THEMES.length];
     if (!g || !theme || !(theme.erba || theme.fasce?.some((f) => f.erba))) return;
-    const corpi = [...players(s).filter((p) => !isOut(p) && p.dead === 0), ...s.enemies];
-    const fili = grassBlades(s.level.grid, s.tick, corpi)
-      .filter((f) => fasciaDi(theme, f.y / TILE_PX).erba)
-      // sott'acqua le alghe sono a ciuffi radi, più alte e più mosse
-      .filter((f) => !theme.sottacqua || (f.x >> 3) % 3 === 0)
-      .map((f) => (theme.sottacqua ? { ...f, h: f.h + 2, dx: f.dx === 0 ? Math.round(Math.sin((s.tick + f.x * 7) / 30)) : f.dx } : f));
+    const fili = this.filiVisibili(s);
     for (const tono of [0, 1] as const) {
       let colore = '';
       for (const f of fili) {

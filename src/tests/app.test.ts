@@ -29,7 +29,7 @@ import {
   ACTIONS, RESERVED, SLOTS, bind, defaultKeys, helpLine, keyMap, keyName, loadKeys, problems, unbind, type KeyConfig,
 } from '../keys';
 import { InputController } from '../input';
-import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA } from '../render/renderer';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
 import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
 import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
@@ -3551,6 +3551,12 @@ describe('Riva', () => {
     // il tema dello stagno è bagnato ovunque, senz'erba
     expect(fasciaDiTema(6, 3).bagnato).toBe(true);
     expect(fasciaDiTema(6, 3).erba).toBeUndefined();
+    // e l'erba si disegna solo sulle fasce che ne hanno: niente fili sulla pietra bagnata
+    const fili = grassBlades(lv.grid, 0, []);
+    const visti = filiDelTema(temaDi(5), fili, 0);
+    expect(visti.length).toBeGreaterThan(0);
+    expect(visti.length).toBeLessThan(fili.length);
+    for (const f of visti) expect(fasciaDiTema(5, f.y / 8).erba, `riga ${f.y / 8}`).toBeDefined();
   });
 
   it('SSR-RIVA-03: le gocce si staccano dal bordo inferiore di un ripiano, cadono e schizzano sul primo appoggio', () => {
@@ -3819,6 +3825,15 @@ describe('Scogli', () => {
     };
     expect(colori(im)).toContain('fillStyle=#3fcf8f');
     expect(colori(s)).not.toContain('fillStyle=#3fcf8f');
+    // alghe rade: una colonna di tasselli su tre, più alte dell'erba del prato
+    const fili = grassBlades(s.level.grid, 0, []);
+    const alghe = filiDelTema(temaDi(7), fili, 0);
+    const prato = filiDelTema({ ...temaDi(7), sottacqua: false }, fili, 0);
+    expect(alghe.length).toBeGreaterThan(0);
+    expect(alghe.length).toBeLessThan(prato.length / 2);
+    for (const f of alghe) expect((f.x >> 3) % 3).toBe(0);
+    expect(new Renderer(registratore().ctx, telaFinta()).filiVisibili(s)).toEqual(filiDelTema(temaDi(7), grassBlades(s.level.grid, s.tick, [...s.enemies, s.player]), s.tick));
+    expect(Math.min(...alghe.map((f) => f.h))).toBeGreaterThan(Math.min(...prato.map((f) => f.h)));
     const asciutto = playing(livello('Omaggio'));
     expect(colori(asciutto).some((l) => l.startsWith('fillStyle=rgba(200,240,255'))).toBe(false);
   });

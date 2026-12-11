@@ -12,8 +12,9 @@ e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del 
 meccaniche, non i contenuti.
 
 Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, poi falle scoppiare (anche a
-catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **26 schemi** disegnati a
-mano in ordine di difficoltà — alcuni a più stanze collegate da porte, alcuni al buio — sette tipi di
+catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **32 schemi** disegnati a
+mano — i primi quindici raccontano una discesa in tre atti, dal prato alla riva fino agli scogli sott'acqua;
+poi alcuni a più stanze collegate da porte, alcuni al buio — otto tipi di
 nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
 comoda. In più una modalità **CASUALE** con schemi infiniti, alcuni a forma di lettera dell'alfabeto, una
 seconda grafica a caratteri ispirata a Matrix e, su PC, la **cooperativa a due giocatori** sulla stessa
@@ -25,14 +26,14 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 169 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (142 iniettati: 138 intercettati, 4 senza effetto osservabile).
+- **Test verificati per mutazione**: 189 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (191 iniettati: 186 intercettati, 5 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
 Il sorgente sta in questo branch; il gioco compilato è pubblicato separatamente sul branch `gh-pages`.
 
-Output della build: **un solo file HTML** (`dist/saponella.html`, ~145 KiB).
+Output della build: **un solo file HTML** (`dist/saponella.html`, ~163 KiB).
 
 ## Come si gioca
 
@@ -142,10 +143,30 @@ schema può farla **scendere da aperture nel soffitto** e farla arrivare solo do
 Attenzione al tempo: più il livello dura, più i nemici diventano veloci (fino a +50%) e più spesso
 tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
 
+### Atti della storia
+
+I primi quindici schemi sono una discesa verso l'acqua, cinque per atto. Dentro un atto gli schemi vanno
+dal più facile al più duro; gli atti vengono prima della difficoltà.
+
+- **Atto 1, il prato.** Ripiani d'erba con fili che ondeggiano e si piegano al passaggio. Si apre con
+  **Omaggio**, tre ripiani chiusi su cui entrano dall'alto tre **Quadrotti**, e con **Scaffali**, aperto da
+  una sola buca al centro del pavimento e del soffitto.
+- **Atto 2, l'acqua.** **Scale della riva** scende dall'erba al muschio fino alla pietra bagnata, senza
+  bolle d'acqua; dal secondo schema le bolle d'acqua arrivano il doppio delle volte, e dai ripiani
+  bagnati cadono gocce. I mostri cambiano veste (il Saltarello diventa un pesce, lo Svolazzo una
+  libellula), non comportamento. Chiude **Torri di sapone**: tre vasche di pesciolini, che escono solo
+  se stai quasi sopra di loro, e il debutto dello Spruzzo.
+- **Atto 3, gli scogli.** Sott'acqua, fra ammassi di roccia con poche alghe e bollicine che salgono: i
+  mostri cadono lungo gli scogli e si raggiungono a fatica. Debuttano il **Gommolo** e il **Chicco**.
+  Chiude **Imbuto**: parti in basso a sinistra in una **grotta** chiusa da una **tenda d'alghe**. Tu e le
+  tue bolle la attraversate, i mostri no: puoi affacciarti e sparare al riparo, o scendere nella mischia.
+  Sopra, gradini che si stringono fino a un pozzo verticale, aperto in alto e in basso.
+
 ### Nemici
 
 | Nemico | Comportamento | Punti |
 |---|---|---|
+| Quadrotto | entra cadendo dall'alto, gira tutto lo schema scendendo e risale saltando; a caso scavalca i bordini, al bordo aperto di solito si gira. Il più mansueto | 500 |
 | Molla | giocattolo a carica che cammina e ogni tanto salta | 500 |
 | Svolazzo | vola in diagonale rimbalzando sui bordi | 700 |
 | Saltarello | salta verso di te a intervalli | 1000 |
@@ -156,15 +177,14 @@ tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
 
 ### Modalità
 
-- **CAMPAGNA**: 26 schemi disegnati a mano in un unico elenco, **dal più facile al più duro**, poi un
-  giro nuovo con tutti i nemici arrabbiati. L'ordine non è scritto a mano: viene da una metrica
-  (pericolosità dei nemici presenti + quanto lo schema è stretto), e un test verifica che l'elenco sia
-  ordinato, così aggiungere uno schema lo colloca da sé.
-  Si apre con **Scaffali** (quattro ripiani della stessa larghezza con **blocchi agli estremi**, doppio
-  accesso sopra e sotto, un camminatore per ripiano) e si chiude con
-  **Cattedrale** (22°, undici nemici); in mezzo gli altri due schemi più ampi, **Anello** e **Corona**.
+- **CAMPAGNA**: 32 schemi disegnati a mano in un unico elenco: prima i tre atti della storia, poi gli
+  altri **dal più facile al più duro**, poi un giro nuovo con tutti i nemici arrabbiati. L'ordine non è
+  scritto a mano: viene dall'atto e da una metrica (pericolosità dei nemici presenti + quanto lo schema è
+  stretto), e un test verifica che l'elenco sia ordinato, così aggiungere uno schema lo colloca da sé.
+  Dopo gli atti si chiude con **Cattedrale** (undici nemici); in mezzo gli altri due schemi più ampi,
+  **Anello** e **Corona**.
   Sono tutti originali: l'impianto del genere, non il ricalco dei livelli di un gioco esistente.
-  La **Piramide** (12ª) ha i mostri sui gradoni, trattenuti da blocchi finché non li scavalcano.
+  La **Piramide** ha i mostri sui gradoni, trattenuti da blocchi finché non li scavalcano.
   In **Mais** la parola è scritta in blocchi, sotto c'è una fila di pioli e in basso una vasca piena di
   Chicchi: vanno scoppiati in fretta. Nella vasca si entra solo dall'alto, dopo aver scalato i gradini.
   La **Statua** è la sagoma dello Spettro scolpita in blocchi al centro dello schermo: è troppo alta per
@@ -249,10 +269,11 @@ make clean
 src/game/      simulazione pura: tipi, livelli ASCII, fisica, IA, regole (nessun DOM/render/audio)
                reach.ts  modello di raggiungibilità (grafo di posizioni, portata del salto dalle costanti reali)
                generator.ts  schemi casuali: font 5x7 per le lettere + tre famiglie geometriche
-               schemi.ts  i 12 schemi disegnati a mano
+               schemi.ts  gli schemi disegnati a mano (atto della storia, tema, ritmo dell'acqua)
 src/render/    backend a pixel (sprite ASCII → Canvas 2D, logica 256×224 a ×3), backend Matrix
                (matrix.ts) e testi condivisi fra i due (texts.ts)
                pixelfont.ts  font bitmap 5×7: glifi, misure, disegno a pixel interi, etichette SVG
+               grass.ts, drips.ts  fili d'erba e gocce: funzioni pure del tempo, solo grafica
 src/audio/     effetti sintetizzati con Web Audio
 src/keys.ts    schemi dei tasti (da soli, 1UP, 2UP): predefiniti, assegnazione, validazione, nomi
 src/keysui.ts  finestra TASTI

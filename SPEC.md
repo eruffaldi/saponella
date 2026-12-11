@@ -1,7 +1,7 @@
-# SPEC — Saponella v1.18.0
+# SPEC — Saponella v1.19.0
 
 Specifica dei requisiti, tracciabilità verso i test e analisi dei rischi.
-Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **169/169 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 142 difetti iniettati in totale, 138 intercettati e 4 equivalenti, cioè senza effetto osservabile (vedi v1.18 sotto). Nelle versioni precedenti 2 sopravvissuti al primo giro hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06; in v1.18 ne sono sopravvissuti 6, che hanno portato a rinforzare SSR-FONT-01, SSR-FONT-04, SSR-2P-03, SSR-2P-04, SSR-2P-05 e SSR-2P-10.
+Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **189/189 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 191 difetti iniettati in totale, 186 intercettati e 5 equivalenti, cioè senza effetto osservabile (vedi v1.18 e v1.19 sotto). Nelle versioni precedenti 2 sopravvissuti al primo giro hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06; in v1.18 ne sono sopravvissuti 6, che hanno portato a rinforzare SSR-FONT-01, SSR-FONT-04, SSR-2P-03, SSR-2P-04, SSR-2P-05 e SSR-2P-10. In v1.19 49 difetti su Quadrotto, erba, riva, gocce, atti, scogli e tenda: 48 intercettati e 1 equivalente (la guardia iniziale della funzione erba: il filtro per fascia scarta già gli stessi fili, è solo una scorciatoia). 3 sopravvissuti al primo giro (alghe non diradate, filtro per fascia tolto, renderer che ignora il filtro) hanno portato a rinforzare SSR-SCOGLI-02 e SSR-RIVA-02, e a estrarre il filtro in una funzione pura (`filiDelTema`).
 
 Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo ripete `problems`), la guardia della finestra tasti nel gestore della pagina (la finestra ferma già l'evento in cattura), Esc in ascolto (un tasto riservato viene comunque rifiutato), il verso del cambio modalità nel titolo (con due modalità avanti e indietro coincidono).
 
@@ -29,6 +29,11 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | UR-34 | Scritte coerenti con la pixel art: un font a pixel, ispirato a quelli degli anni '80, al posto dei font smussati del sistema. *(v1.18)* |
 | UR-35 | Comandi da tastiera comodi su PC: uno schema predefinito fra i più diffusi, e tasti configurabili. *(v1.18)* |
 | UR-36 | Modalità a due giocatori: due rane insieme in campo, sulla stessa tastiera. *(v1.18)* |
+| UR-37 | Una storia in atti di cinque schemi ciascuno, con un ambiente proprio: prato, acqua, scogli sott'acqua. *(v1.19)* |
+| UR-38 | Il primo schema è un omaggio al primo livello del genere: chiuso, tre ripiani, tre camminatori quadrati che entrano dall'alto, scendono, risalgono saltando e si arrabbiano col tempo. *(v1.19)* |
+| UR-39 | Gli schemi sono aperti: il pavimento ha almeno un varco, come il soffitto (Scaffali: una buca sola al centro). *(v1.19)* |
+| UR-40 | Atto dell'acqua: il primo schema scende dall'erba alla pietra bagnata, senza bolle d'acqua; dal secondo le bolle d'acqua raddoppiano; dai ripiani bagnati cadono gocce; i mostri hanno una veste acquatica. *(v1.19)* |
+| UR-41 | Atto degli scogli: schemi fatti di ammassi di roccia lungo cui i mostri cadono, difficili da raggiungere; uno ispirato al livello 10 del genere, con la rana al riparo in basso a sinistra, che può affacciarsi e sparare o scendere nella mischia, e un imbuto a gradini che diventa verticale, aperto in alto e in basso. *(v1.19)* |
 | UR-33 | Modalità notte per alcuni schemi: buio, con luce attorno al personaggio e attorno alle bolle, che svanisce nel tempo. *(v1.17)* |
 | UR-31 | Uno schema di prova (palestra), raggiungibile dalla modalità sviluppatore, per provare movimenti e salti. *(v1.16)* |
 | UR-32 | Schemi a più stanze collegate da porte nei muri laterali, a una certa altezza. Solo il personaggio attraversa le porte, con una transizione visiva; lo stato di bolle e mostri della stanza lasciata resta congelato; il tempo dello schema è uno solo. *(v1.16)* |
@@ -91,6 +96,14 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SR-SHD-SAFE | Nemici respinti o storditi non feriscono: lo scudo non deve uccidere al proprio termine. | UR-11 |
 | SR-DEV | Modalità sviluppatore: spenta di default, attivabile solo esplicitamente; selezione del livello, dello schema casuale (famiglia e lettera), invulnerabilità, svuota nemici, ricarica, power-up, vita extra, avanzamento di un fotogramma. Comandi da tastiera e da barra touch. | UR-10 |
 | SR-DEV-SAFE | I comandi non alterano la simulazione quando sono spenti, e una partita che li ha usati è esclusa dal record e lo dichiara a schermo. | UR-10 |
+| SR-CUBO | Quadrotto, ottavo nemico: con `dallAlto` entra cadendo dal soffitto; gira lo schema scendendo ripiano per ripiano fino al pavimento, poi risale saltando; fra i bordini (`B`) va e viene e a caso li scavalca (1/4, arrabbiato 1/2); al bordo aperto si gira (3/4); salta da solo solo per scavalcare, risalire o se fermo da 20 tick. Pericolosità 0,8, il più mansueto. | UR-38 |
+| SR-ATTI | `LevelDef.atto` raggruppa gli schemi della storia; la campagna ordina per atto (gli schemi senza atto in coda) e dentro l'atto per difficoltà. | UR-37 |
+| SR-ERBA | Tema prato (atto 1): fili d'erba solo sulle superfici calpestabili, che ondeggiano col tempo e si piegano lontano da chi ci passa. Solo grafica. | UR-37 |
+| SR-RIVA | Atto 2: tema riva a fasce (erba in alto, muschio, pietra bagnata in basso) e stagno; gocce che si staccano dai ripiani bagnati e schizzano sul primo appoggio; vesti acquatiche dei mostri (pesce, libellula, goccia) solo nei temi d'acqua; `waterEvery` per schema (0 nel primo, doppio dal secondo). Niente Gommolo né Spettro; lo Spruzzo debutta nell'ultimo schema. | UR-40 |
+| SR-HOP | Il Saltarello tenta il salto grande solo se la rana è più in alto entro 2 tasselli in orizzontale, e solo con probabilità 1/3 (1/2 arrabbiato); altrimenti saltella. | UR-40 |
+| SR-SCOGLI | Atto 3 (tema scogli, sott'acqua): alghe rade, bollicine che salgono; debutto del Gommolo nel primo schema e del Chicco in seguito; nessuno Spettro; Imbuto chiude l'atto. Solo la grafica cambia. | UR-41 |
+| SR-TENDA | Due tasselli nuovi: `|` tenda d'alghe e `,` interno del rifugio. Per la rana e per le bolle sono aria; per i mostri sono blocchi (`gridMostri`). In Imbuto nessun mostro entra nel rifugio, neanche spinto; la rana esce, rientra e spara attraverso la tenda. Il rifugio si disegna come grotta in ombra. | UR-41 |
+| SR-AGGANCIO | I mostri sprofondati di non più di 3 px in una superficie vengono rimessi sopra; la rana no (la sua portata di salto non cambia). | UR-41 |
 | SR-ARC-02 | Una sola implementazione della fisica: il modello di raggiungibilità deriva la portata del salto dalle stesse costanti della simulazione, e il test la confronta con la simulazione reale. | qualità |
 
 ## 3. Requisiti di sottosistema (SSR) e matrice di tracciabilità
@@ -258,6 +271,28 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SSR-DEV-08 | Spegnendo la modalità si azzerano god mode, schema forzato e pannello | `SSR-DEV-08` |
 | SSR-DEV-09 | Con i comandi spenti la simulazione è bit-identica alla versione senza dev | `SSR-DEV-09` |
 | SSR-DEV-10 | Nel file impacchettato `#dev` accende la modalità e la barra comandi funziona | `SSR-DEV-10` |
+| SSR-SCH-01 | 26 schemi in `schemi.ts` con nomi distinti; righe solo di `#`, `.`, `:`, `B`, `|`, `,` | `SSR-SCH-01` |
+| SSR-CAMP-02 | Campagna ordinata per atto e, dentro l'atto, per difficoltà; i primi 15 sono 5+5+5 | `SSR-CAMP-02` |
+| SSR-CUBO-01 | In Omaggio il Quadrotto entra cadendo dal soffitto, si posa sul ripiano più alto, è catturabile anche cadendo | `SSR-CUBO-01` |
+| SSR-CUBO-02 | Gira tutto lo schema: scende fino al pavimento e risale saltando | `SSR-CUBO-02` |
+| SSR-CUBO-03 | Fra i bordini va e viene, poi a caso li scavalca | `SSR-CUBO-03` |
+| SSR-CUBO-04 | Non salta mai di sua iniziativa scendendo | `SSR-CUBO-04` |
+| SSR-CUBO-05 | Arrabbiato scavalca e risale più spesso; pericolosità minima | `SSR-CUBO-05` |
+| SSR-CUBO-06 | Al bordo aperto di solito si gira, a volte cade | `SSR-CUBO-06` |
+| SSR-ERBA-01 | Primi cinque schemi a tema erba; fili solo sulle superfici calpestabili | `SSR-ERBA-01` |
+| SSR-ERBA-02 | I fili ondeggiano col tempo e si piegano lontano da chi passa | `SSR-ERBA-02` |
+| SSR-ERBA-03 | Erba disegnata solo nei temi d'erba; la simulazione non cambia | `SSR-ERBA-03` |
+| SSR-RIVA-01 | Il secondo atto comincia dalla riva, poi lo stagno; zero acqua nel primo, doppia dal secondo | `SSR-RIVA-01` |
+| SSR-RIVA-02 | Nella riva le fasce vanno dall'erba alla pietra bagnata | `SSR-RIVA-02` |
+| SSR-RIVA-03 | Le gocce si staccano dal bordo inferiore, cadono e schizzano sul primo appoggio | `SSR-RIVA-03` |
+| SSR-RIVA-04 | Nei temi d'acqua cambia la veste, non il comportamento | `SSR-RIVA-04` |
+| SSR-RIVA-05 | Atto 2 senza Gommolo né Spettro; Spruzzo all'ultimo schema | `SSR-RIVA-05` |
+| SSR-RIVA-06 | Nelle vasche di Torri di sapone i pesciolini restano chiusi, ma escono con la rana più in alto | `SSR-RIVA-06` |
+| SSR-RIVA-07 | Salto grande del Saltarello solo con la rana quasi sopra, e non sempre | `SSR-RIVA-07` |
+| SSR-SCOGLI-01 | Atto 3 sott'acqua: Scogliera, Arco di corallo, Faraglioni, Secche, Imbuto; debutti di Gommolo e Chicco; niente Spettro | `SSR-SCOGLI-01` |
+| SSR-SCOGLI-02 | Sott'acqua alghe rade e bollicine (non nei temi asciutti); grotta e tenda disegnate solo dove ci sono; solo grafica | `SSR-SCOGLI-02` |
+| SSR-TENDA-01 | `|` e `,` sono aria per rana e bolle, blocchi per i mostri; griglia invariata dove non ci sono | `SSR-TENDA-01` |
+| SSR-TENDA-02 | Imbuto: 8 semi × 40 s nessun mostro nel rifugio; nessun mostro spinto ci entra; la rana esce, rientra e spara attraverso la tenda | `SSR-TENDA-02` |
 | SR-ARC-01 | Confine di modulo `game/` | `SR-ARC-01` |
 | SSR-SPR-01 | Sprite 16×16, colori solo da palette | `SSR-SPR-01` |
 | SSR-AUD-01 | Ogni `SfxName` ha una definizione valida (`Record` esaustivo) | `SSR-AUD-01` |
@@ -265,7 +300,7 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SSR-PKG-02 | Payload `type="text/plain"`, nessun `src`/`href`/URL esterno, sostituzione sicura di `$&` | `SSR-PKG-02` |
 | SSR-PKG-03 | Smoke jsdom sul file impacchettato: avvio, loop attivo, tastiera | `SSR-PKG-03` |
 
-Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispositivo**): SR-IN (touch reale), audio, due giocatori su una tastiera fisica (tasti premuti insieme). La resa del font, dell'HUD, della finestra TASTI e della partita in due è stata controllata a vista su Chrome (headless) e su canvas di Node.
+Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispositivo**): SR-IN (touch reale), audio, due giocatori su una tastiera fisica (tasti premuti insieme), il gusto degli schemi dei tre atti. Gli schemi degli atti sono stati controllati a vista con fermi immagine e anteprime animate simulate, e col modello di raggiungibilità (nessuna trappola, nessuna sacca) — per Imbuto anche con 40 partite da un minuto, mostri arrabbiati compresi, senza mai un mostro nel rifugio. La resa del font, dell'HUD, della finestra TASTI e della partita in due è stata controllata a vista su Chrome (headless) e su canvas di Node.
 
 ## 4. Analisi dei rischi (S = gravità, O = occorrenza, D = rilevabilità; 1–5, RPN = S·O·D)
 
@@ -345,6 +380,13 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | RISK-29 | Scudo troppo forte ⇒ annulla il rischio del gioco | UR-11 | 2 | 4 | 3 | 24 | Poche cariche (2 per vita, max 4), 300 ms, niente ricarica dentro il livello | aperto: da tarare giocando |
 | RISK-30 | Nemico respinto fuori dal campo o incastrato in un muro | SR-SHD | 3 | 3 | 3 | 27 | Volanti limitati al campo, terrestri passano dalla fisica normale e invertono la spinta sui muri; SSR-ENM-03 copre i limiti su lunghe simulazioni | 3·1·2 = 6 |
 | RISK-31 | Terzo pulsante che affolla i controlli touch | UR-11 | 2 | 3 | 3 | 18 | SCUDO più piccolo e defilato rispetto a SALTO e BOLLA | aperto: da provare su telefono |
+| RISK-76 | L'aggancio di 3 px applicato anche alla rana cambia la portata dei salti | SR-AGGANCIO | 3 | 4 | 2 | 24 | Provato e annullato: rompeva SSR-REACH-02 e SSR-GYM-02. Ora è un parametro di `moveBody` passato solo dai mostri; una mutazione che lo applica a tutti viene colta | 3·1·1 = 3 |
+| RISK-77 | Un mostro entra nel rifugio di Imbuto sfruttando i margini della fisica (angolo del tetto, spinta) | SR-TENDA | 4 | 4 | 3 | 48 | Tenda sul tetto, `B` e pilastri provati e tutti violati; risolto con l'interno `,` solido per i mostri più l'aggancio. SSR-TENDA-02 (8 semi × 40 s e spinta contro la tenda) e una prova di 40 semi × 60 s con mostri arrabbiati | 4·1·2 = 8 |
+| RISK-78 | Il rifugio rende Imbuto troppo facile | UR-41 | 2 | 3 | 4 | 24 | Dal rifugio si spara ma non si scoppiano le bolle né si raccolgono i premi: bisogna uscire | aperto: da tarare giocando |
+| RISK-79 | I pesciolini delle vasche escono troppo o mai | SR-HOP | 2 | 4 | 3 | 24 | Regola SR-HOP: misurati ~5/40 fuori dopo 5 s con la rana sul bordo, 13/40 dopo 20 s; 0 con la rana in basso | aperto: da tarare giocando |
+| RISK-80 | Con l'ordine per atti la difficoltà non cresce sempre (Scogliera 7,4 dopo Torri di sapone 8,7) | SR-ATTI | 1 | 5 | 1 | 5 | Accettato: un atto nuovo riparte più facile, come i mondi di un platform | 1·5·1 = 5 |
+| RISK-81 | Il Quadrotto salta contro i muri esterni o resta incastrato | SR-CUBO | 2 | 4 | 2 | 16 | Lo scavalcamento vale solo per i bordini `B`; il salto è azzerato solo da appoggiato e in discesa; da fermo 20 tick salta | 2·1·1 = 2 |
+| RISK-82 | Uno schema chiuso contro il requisito "aperto" | UR-39 | 3 | 3 | 2 | 18 | Successo in Scaffali (chiuso per eliminare una zona irraggiungibile): il committente l'ha rifiutato e ha scelto una buca centrale. Lezione di RISK-58: chiedere prima di cambiare un vincolo | 3·1·1 = 3 |
 | RISK-27 | Codice di sviluppo che appesantisce o altera la build di gioco | SR-DEV-SAFE | 2 | 2 | 3 | 12 | Comandi come funzioni esplicite fuori da `step`; SSR-DEV-09 confronta la simulazione bit per bit | 2·1·2 = 4 |
 
 ## 5. Registro decisioni
@@ -386,6 +428,16 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | DEC-78 | Seconda rana speculare se lo schema lì è uguale, altrimenti sulla prima | presa | Lo specchio è l'uso del genere, ma negli schemi asimmetrici potrebbe finire dentro un blocco o sopra un varco: la partenza della prima è garantita dalla validazione |
 | DEC-79 | Due giocatori solo con un puntatore fine | presa | Sul telefono c'è un solo set di comandi touch |
 | DEC-80 | Icone di servizio in una fila sopra lo schermo | presa, **modifica** di DEC-34 | DEC-34 le voleva fuori dalla fila dei comandi e resta valida; ma sovrapposte al canvas coprivano l'HUD a destra, che ora ospita il 2UP |
+| DEC-81 | La campagna si ordina per atto, poi per difficoltà | presa, **modifica** di DEC-36 | La storia ha un ordine narrativo: senza, gli schemi dell'acqua finivano in mezzo al prato. Dentro l'atto e per gli schemi senza atto vale ancora la metrica |
+| DEC-82 | Il Quadrotto è un mostro nuovo, non un comportamento della Molla | presa | L'omaggio chiede camminatori che entrano dall'alto e girano tutto lo schema: un'IA diversa da quella della Molla, con una sagoma quadrata riconoscibile |
+| DEC-83 | Scaffali aperto con una sola buca al centro di pavimento e soffitto | presa, **modifica** di DEC-42 | Chiudere l'ultimo ripiano lasciava una striscia irraggiungibile; chiudere anche il pavimento violava UR-39. Scelta del committente fra le opzioni proposte |
+| DEC-84 | Le vesti d'acqua sono una tabella del renderer per tema | presa | La simulazione non sa dei pesci: lo stesso Saltarello, un altro sprite. SSR-RIVA-04 lo verifica bit per bit |
+| DEC-85 | Il ritmo dell'acqua è un campo dello schema (`waterEvery`), 0 per spegnerla | presa | Estende DEC-47: il primo schema dell'atto senza acqua, dal secondo il doppio |
+| DEC-86 | Il Saltarello fa il salto grande solo con la rana quasi sopra, e non sempre | presa, **modifica** del comportamento del Saltarello | Nelle vasche i pesciolini uscivano subito; il salto grande resta una minaccia quando sei sopra di loro, non una via di fuga sempre aperta |
+| DEC-87 | Gommolo e Spettro fuori dall'atto dell'acqua; il Gommolo debutta negli scogli | presa | I mostri entrano in ordine di difficoltà lungo la storia. Pozzo, rimasto con pochi nemici, ha ricevuto un Quadrotto |
+| DEC-88 | Tenda e rifugio sono tasselli propri, e i mostri vedono una griglia diversa | presa | Una sola fisica con due viste della mappa: per i mostri `|` e `,` diventano `B` (`gridMostri`, in cache). Nessun caso speciale nella fisica; il modello di raggiungibilità resta quello della rana |
+| DEC-89 | Aggancio di 3 px solo per i mostri | presa | Chiude l'ultimo varco del rifugio (cadevano attraverso l'angolo del tetto) senza toccare la portata dei salti della rana (RISK-76) |
+| DEC-90 | Imbuto ispirato al livello 10 del genere, ridisegnato | presa | Coerente con DEC-28: si riprende l'idea (rifugio in basso a sinistra, imbuto a gradini che si fa pozzo), non la mappa |
 | DEC-62 | Il criterio d'atterraggio è lo spazio per il corpo, non l'altezza della pila | presa | Richiesta iniziale formulata sulle altezze ("2 o 3 blocchi impilati"); chiarita dal committente: vale per ogni altezza e ogni tassello, e conta lo spazio in discesa. Sostituisce il controllo per colonna di DEC-61 |
 | DEC-68 | La luce della rana è costante; svanisce solo quella delle bolle | presa, da confermare | La richiesta si presta a due letture. Con la luce della rana che si consuma lo schema diventerebbe ingiocabile col passare del tempo; così le bolle diventano lampade da tenere accese sparando |
 | DEC-69 | La notte è solo presentazione, non un parametro della simulazione | presa | Separazione `game/` → `render/` già in essere: la notte cambia cosa vedi, non cosa succede. Verificato da SSR-NIGHT-03 |
