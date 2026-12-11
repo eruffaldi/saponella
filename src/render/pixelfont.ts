@@ -155,11 +155,18 @@ export function textBox(text: string, x: number, y: number, scale: number, align
  */
 export function drawPixelText(
   g: CanvasRenderingContext2D, text: string, x: number, y: number, scale: number, color: string,
-  align: Align = 'center', shadow: string | null = '#0b0820',
+  align: Align = 'center', shadow: string | null = '#0b0820', contorno = false,
 ): void {
   const box = textBox(text, x, y, scale, align);
   const pezzi = runs(text);
-  if (shadow) {
+  if (shadow && contorno) {
+    // contorno pieno di un pixel dello schermo tutt'intorno, più l'ombra: si legge anche sull'erba e sulle bolle
+    g.fillStyle = shadow;
+    for (const r of pezzi) {
+      g.fillRect(box.x + r.x * scale - 1, box.y + r.y * scale - 1, r.w * scale + 2, scale + 2);
+      g.fillRect(box.x + (r.x + 1) * scale, box.y + (r.y + 1) * scale, r.w * scale, scale);
+    }
+  } else if (shadow) {
     g.fillStyle = shadow;
     for (const r of pezzi) g.fillRect(box.x + (r.x + 1) * scale, box.y + (r.y + 1) * scale, r.w * scale, scale);
   }

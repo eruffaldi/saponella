@@ -26,23 +26,23 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 189 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (191 iniettati: 186 intercettati, 5 senza effetto osservabile).
+- **Test verificati per mutazione**: 191 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (200 iniettati: 195 intercettati, 5 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
 Il sorgente sta in questo branch; il gioco compilato è pubblicato separatamente sul branch `gh-pages`.
 
-Output della build: **un solo file HTML** (`dist/saponella.html`, ~163 KiB).
+Output della build: **un solo file HTML** (`dist/saponella.html`, ~164 KiB).
 
 ## Come si gioca
 
 | Azione | Tastiera (da soli) | Touch |
 |---|---|---|
-| Muovi | ← → · A D | croce direzionale (metà sinistra/destra) |
-| Salta | Spazio · ↑ | SALTO |
+| Muovi | A D · ← → | croce direzionale (metà sinistra/destra) |
+| Salta | W · ↑ | SALTO |
 | Bolla | Ctrl · X (sul Mac X · Option) | BOLLA |
-| Scudo | Shift · ↓ | SCUDO |
+| Scudo | S · ↓ | SCUDO |
 | Pausa / Audio | P · Esc / M | icone sopra lo schermo |
 | Grafica | T | pulsante `01` / `▦` sopra lo schermo |
 | Tasti | O | pulsante TASTI sopra lo schermo |
@@ -53,7 +53,9 @@ azione ne ha uno o due; lo stesso tasto non può fare due cose (se serve, i due 
 scelta resta salvata nel browser, PREDEFINITI la annulla. Sotto lo schermo c'è sempre l'elenco dei tasti
 in uso. P, Esc, M, T, O, F1, F2 e Tab restano alla pagina.
 
-Sul Mac la bolla non è su Ctrl perché Ctrl+frecce cambia scrivania.
+Sul Mac la bolla non è su Ctrl perché Ctrl+frecce cambia scrivania. Ctrl+W chiude la scheda e nessuna
+pagina può impedirlo: con W che salta e Ctrl che spara può capitare per sbaglio, quindi a partita in corso
+il browser chiede conferma prima di chiudere.
 
 - Le piattaforme si attraversano dal basso; cadendo dal varco del pavimento si rientra dall'alto.
 - Tieni premuto SALTO mentre cadi su una bolla per rimbalzarci sopra invece di romperla: si possono scalare

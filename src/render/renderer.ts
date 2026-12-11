@@ -86,6 +86,8 @@ const THEMES: readonly Theme[] = [
 
 /** Tenda d'alghe (SR-TENDA). */
 const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
+/** Opacità del velo dietro il titolo (SR-TITOLO). */
+export const TITLE_VEIL = 0.62;
 /** Ombra del rifugio dietro la tenda (SR-TENDA). */
 export const GROTTA = 'rgba(4,10,24,0.45)';
 
@@ -320,10 +322,13 @@ export class Renderer {
    * Ogni scritta passa da qui: font bitmap a pixel interi, mai il font del sistema (SR-FONT).
    * `scale` è il lato in pixel di un pixel del glifo; `y` è il centro verticale.
    */
+  /** Le scritte sopra lo schema (titolo, presentazione) hanno il contorno pieno: si leggono su ogni sfondo. */
+  private contorno = false;
+
   private text(str: string, x: number, y: number, scale: number, color: string, align: Align = 'center'): void {
     const g = this.ctx;
     if (!g) return;
-    drawPixelText(g, str, x, y, scale, color, align);
+    drawPixelText(g, str, x, y, scale, color, align, '#0b0820', this.contorno);
     if (this.textLog) this.textLog.push({ text: str, ...textBox(str, x, y, scale, align), scale, zone: this.zone });
   }
 
@@ -768,7 +773,7 @@ export class Renderer {
       g.strokeRect(x - 35.5, y - 6.5, 71, 13);
       this.textLog?.push({ text: '', x: x - 36, y: y - 7, w: 72, h: 14, scale: 1, zone: 'testo' });
     }
-    this.text(label, x, y, 1, on ? (attiva ? '#ffffff' : '#a8b4e0') : '#6b6a9a');
+    this.text(label, x, y, 1, on ? (attiva ? '#ffffff' : '#a8b4e0') : '#9496c4');
   }
 
   /** Invito a rientrare per chi è fuori in cooperativa, se il compagno può prestare una vita. */
@@ -841,10 +846,20 @@ export class Renderer {
   }
 
   private overlay(s: GameState, paused: boolean): void {
+    this.contorno = s.mode === 'title' || s.mode === 'intro';
+    try {
+      this.overlayTesti(s, paused);
+    } finally {
+      this.contorno = false;
+    }
+  }
+
+  private overlayTesti(s: GameState, paused: boolean): void {
     const blink = (s.tick >> 5) & 1;
     switch (s.mode) {
       case 'title':
-        this.veil(0.35);
+        // velo più scuro dietro le scritte del titolo (SR-TITOLO): lo schema resta visibile ma non disturba
+        this.veil(TITLE_VEIL);
         this.text('SAPONELLA', 128, 62, 4, '#8fe8ff');
         this.text('UNA RANA, MILLE BOLLE', 128, 90, 1, '#ffd23f');
         this.drawSprite('frog', BODY.frog, 120, 108, (s.tick >> 6) & 1 ? 1 : -1);
@@ -865,7 +880,7 @@ export class Renderer {
         }
         break;
       case 'intro':
-        this.veil(0.25);
+        this.veil(0.45);
         this.text(introTitle(s), 128, 96, 3, '#ffd23f');
         this.text(s.level.name, 128, 120, bestScale(s.level.name, VIEW_W - 16, 2), '#ffffff');
         if (s.loop > 0) this.text(`GIRO ${s.loop + 1}`, 128, 136, 1, '#ff5a7a');

@@ -27,9 +27,10 @@ import {
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
 import {
   ACTIONS, RESERVED, SLOTS, bind, defaultKeys, helpLine, keyMap, keyName, loadKeys, problems, unbind, type KeyConfig,
+  confermaUscita,
 } from '../keys';
 import { InputController } from '../input';
-import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema } from '../render/renderer';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
 import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
 import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
@@ -2854,13 +2855,14 @@ describe('Font a pixel', () => {
 // ------------------------------------------------------------ tasti
 
 describe('Tasti', () => {
-  it('SSR-KEYS-01: schemi predefiniti validi e convenzionali: frecce, Spazio salta, Ctrl bolla (X sul Mac)', () => {
+  it('SSR-KEYS-01: schemi predefiniti validi e convenzionali: da soli WASD con le frecce come secondo, Ctrl bolla (X sul Mac)', () => {
     for (const mac of [false, true]) {
       const k = defaultKeys(mac);
       expect(problems(k), `mac=${mac}`).toEqual([]);
-      expect(k.solo.left).toContain('ArrowLeft');
-      expect(k.solo.right).toContain('ArrowRight');
-      expect(k.solo.jump[0]).toBe('Space');
+      expect(k.solo.left).toEqual(['KeyA', 'ArrowLeft']);
+      expect(k.solo.right).toEqual(['KeyD', 'ArrowRight']);
+      expect(k.solo.jump).toEqual(['KeyW', 'ArrowUp']);
+      expect(k.solo.shield).toEqual(['KeyS', 'ArrowDown']);
       expect(k.solo.fire[0]).toBe(mac ? 'KeyX' : 'ControlLeft');
       // Ctrl+frecce sul Mac cambia scrivania: lì nessun Ctrl insieme alle frecce
       if (mac) expect(k.solo.fire.some((c) => c.startsWith('Control'))).toBe(false);
@@ -2871,6 +2873,11 @@ describe('Tasti', () => {
       for (const a of ACTIONS) for (const c of k.p2[a]) expect(uno.has(c), c).toBe(false);
       for (const sl of SLOTS) for (const a of ACTIONS) for (const c of k[sl][a]) expect(RESERVED).not.toContain(c);
     }
+  });
+
+  it('SSR-KEYS-06: Ctrl+W chiuderebbe la scheda: a partita in corso la pagina chiede conferma, altrove no', () => {
+    for (const m of ['intro', 'play', 'clear'] as const) expect(confermaUscita(m), m).toBe(true);
+    for (const m of ['title', 'gameover', 'victory'] as const) expect(confermaUscita(m), m).toBe(false);
   });
 
   it('SSR-KEYS-02: assegnare un tasto lo toglie da dove era, scambia se serve, rifiuta i riservati', () => {
@@ -2898,8 +2905,8 @@ describe('Tasti', () => {
     for (const c of RESERVED) expect(bind(k, 'solo', 'jump', 0, c), c).toBeNull();
     expect(bind(k, 'solo', 'jump', 2, 'KeyQ')).toBeNull();
     // il secondo tasto si toglie, il primo no
-    expect(unbind(k, 'solo', 'jump', 1).solo.jump).toEqual(['Space']);
-    expect(unbind(unbind(k, 'solo', 'jump', 1), 'solo', 'jump', 0).solo.jump).toEqual(['Space']);
+    expect(unbind(k, 'solo', 'jump', 1).solo.jump).toEqual(['KeyW']);
+    expect(unbind(unbind(k, 'solo', 'jump', 1), 'solo', 'jump', 0).solo.jump).toEqual(['KeyW']);
   });
 
   it('SSR-KEYS-03: configurazione salvata riletta, o predefinita se manca o è rovinata', () => {
@@ -2912,7 +2919,8 @@ describe('Tasti', () => {
     expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: [] } }), false)).toEqual(k);
     expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: ['KeyP'] } }), false)).toEqual(k); // riservato
     expect(loadKeys(JSON.stringify({ solo: mia.solo }), true)).toEqual(defaultKeys(true));
-    expect(keyMap(k.solo).get('Space')).toBe('jump');
+    expect(keyMap(k.solo).get('KeyW')).toBe('jump');
+    expect(keyMap(k.solo).get('Space')).toBeUndefined();
   });
 
   it('SSR-KEYS-04: nomi dei tasti brevi, scritti col font a pixel, con l\'etichetta vera se il browser la dà', () => {
@@ -2928,7 +2936,7 @@ describe('Tasti', () => {
     const codici = ['Backquote', 'Backslash', 'BracketLeft', 'Quote', 'NumpadAdd', 'NumpadEnter', 'F9', 'ContextMenu', 'AltRight', 'MetaLeft',
       ...SLOTS.flatMap((sl) => ACTIONS.flatMap((a) => [...defaultKeys(false)[sl][a], ...defaultKeys(true)[sl][a]]))];
     for (const c of codici) expect(missingGlyphs(keyName(c)), c).toEqual([]);
-    expect(helpLine(defaultKeys(false).solo)).toEqual(['← → MUOVI', 'SPAZIO SALTO', 'CTRL BOLLA', 'SHIFT SCUDO']);
+    expect(helpLine(defaultKeys(false).solo)).toEqual(['A D MUOVI', 'W SALTO', 'CTRL BOLLA', 'S SCUDO']);
   });
 
   it('SSR-KEYS-05: da soli comanda lo schema solo; in due ognuno il suo; un tocco breve non si perde', () => {
@@ -3840,6 +3848,43 @@ describe('Scogli', () => {
 });
 
 describe('Grafica e audio', () => {
+  it('SSR-TITOLO-01: le scritte del titolo e della presentazione hanno il contorno pieno e un velo scuro dietro', () => {
+    // il contorno: un rettangolo scuro attorno a ogni tratto, oltre all'ombra
+    const conta = (contorno: boolean): string[] => {
+      const r = registratore();
+      drawPixelText(r.ctx, 'BOLLA', 50, 50, 1, '#ffffff', 'center', '#0b0820', contorno);
+      return r.log.filter((l) => l.startsWith('fillRect('));
+    };
+    const semplice = conta(false);
+    const pieno = conta(true);
+    expect(pieno.length).toBe(semplice.length / 2 * 3);
+    expect(pieno.some((l) => !semplice.includes(l))).toBe(true);
+    const disegna = (mode: GameState['mode']): string[] => {
+      const s = playing(livello('Omaggio'));
+      s.mode = mode;
+      const r = registratore();
+      new Renderer(r.ctx, telaFinta()).draw(s, false);
+      return r.log;
+    };
+    const titolo = disegna('title');
+    expect(TITLE_VEIL).toBeGreaterThanOrEqual(0.6);
+    expect(titolo).toContain(`fillStyle=rgba(8,6,24,${TITLE_VEIL})`);
+    // e il sottotitolo è disegnato proprio col contorno
+    const atteso = registratore();
+    drawPixelText(atteso.ctx, 'UNA RANA, MILLE BOLLE', 128, 90, 1, '#ffd23f', 'center', '#0b0820', true);
+    for (const l of atteso.log.filter((x) => x.startsWith('fillRect('))) expect(titolo).toContain(l);
+    // in gioco le scritte restano con la sola ombra: il contorno non si porta dietro dal titolo
+    const s = playing(livello('Omaggio'));
+    const fresco = registratore();
+    new Renderer(fresco.ctx, telaFinta()).draw(s, false);
+    const r = registratore();
+    const stesso = new Renderer(r.ctx, telaFinta());
+    stesso.draw({ ...s, mode: 'title' }, false);
+    r.log.length = 0;
+    stesso.draw(s, false);
+    expect(r.log).toEqual(fresco.log);
+  });
+
   it('SSR-SPR-01: ogni sprite è 16x16 e usa solo colori della palette', () => {
     for (const n of SPRITE_NAMES) {
       const full = expand(SPRITES[n]);
@@ -4027,7 +4072,7 @@ describe('Packaging single-file', () => {
     // l'aiuto nasce dai tasti veri
     const aiuto = doc.getElementById('help')!;
     expect(aiuto.querySelectorAll('svg.px').length).toBeGreaterThan(5);
-    expect(aiuto.getAttribute('aria-label')).toContain('SPAZIO SALTO');
+    expect(aiuto.getAttribute('aria-label')).toContain('W SALTO');
     // il CSS dà altezze multiple di 7 px alle scritte: pixel interi
     const css = doc.querySelector('style')!.textContent ?? '';
     expect(css).toMatch(/svg\.px\{[^}]*height:14px/);
@@ -4083,12 +4128,19 @@ describe('Packaging single-file', () => {
     expect(errors).toEqual([]);
     expect(game!.state.dev.enabled).toBe(true);
     expect(w.document.body.classList.contains('dev')).toBe(true);
+    // nel titolo la pagina si chiude senza domande (SSR-KEYS-06)
+    const esci = (): boolean => !w.dispatchEvent(new w.Event('beforeunload', { cancelable: true }));
+    expect(game!.state.mode).toBe('title');
+    expect(esci()).toBe(false);
     // il pulsante "LIV ▶" carica davvero il livello successivo
     const before = game!.state.levelIndex;
     w.document.getElementById('dev-next')!.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
     await new Promise((r) => setTimeout(r, 120));
     expect(game!.state.levelIndex).toBe(before + 1);
     expect(game!.state.dev.used).toBe(true);
+    // a partita avviata chiede conferma (Ctrl+W per sbaglio)
+    expect(['intro', 'play']).toContain(game!.state.mode);
+    expect(esci()).toBe(true);
     dom.window.close();
   });
 });

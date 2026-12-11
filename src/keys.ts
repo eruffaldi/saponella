@@ -2,10 +2,12 @@
  * Tasti del PC (SR-KEYS): tre schemi rimappabili — da soli, e in due il primo e il secondo giocatore.
  * Modulo puro: niente DOM, niente localStorage; la pagina carica, salva e mostra.
  *
- * Gli schemi predefiniti seguono le convenzioni più diffuse dei giochi da PC: frecce per muoversi,
- * Spazio per saltare, Ctrl per sparare. Sul Mac Ctrl+frecce cambia scrivania, quindi lì la bolla
- * va su X e Option. In due, il primo giocatore tiene la parte sinistra della tastiera (A/D e lo
- * stesso Spazio/Ctrl/Shift di quando gioca da solo), il secondo le frecce con Invio vicino.
+ * Gli schemi predefiniti seguono le convenzioni più diffuse dei giochi da PC. Da soli (dalla v1.20,
+ * scelta del committente): WASD — W salta, A/D muovono, S scudo — con Ctrl per la bolla, e le frecce
+ * come secondo tasto di ogni movimento; X è la seconda bolla. Sul Mac Ctrl+frecce cambia scrivania,
+ * quindi lì la bolla va su X e Option. Ctrl+W chiude la scheda e la pagina non può impedirlo: durante
+ * una partita la pagina chiede conferma prima di chiudersi (RISK-83). In due, il primo giocatore tiene
+ * la parte sinistra della tastiera, il secondo le frecce con Invio vicino.
  */
 import type { Input } from './game/types';
 
@@ -30,11 +32,11 @@ export const RESERVED: readonly string[] = ['KeyP', 'Escape', 'KeyM', 'KeyT', 'K
 export function defaultKeys(mac: boolean): KeyConfig {
   return {
     solo: {
-      left: ['ArrowLeft', 'KeyA'],
-      right: ['ArrowRight', 'KeyD'],
-      jump: ['Space', 'ArrowUp'],
+      left: ['KeyA', 'ArrowLeft'],
+      right: ['KeyD', 'ArrowRight'],
+      jump: ['KeyW', 'ArrowUp'],
       fire: mac ? ['KeyX', 'AltLeft'] : ['ControlLeft', 'KeyX'],
-      shield: ['ShiftLeft', 'ArrowDown'],
+      shield: ['KeyS', 'ArrowDown'],
     },
     p1: {
       left: ['KeyA'],
@@ -185,4 +187,12 @@ export function helpLine(set: KeySet, name: (c: string) => string = (c) => keyNa
     `${primo('fire')} BOLLA`,
     `${primo('shield')} SCUDO`,
   ];
+}
+
+/**
+ * Ctrl+W (Cmd+W) chiude la scheda e la pagina non può fermarlo: con W che salta e Ctrl che spara
+ * succede per sbaglio. Durante una partita la pagina chiede conferma prima di chiudersi (RISK-83).
+ */
+export function confermaUscita(mode: string): boolean {
+  return mode === 'intro' || mode === 'play' || mode === 'clear';
 }

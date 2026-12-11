@@ -12,7 +12,7 @@ export const BACKENDS = ['pixel', 'matrix'] as const;
 export type Backend = (typeof BACKENDS)[number];
 import { Sfx } from './audio/sfx';
 import { InputController } from './input';
-import { RESERVED, helpLine, loadKeys, type KeyConfig } from './keys';
+import { RESERVED, confermaUscita, helpLine, loadKeys, type KeyConfig } from './keys';
 import { KeysDialog, pixelLabel } from './keysui';
 
 const KEYS_STORE = 'saponella.tasti.v1';
@@ -266,6 +266,13 @@ function main(): void {
       dialog.open(state.player2 && state.mode !== 'title' ? 'p1' : 'solo');
     }),
   );
+  // Ctrl+W chiuderebbe la scheda a metà partita: il browser chiede conferma (RISK-83)
+  window.addEventListener('beforeunload', (e) => {
+    if (!confermaUscita(state.mode)) return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
+
   window.addEventListener('keydown', (e) => {
     if (dialog.isOpen) return;
     if (e.code === 'KeyO') {
