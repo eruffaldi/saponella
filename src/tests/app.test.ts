@@ -26,9 +26,18 @@ import {
 } from '../game/types';
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
 import {
-  ACTIONS, RESERVED, SLOTS, bind, defaultKeys, helpLine, keyMap, keyName, loadKeys, problems, unbind, type KeyConfig,
-  confermaUscita,
+  ACTIONS, RESERVED, SLOTS, assegna, confermaUscita, defaultKeys, helpLine, keyName, problems, specTable, unbind,
 } from '../keys';
+import {
+  CONTROLS_VERSION, TOUCH_OFFSET_MAX, TOUCH_SIZE_MAX, applyPreset, clampTouch, currentPreset, defaultControls, defaultTouch,
+  loadControls, resetPlayer, saveControls, soloSets, type Controls, type TouchLayout,
+} from '../controls';
+import {
+  DEADZONE, assegnaPad, assignPads, defaultPad, defaultPadSet, nuovoPulsante, padActions, padButtonName, padLabel, padProblems,
+  padSpecTable, resetPad, unbindPad, type PadLike,
+} from '../gamepad';
+import { KeysDialog } from '../keysui';
+import { TouchLayoutUI, touchTransform } from '../touchui';
 import { InputController } from '../input';
 import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
@@ -2854,127 +2863,373 @@ describe('Font a pixel', () => {
 
 // ------------------------------------------------------------ tasti
 
-describe('Tasti', () => {
-  it('SSR-KEYS-01: schemi predefiniti validi e convenzionali: da soli WASD con le frecce come secondo, Ctrl bolla (X sul Mac)', () => {
-    for (const mac of [false, true]) {
-      const k = defaultKeys(mac);
-      expect(problems(k), `mac=${mac}`).toEqual([]);
-      expect(k.solo.left).toEqual(['KeyA', 'ArrowLeft']);
-      expect(k.solo.right).toEqual(['KeyD', 'ArrowRight']);
-      expect(k.solo.jump).toEqual(['KeyW', 'ArrowUp']);
-      expect(k.solo.shield).toEqual(['KeyS', 'ArrowDown']);
-      expect(k.solo.fire[0]).toBe(mac ? 'KeyX' : 'ControlLeft');
-      // Ctrl+frecce sul Mac cambia scrivania: lì nessun Ctrl insieme alle frecce
-      if (mac) expect(k.solo.fire.some((c) => c.startsWith('Control'))).toBe(false);
-      // in due: 1UP sulla parte sinistra, 2UP sulle frecce; nessun tasto in comune
-      expect(k.p1.left).toEqual(['KeyA']);
-      expect(k.p2.left).toEqual(['ArrowLeft']);
-      const uno = new Set(ACTIONS.flatMap((a) => k.p1[a]));
-      for (const a of ACTIONS) for (const c of k.p2[a]) expect(uno.has(c), c).toBe(false);
-      for (const sl of SLOTS) for (const a of ACTIONS) for (const c of k[sl][a]) expect(RESERVED).not.toContain(c);
-    }
+describe('Comandi', () => {
+  const padFinto = (index: number, premuti: number[] = [], x = 0, id = `Pad ${index} (STANDARD GAMEPAD Vendor: 045e)`): PadLike => ({
+    index, id, connected: true, axes: [x, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, (_, b) => ({ pressed: premuti.includes(b), value: premuti.includes(b) ? 1 : 0 })),
   });
 
-  it('SSR-KEYS-06: Ctrl+W chiuderebbe la scheda: a partita in corso la pagina chiede conferma, altrove no', () => {
-    for (const m of ['intro', 'play', 'clear'] as const) expect(confermaUscita(m), m).toBe(true);
-    for (const m of ['title', 'gameover', 'victory'] as const) expect(confermaUscita(m), m).toBe(false);
+  it('SSR-INPUT-01: le tabelle predefinite sono dati, identici a quelli della SPEC; da soli i due schemi sono attivi insieme', () => {
+    const spec = readFileSync(resolve(__dirname, '../../SPEC.md'), 'utf8');
+    const blocco = (nome: string): string => {
+      const m = new RegExp(`<!-- ${nome} -->\\n([\\s\\S]*?)\\n<!-- /${nome} -->`).exec(spec);
+      return m?.[1] ?? '';
+    };
+    expect(blocco('tabella-tasti')).toBe(specTable());
+    expect(blocco('tabella-pad')).toBe(padSpecTable());
+    const k = defaultKeys();
+    expect(problems(k)).toEqual([]);
+    expect(padProblems(defaultPad())).toEqual([]);
+    // mai modificatori: sono scorciatoie del browser (Ctrl+W chiude la scheda)
+    for (const sl of SLOTS) for (const a of ACTIONS) for (const c of k[sl][a]) expect(RESERVED, `${sl}.${a}`).not.toContain(c);
+    for (const m of ['ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight']) expect(RESERVED).toContain(m);
+    // classico: frecce + Z/X; mancino: A/D + K/L; ↑ e W saltano anche
+    expect([k.classico.left, k.classico.right, k.classico.jump, k.classico.fire]).toEqual([['ArrowLeft'], ['ArrowRight'], ['KeyZ', 'ArrowUp'], ['KeyX']]);
+    expect([k.mancino.left, k.mancino.right, k.mancino.jump, k.mancino.fire]).toEqual([['KeyA'], ['KeyD'], ['KeyK', 'KeyW'], ['KeyL']]);
+    // in due le mani restano lontane: 1UP A D F G, 2UP frecce . e "-" (Slash)
+    expect([k.p1.left, k.p1.right, k.p1.jump, k.p1.fire]).toEqual([['KeyA'], ['KeyD'], ['KeyF', 'KeyW'], ['KeyG']]);
+    expect([k.p2.left, k.p2.right, k.p2.jump, k.p2.fire]).toEqual([['ArrowLeft'], ['ArrowRight'], ['Period', 'ArrowUp'], ['Slash']]);
+    expect(defaultControls().solo).toEqual({ classico: true, mancino: true });
+    // nessun tastierino numerico nei predefiniti: molti portatili non ce l'hanno
+    for (const sl of SLOTS) for (const a of ACTIONS) for (const c of k[sl][a]) expect(c.startsWith('Numpad')).toBe(false);
+    // pad: croce o levetta, A salta, X o B bolla, Start pausa
+    const p = defaultPad()[0];
+    expect([p.left, p.right, p.jump, p.fire, p.pause]).toEqual([[14], [15], [0], [2, 1], [9]]);
   });
 
-  it('SSR-KEYS-02: assegnare un tasto lo toglie da dove era, scambia se serve, rifiuta i riservati', () => {
-    const k = defaultKeys(false);
-    // un tasto nuovo prende il posto
-    const a = bind(k, 'p1', 'fire', 0, 'KeyJ')!;
-    expect(a.p1.fire).toEqual(['KeyJ', 'KeyX']);
-    expect(k.p1.fire).toEqual(['ControlLeft', 'KeyX']); // l'originale non cambia
-    // un tasto del compagno passa a me; il compagno, rimasto senza, riceve il mio vecchio (scambio)
-    const b = bind(k, 'p1', 'left', 0, 'ArrowLeft')!;
-    expect(b.p1.left).toEqual(['ArrowLeft']);
-    expect(b.p2.left).toEqual(['KeyA']);
-    expect(problems(b)).toEqual([]);
-    // dentro la stessa azione si scambiano di posto
-    expect(bind(k, 'solo', 'fire', 0, 'KeyX')!.solo.fire).toEqual(['KeyX', 'ControlLeft']);
-    // gli schemi in due non toccano quello da soli
-    expect(bind(k, 'p2', 'fire', 1, 'Space')!.solo).toEqual(k.solo);
-    expect(bind(k, 'p2', 'fire', 1, 'Space')!.p1.jump).toEqual(['KeyW']);
-    // un tasto aggiunto come secondo, se era l'unico di un'altra azione: rifiutato, nessuna azione resta muta
-    const solo1 = { ...k, solo: { ...k.solo, left: ['ArrowLeft'] } } as KeyConfig;
-    expect(bind(solo1, 'solo', 'right', 1, 'ArrowLeft')).not.toBeNull();
-    const muto = { ...k, solo: { ...k.solo, right: ['ArrowRight'] } } as KeyConfig;
-    const r = bind(muto, 'solo', 'left', 1, 'ArrowRight');
-    expect(r === null || problems(r).length === 0).toBe(true);
-    for (const c of RESERVED) expect(bind(k, 'solo', 'jump', 0, c), c).toBeNull();
-    expect(bind(k, 'solo', 'jump', 2, 'KeyQ')).toBeNull();
+  it('SSR-INPUT-02: un tasto libero si assegna; uno già usato è un conflitto che si risolve scambiando o annullando', () => {
+    const k = defaultKeys();
+    const libero = assegna(k, 'classico', 'fire', 1, 'KeyV');
+    expect(libero.kind === 'ok' && libero.cfg.classico.fire).toEqual(['KeyX', 'KeyV']);
+    expect(k.classico.fire).toEqual(['KeyX']); // l'originale non cambia
+    // dentro la stessa azione si scambiano di posto, senza conflitto
+    const stesso = assegna(k, 'classico', 'jump', 0, 'ArrowUp');
+    expect(stesso.kind === 'ok' && stesso.cfg.classico.jump).toEqual(['ArrowUp', 'KeyZ']);
+    // conflitto con l'altro schema dello stesso gruppo: lo scambio dà a ciascuno il tasto dell'altro
+    const c = assegna(k, 'classico', 'jump', 0, 'KeyK');
+    expect(c.kind).toBe('conflitto');
+    if (c.kind !== 'conflitto') return;
+    expect(c.con).toEqual({ slot: 'mancino', action: 'jump', index: 0 });
+    expect(c.scambio!.classico.jump).toEqual(['KeyK', 'ArrowUp']);
+    expect(c.scambio!.mancino.jump).toEqual(['KeyZ', 'KeyW']);
+    expect(problems(c.scambio!)).toEqual([]);
+    // fra 1UP e 2UP vale lo stesso
+    const d = assegna(k, 'p1', 'fire', 0, 'Slash');
+    expect(d.kind === 'conflitto' && d.scambio!.p2.fire).toEqual(['KeyG']);
+    // aggiunto come secondo a chi ne ha uno solo: l'altro resterebbe muto, niente scambio possibile
+    const muto = assegna(k, 'classico', 'fire', 1, 'KeyL');
+    expect(muto.kind === 'conflitto' && muto.scambio).toBeNull();
+    // schemi di gruppi diversi possono condividere tasti (da soli e in due non giocano insieme)
+    expect(assegna(k, 'p1', 'fire', 1, 'KeyX').kind).toBe('ok');
+    // riservati, modificatori e posti inesistenti: rifiutati
+    for (const r of RESERVED) expect(assegna(k, 'classico', 'jump', 0, r).kind, r).toBe('rifiutato');
+    expect(assegna(k, 'classico', 'jump', 2, 'KeyQ').kind).toBe('rifiutato');
+    expect(assegna(k, 'classico', 'fire', 2, 'KeyQ').kind).toBe('rifiutato');
     // il secondo tasto si toglie, il primo no
-    expect(unbind(k, 'solo', 'jump', 1).solo.jump).toEqual(['KeyW']);
-    expect(unbind(unbind(k, 'solo', 'jump', 1), 'solo', 'jump', 0).solo.jump).toEqual(['KeyW']);
+    expect(unbind(k, 'classico', 'jump', 1).classico.jump).toEqual(['KeyZ']);
+    expect(unbind(unbind(k, 'classico', 'jump', 1), 'classico', 'jump', 0).classico.jump).toEqual(['KeyZ']);
   });
 
-  it('SSR-KEYS-03: configurazione salvata riletta, o predefinita se manca o è rovinata', () => {
-    const k = defaultKeys(false);
-    const mia = bind(k, 'solo', 'jump', 0, 'KeyZ')!;
-    expect(loadKeys(JSON.stringify(mia), false)).toEqual(mia);
-    expect(loadKeys(null, false)).toEqual(k);
-    expect(loadKeys('{non json', false)).toEqual(k);
-    expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: ['KeyZ'] } }), false)).toEqual(k); // doppione
-    expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: [] } }), false)).toEqual(k);
-    expect(loadKeys(JSON.stringify({ ...mia, solo: { ...mia.solo, fire: ['KeyP'] } }), false)).toEqual(k); // riservato
-    expect(loadKeys(JSON.stringify({ solo: mia.solo }), true)).toEqual(defaultKeys(true));
-    expect(keyMap(k.solo).get('KeyW')).toBe('jump');
-    expect(keyMap(k.solo).get('Space')).toBeUndefined();
+  it('SSR-INPUT-03: si salva tutto (tasti, schemi attivi, pad, touch) con una versione; altra versione o dati rovinati: predefiniti', () => {
+    const d = defaultControls();
+    const r = assegna(d.keys, 'mancino', 'fire', 0, 'KeyU');
+    const mia: Controls = { ...d, keys: r.kind === 'ok' ? r.cfg : d.keys, solo: { classico: false, mancino: true } };
+    mia.touch = { mirror: true, size: 1.2, offsets: { ...d.touch.offsets, jump: { x: 0.1, y: -0.2 } } };
+    expect(loadControls(saveControls(mia))).toEqual(mia);
+    expect(JSON.parse(saveControls(mia)).version).toBe(CONTROLS_VERSION);
+    expect(loadControls(null)).toEqual(d);
+    expect(loadControls('{non json')).toEqual(d);
+    // la v1 (con Ctrl alla bolla) non si migra: riparte dai predefiniti
+    expect(loadControls(JSON.stringify({ solo: { left: ['ArrowLeft'] } }))).toEqual(d);
+    expect(loadControls(JSON.stringify({ ...JSON.parse(saveControls(mia)), version: 1 }))).toEqual(d);
+    // una parte rovinata torna predefinita, le altre restano
+    const rotto = JSON.parse(saveControls(mia)) as Controls & { version: number };
+    rotto.keys.classico.fire = ['ControlLeft'];
+    const letto = loadControls(JSON.stringify(rotto));
+    expect(letto.keys).toEqual(d.keys);
+    expect(letto.touch).toEqual(mia.touch);
+    expect(loadControls(JSON.stringify({ ...rotto, keys: mia.keys, solo: { classico: false, mancino: false } })).solo).toEqual(d.solo);
+    expect(loadControls(JSON.stringify({ ...rotto, keys: mia.keys, pad: [{ ...defaultPadSet(), jump: [] }, defaultPadSet()] })).pad).toEqual(d.pad);
+    // il touch si riporta nei limiti
+    const fuori = { ...JSON.parse(saveControls(mia)), touch: { mirror: true, size: 9, offsets: { ...d.touch.offsets, fire: { x: 3, y: 0 } } } };
+    expect([loadControls(JSON.stringify(fuori)).touch.size, loadControls(JSON.stringify(fuori)).touch.offsets.fire.x]).toEqual([TOUCH_SIZE_MAX, TOUCH_OFFSET_MAX]);
+    const t = clampTouch({ mirror: true, size: 9, offsets: { ...d.touch.offsets, fire: { x: 3, y: Number.NaN } } });
+    expect([t.size, t.offsets.fire]).toEqual([TOUCH_SIZE_MAX, { x: TOUCH_OFFSET_MAX, y: 0 }]);
   });
 
-  it('SSR-KEYS-04: nomi dei tasti brevi, scritti col font a pixel, con l\'etichetta vera se il browser la dà', () => {
+  it('SSR-INPUT-04: nomi dei tasti col layout dell\'utente (il "-" italiano), scrivibili col font; aiuto con tutti gli schemi attivi', () => {
     expect(keyName('ArrowLeft')).toBe('←');
     expect(keyName('KeyA')).toBe('A');
-    expect(keyName('KeyA', 'q')).toBe('Q'); // AZERTY
-    expect(keyName('Space')).toBe('SPAZIO');
-    expect(keyName('ControlLeft')).toBe('CTRL');
-    expect(keyName('Numpad0')).toBe('NUM 0');
-    expect(keyName('Digit7')).toBe('7');
-    expect(keyName('Semicolon', 'ò')).toBe(';');
-    expect(keyName('IntlRo', 'ù')).toBe('Ù');
+    expect(keyName('KeyQ', 'a')).toBe('A'); // AZERTY
+    expect(keyName('Slash')).toBe('/');
+    expect(keyName('Slash', '-')).toBe('-'); // tastiera italiana
+    expect(keyName('Semicolon', 'ò')).not.toBe('');
+    expect(keyName('Semicolon', '§')).toBe(';'); // etichetta che il font non sa scrivere: nome fisso
     const codici = ['Backquote', 'Backslash', 'BracketLeft', 'Quote', 'NumpadAdd', 'NumpadEnter', 'F9', 'ContextMenu', 'AltRight', 'MetaLeft',
-      ...SLOTS.flatMap((sl) => ACTIONS.flatMap((a) => [...defaultKeys(false)[sl][a], ...defaultKeys(true)[sl][a]]))];
+      ...SLOTS.flatMap((sl) => ACTIONS.flatMap((a) => defaultKeys()[sl][a]))];
     for (const c of codici) expect(missingGlyphs(keyName(c)), c).toEqual([]);
-    expect(helpLine(defaultKeys(false).solo)).toEqual(['A D MUOVI', 'W SALTO', 'CTRL BOLLA', 'S SCUDO']);
+    for (let b = 0; b < 20; b++) expect(missingGlyphs(padButtonName(b)), String(b)).toEqual([]);
+    expect(missingGlyphs(padLabel('Xbox 360 Controller (XInput STANDARD GAMEPAD)'))).toEqual([]);
+    expect(padLabel('Xbox 360 Controller (XInput STANDARD GAMEPAD)')).toBe('XBOX 360 CONTROLLER');
+    const k = defaultKeys();
+    expect(helpLine([k.classico, k.mancino])).toEqual(['← → / A D MUOVI', 'Z / K SALTO', 'X / L BOLLA', 'GIU\' / S SCUDO']);
+    expect(helpLine(k.p2)).toEqual(['← → MUOVI', '. SALTO', '/ BOLLA', 'GIU\' SCUDO']);
+    expect(helpLine(soloSets({ ...defaultControls(), solo: { classico: false, mancino: true } }))[1]).toBe('K SALTO');
   });
 
-  it('SSR-KEYS-05: da soli comanda lo schema solo; in due ognuno il suo; un tocco breve non si perde', () => {
+  it('SSR-INPUT-05: da soli i due schemi insieme; in due ognuno il suo; tasti di gioco senza effetti del browser; fuori fuoco nulla resta premuto', () => {
     const dom = new JSDOM('');
     const w = dom.window as unknown as Window;
-    const io = new InputController(w, defaultKeys(false));
+    const io = new InputController(w, defaultControls());
     const giu = (code: string): KeyboardEvent => {
       const e = new dom.window.KeyboardEvent('keydown', { code, cancelable: true });
       w.dispatchEvent(e);
       return e as unknown as KeyboardEvent;
     };
     const su = (code: string): void => void w.dispatchEvent(new dom.window.KeyboardEvent('keyup', { code }));
-    expect(giu('ArrowLeft').defaultPrevented).toBe(true);
-    expect(io.read().left).toBe(true);
+    // destra e sinistra, senza scegliere
+    for (const [c, a] of [['ArrowLeft', 'left'], ['KeyA', 'left'], ['KeyZ', 'jump'], ['KeyK', 'jump'], ['KeyX', 'fire'], ['KeyL', 'fire']] as const) {
+      expect(giu(c).defaultPrevented, c).toBe(true);
+      expect(io.read()[a], c).toBe(true);
+      su(c);
+      io.sample();
+    }
     expect(io.read2().left).toBe(false);
-    su('ArrowLeft');
     expect(giu('KeyQ').defaultPrevented).toBe(false); // tasti non assegnati restano al browser
     // tocco più breve di un tick: visto una volta, poi consumato
-    giu('ControlLeft');
-    su('ControlLeft');
+    giu('KeyX');
+    su('KeyX');
     expect(io.sample()[0].fire).toBe(true);
     expect(io.sample()[0].fire).toBe(false);
-    // in due: frecce al secondo giocatore, A/D al primo
+    // uno schema spento da soli non comanda più
+    io.configure({ ...defaultControls(), solo: { classico: true, mancino: false } });
+    expect(giu('KeyK').defaultPrevented).toBe(false);
+    expect(io.read().jump).toBe(false);
+    io.configure(defaultControls());
+    // in due: frecce, punto e "-" al secondo giocatore, A D F G al primo; "/" non apre la ricerca
     io.duo = true;
     giu('ArrowLeft');
     giu('KeyD');
+    expect(giu('Slash').defaultPrevented).toBe(true);
     const [a, b] = io.sample();
-    expect([a.left, a.right, b.left, b.right]).toEqual([false, true, true, false]);
-    expect(io.bound('ArrowLeft') && io.bound('KeyD') && !io.bound('KeyQ')).toBe(true);
-    // rimappando, la nuova configurazione vale subito
-    io.configure(bind(defaultKeys(false), 'p1', 'fire', 0, 'KeyJ')!);
-    giu('KeyJ');
-    expect(io.read().fire).toBe(true);
-    // finestra dei tasti aperta: la tastiera non arriva al gioco
+    expect([a.left, a.right, b.left, b.right, b.fire]).toEqual([false, true, true, false, true]);
+    // finestra persa (cambio di scheda): niente resta premuto, e la pagina mette in pausa
+    let perso = 0;
+    io.onFocusLost = () => perso++;
+    w.dispatchEvent(new dom.window.Event('blur'));
+    expect(io.sample()).toEqual([NO_INPUT, NO_INPUT]);
+    expect(perso).toBe(1);
+    giu('KeyD');
+    Object.defineProperty(dom.window.document, 'hidden', { configurable: true, get: () => true });
+    dom.window.document.dispatchEvent(new dom.window.Event('visibilitychange'));
+    expect(io.read().right).toBe(false);
+    expect(perso).toBe(2);
+    // finestra comandi aperta: la tastiera non arriva al gioco
     io.muted = true;
     giu('KeyA');
     expect(io.read().left).toBe(false);
     dom.window.close();
+    // sinistra e destra insieme: la rana resta ferma (regola deterministica della simulazione)
+    const s = playing(livello('Scaffali'));
+    sveglia(s);
+    s.enemies = [];
+    const x = s.player.x;
+    run(s, 30, inp({ left: true, right: true }));
+    expect(s.player.x).toBe(x);
+  });
+
+  it('SSR-INPUT-06: preset in un tocco e ripristini per giocatore e globali', () => {
+    const d = defaultControls();
+    const r = assegna(d.keys, 'classico', 'fire', 0, 'KeyV');
+    const r2 = assegna(r.kind === 'ok' ? r.cfg : d.keys, 'p2', 'fire', 0, 'KeyN');
+    const c: Controls = { ...d, keys: r2.kind === 'ok' ? r2.cfg : d.keys, pad: [{ ...defaultPadSet(), jump: [3] , shield: [5] }, defaultPadSet()] };
+    expect(currentPreset(c)).toBeNull();
+    const cl = applyPreset(c, 'classico');
+    expect([cl.solo, cl.keys.classico, currentPreset(cl)]).toEqual([{ classico: true, mancino: false }, d.keys.classico, 'classico']);
+    expect(cl.keys.p2.fire).toEqual(['KeyN']); // il preset da soli non tocca i due giocatori
+    const mc = applyPreset(c, 'mancino');
+    expect([mc.solo, currentPreset(mc)]).toEqual([{ classico: false, mancino: true }, 'mancino']);
+    expect(currentPreset(applyPreset(mc, 'entrambi'))).toBe('entrambi');
+    const due = applyPreset(c, 'due');
+    expect([due.keys.p2, due.keys.classico.fire]).toEqual([d.keys.p2, ['KeyV']]);
+    // per giocatore
+    expect(resetPlayer(c, 'solo').keys.classico).toEqual(d.keys.classico);
+    expect(resetPlayer(c, 'solo').pad[0]).toEqual(defaultPadSet());
+    expect(resetPlayer(c, 'p2').keys.p2).toEqual(d.keys.p2);
+    expect(resetPlayer(c, 'p2').keys.classico.fire).toEqual(['KeyV']);
+    expect(resetPlayer(c, 'p1').pad[0]).toEqual(defaultPadSet());
+    expect(resetPad(c.pad, 0)[0]).toEqual(defaultPadSet());
+    expect(currentPreset(d)).toBe('entrambi');
+  });
+
+  it('SSR-INPUT-07: gamepad a polling, ai giocatori in ordine di connessione; croce o levetta con zona morta; Start mette in pausa', () => {
+    const set = defaultPadSet();
+    expect(padActions(padFinto(0, [14]), set).left).toBe(true);
+    expect(padActions(padFinto(0, [], -0.2), set).left).toBe(false); // dentro la zona morta
+    expect(padActions(padFinto(0, [], -(DEADZONE + 0.1)), set).left).toBe(true);
+    expect(padActions(padFinto(0, [], DEADZONE + 0.1), set).right).toBe(true);
+    expect(padActions(padFinto(0, [0, 2]), set)).toMatchObject({ jump: true, fire: true, shield: false });
+    expect(padActions(padFinto(0, [1]), set).fire).toBe(true);
+    expect(padActions(undefined, set).jump).toBe(false);
+    // ordine di connessione: per indice, senza i buchi e i pad scollegati
+    const a = padFinto(2);
+    const b = padFinto(0);
+    expect(assignPads([null, a, b, { ...padFinto(1), connected: false }]).map((p) => p.index)).toEqual([0, 2]);
+    // nella partita: da soli tutti i pad comandano la rana; in due il primo e il secondo
+    const dom = new JSDOM('');
+    const io = new InputController(dom.window as unknown as Window, defaultControls());
+    expect(io.pollPads([padFinto(0), padFinto(1, [0])])).toBe(false);
+    expect(io.read().jump).toBe(true);
+    io.duo = true;
+    io.pollPads([padFinto(0, [15]), padFinto(1, [0])]);
+    expect([io.read().right, io.read().jump, io.read2().jump, io.read2().right]).toEqual([true, false, true, false]);
+    // tastiera più un pad in due: il pad è del primo giocatore, la tastiera 2UP del secondo
+    io.pollPads([padFinto(0, [2])]);
+    dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { code: 'ArrowLeft', cancelable: true }));
+    const [p1, p2] = io.sample();
+    expect([p1.fire, p2.left, p2.fire]).toEqual([true, true, false]);
+    // Start: pausa una volta sola per pressione
+    expect(io.pollPads([padFinto(0, [9])])).toBe(true);
+    expect(io.pollPads([padFinto(0, [9])])).toBe(false);
+    expect(io.pollPads([padFinto(0)])).toBe(false);
+    expect(io.pollPads([padFinto(0, [9])])).toBe(true);
+    dom.window.close();
+    // rimappatura: conflitto, scambio, rifiuto
+    const p = defaultPad();
+    const ok = assegnaPad(p, 0, 'jump', 1, 7);
+    expect(ok.kind === 'ok' && ok.cfg[0].jump).toEqual([0, 7]);
+    const cf = assegnaPad(p, 0, 'jump', 0, 2);
+    expect(cf.kind).toBe('conflitto');
+    expect(cf.kind === 'conflitto' && [cf.action, cf.scambio![0].jump, cf.scambio![0].fire]).toEqual(['fire', [2], [0, 1]]);
+    expect(assegnaPad(p, 0, 'jump', 0, 9).kind === 'conflitto' && (assegnaPad(p, 0, 'jump', 0, 9) as { scambio: unknown }).scambio).not.toBeNull();
+    expect(assegnaPad(p, 0, 'pause', 1, 0).kind === 'conflitto' && (assegnaPad(p, 0, 'pause', 1, 0) as { scambio: unknown }).scambio).toBeNull();
+    expect(assegnaPad(p, 1, 'jump', 3, 4).kind).toBe('rifiutato');
+    expect(unbindPad(p, 0, 'fire', 1)[0].fire).toEqual([2]);
+    expect(nuovoPulsante(padFinto(0, [0, 3]), new Set([0]))).toBe(3);
+    expect(nuovoPulsante(padFinto(0, [0]), new Set([0]))).toBeNull();
+  });
+
+  it('SSR-INPUT-08: comandi touch: specchio, dimensione e posizione per pulsante, nei limiti; mentre si spostano non giocano', () => {
+    const t = defaultTouch();
+    expect(touchTransform(t, 'jump', 300, 120)).toBe('translate(0px, 0px) scale(1)');
+    const m = clampTouch({ ...t, size: 1.2, offsets: { ...t.offsets, jump: { x: 0.1, y: -0.25 } } });
+    expect(touchTransform(m, 'jump', 300, 120)).toBe('translate(30px, -30px) scale(1.2)');
+    const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    const dom = new JSDOM(html);
+    const doc = dom.window.document;
+    const pad = doc.getElementById('pad')!;
+    pad.getBoundingClientRect = () => ({ left: 0, top: 0, width: 300, height: 120, right: 300, bottom: 120, x: 0, y: 0, toJSON: () => '' });
+    let salvato: TouchLayout | null = null;
+    let modifica: boolean | null = null;
+    const ui = new TouchLayoutUI(doc as unknown as Document, (l) => (salvato = l), (on) => (modifica = on));
+    ui.apply({ ...m, mirror: true });
+    expect(pad.classList.contains('mirror')).toBe(true);
+    expect(doc.getElementById('btn-jump')!.style.transform).toBe('translate(30px, -30px) scale(1.2)');
+    // modalità SPOSTA: si trascina la BOLLA di 60 px a destra (un quinto della fascia)
+    ui.edit(true);
+    expect([modifica, doc.body.classList.contains('sposta'), doc.getElementById('sposta')!.hidden]).toEqual([true, true, false]);
+    const fire = doc.getElementById('btn-fire')!;
+    const ev = (tipo: string, x: number): void => {
+      const e = new dom.window.MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: x, clientY: 10 }) as unknown as PointerEvent;
+      Object.defineProperty(e, 'pointerId', { value: 7 });
+      fire.dispatchEvent(e);
+    };
+    ev('pointerdown', 100);
+    ev('pointermove', 160);
+    ev('pointerup', 160);
+    expect(salvato!.offsets.fire.x).toBeCloseTo(0.2);
+    // trascinato oltre il limite: resta dentro
+    ev('pointerdown', 0);
+    ev('pointermove', 3000);
+    ev('pointerup', 3000);
+    expect(salvato!.offsets.fire.x).toBe(TOUCH_OFFSET_MAX);
+    doc.getElementById('sposta-fine')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }));
+    expect([modifica, ui.isEditing]).toEqual([false, false]);
+    // l'InputController ignora le dita mentre si sposta
+    const io = new InputController(dom.window as unknown as Window, defaultControls());
+    io.bindButton(doc.getElementById('btn-jump')!, 'jump');
+    io.touchOff = true;
+    const tocco = new dom.window.MouseEvent('pointerdown', { bubbles: true, cancelable: true }) as unknown as PointerEvent;
+    Object.defineProperty(tocco, 'pointerId', { value: 3 });
+    doc.getElementById('btn-jump')!.dispatchEvent(tocco);
+    expect(io.read().jump).toBe(false);
+    io.touchOff = false;
+    const tocco2 = new dom.window.MouseEvent('pointerdown', { bubbles: true, cancelable: true }) as unknown as PointerEvent;
+    Object.defineProperty(tocco2, 'pointerId', { value: 4 });
+    doc.getElementById('btn-jump')!.dispatchEvent(tocco2);
+    expect(io.read().jump).toBe(true);
+    dom.window.close();
+  });
+
+  it('SSR-INPUT-09: finestra COMANDI: conflitti mostrati e risolti, preset con conferma, pad rimappato, area di prova accesa', () => {
+    const dom = new JSDOM('<div id="keys" hidden></div>');
+    const doc = dom.window.document;
+    const root = doc.getElementById('keys')!;
+    let cfg = defaultControls();
+    let aperta = false;
+    const dlg = new KeysDialog(root, cfg, (c) => (cfg = c), (o) => (aperta = o));
+    const premi = (code: string): void => void dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { code, cancelable: true }));
+    const lascia = (code: string): void => void dom.window.dispatchEvent(new dom.window.KeyboardEvent('keyup', { code }));
+    const btn = (aria: string): HTMLButtonElement => [...root.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === aria)!;
+    const msg = (): string => root.querySelector('.msg')!.getAttribute('aria-label') ?? '';
+    dlg.open();
+    expect(aperta).toBe(true);
+    expect([...root.querySelectorAll('[data-scheda]')].map((b) => (b as HTMLElement).dataset.scheda)).toEqual(['classico', 'mancino', 'p1', 'p2', 'pad', 'touch', 'prova']);
+    // conflitto: K è già il salto del mancino
+    root.querySelector<HTMLButtonElement>('.key[data-action="jump"][data-index="0"]')!.click();
+    premi('KeyK');
+    expect(msg()).toBe('K E\' GIA\' SALTO DI MANCINO');
+    expect(cfg.keys.classico.jump[0]).toBe('KeyZ'); // niente cambia finché non si sceglie
+    btn('Annulla').click();
+    expect(cfg.keys.classico.jump[0]).toBe('KeyZ');
+    root.querySelector<HTMLButtonElement>('.key[data-action="jump"][data-index="0"]')!.click();
+    premi('KeyK');
+    btn('Scambia').click();
+    expect([cfg.keys.classico.jump[0], cfg.keys.mancino.jump[0]]).toEqual(['KeyK', 'KeyZ']);
+    // un modificatore non si assegna
+    root.querySelector<HTMLButtonElement>('.key[data-action="fire"][data-index="0"]')!.click();
+    premi('ControlLeft');
+    expect(cfg.keys.classico.fire[0]).toBe('KeyX');
+    // preset: il primo tocco chiede conferma, il secondo applica
+    btn('Preset CLASSICO').click();
+    expect(cfg.solo.mancino).toBe(true);
+    expect(msg()).toContain('CONFERMARE');
+    btn('Preset CLASSICO').click();
+    expect([cfg.solo, cfg.keys.classico.jump[0]]).toEqual([{ classico: true, mancino: false }, 'KeyZ']);
+    // tutto predefinito, con conferma
+    btn('Ripristina tutti i comandi').click();
+    btn('Ripristina tutti i comandi').click();
+    expect(cfg).toEqual(defaultControls());
+    // pad: si sceglie il posto e si preme un pulsante
+    btn('PAD').click();
+    root.querySelector<HTMLButtonElement>('.key[data-pad-action="jump"][data-index="1"]')!.click();
+    dlg.tick([padFinto(0, [0])]); // A era già premuto quando è iniziato l'ascolto: non conta
+    expect(cfg.pad[0].jump).toEqual([0]);
+    dlg.tick([padFinto(0, [0, 6])]);
+    expect(cfg.pad[0].jump).toEqual([0, 6]);
+    // area di prova: le azioni si accendono per giocatore
+    btn('PROVA').click();
+    premi('KeyA');
+    premi('Period');
+    dlg.tick([padFinto(0, [2])]);
+    const acceso = (id: string): boolean => root.querySelector(`[data-prova="${id}"]`)!.classList.contains('on');
+    expect([acceso('solo.left'), acceso('p1.left'), acceso('p2.jump'), acceso('solo.fire'), acceso('p1.fire'), acceso('p2.left')]).toEqual([true, true, true, true, true, false]);
+    expect(root.querySelector('.premuti')!.getAttribute('aria-label')).toBe('PREMUTI: A .');
+    lascia('KeyA');
+    dlg.tick([]);
+    expect(acceso('solo.left')).toBe(false);
+    // touch: specchio
+    btn('TOUCH').click();
+    btn('Specchio spento').click();
+    expect(cfg.touch.mirror).toBe(true);
+    premi('Escape');
+    expect(aperta).toBe(false);
+    dom.window.close();
+  });
+
+  it('SSR-INPUT-10: a partita in corso la pagina chiede conferma prima di chiudersi, altrove no', () => {
+    for (const m of ['intro', 'play', 'clear'] as const) expect(confermaUscita(m), m).toBe(true);
+    for (const m of ['title', 'gameover', 'victory'] as const) expect(confermaUscita(m), m).toBe(false);
   });
 });
 
@@ -4072,14 +4327,14 @@ describe('Packaging single-file', () => {
     // l'aiuto nasce dai tasti veri
     const aiuto = doc.getElementById('help')!;
     expect(aiuto.querySelectorAll('svg.px').length).toBeGreaterThan(5);
-    expect(aiuto.getAttribute('aria-label')).toContain('W SALTO');
+    expect(aiuto.getAttribute('aria-label')).toContain('Z / K SALTO');
     // il CSS dà altezze multiple di 7 px alle scritte: pixel interi
     const css = doc.querySelector('style')!.textContent ?? '';
     expect(css).toMatch(/svg\.px\{[^}]*height:14px/);
     dom.window.close();
   });
 
-  it('SSR-KEYS-06: con O si aprono i tasti; si rimappa, si salva e l\'aiuto cambia; Esc chiude', async () => {
+  it('SSR-INPUT-11: nel file impacchettato con O si aprono i comandi; si rimappa, si salva e l\'aiuto cambia; Esc chiude', async () => {
     const html = await buildHtml();
     const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://esempio.invalid/saponella.html' });
     const w = dom.window as unknown as Window & typeof globalThis;
@@ -4095,18 +4350,37 @@ describe('Packaging single-file', () => {
     expect(w.__SAPONELLA__!.state.tick).toBe(tick); // gioco in pausa mentre si scelgono i tasti
     const salto = finestra.querySelector<HTMLButtonElement>('.key[data-action="jump"][data-index="0"]')!;
     salto.click();
-    premi('KeyZ');
-    const salvato = JSON.parse(w.localStorage.getItem('saponella.tasti.v1')!) as KeyConfig;
-    expect(salvato.solo.jump[0]).toBe('KeyZ');
-    expect(doc.getElementById('help')!.getAttribute('aria-label')).toContain('Z SALTO');
+    premi('KeyV');
+    const salvato = JSON.parse(w.localStorage.getItem('saponella.comandi.v2')!) as Controls & { version: number };
+    expect([salvato.version, salvato.keys.classico.jump[0]]).toEqual([2, 'KeyV']);
+    expect(doc.getElementById('help')!.getAttribute('aria-label')).toContain('V / K SALTO');
     // un tasto riservato non si assegna
     finestra.querySelector<HTMLButtonElement>('.key[data-action="fire"][data-index="0"]')!.click();
     premi('KeyP');
-    expect((JSON.parse(w.localStorage.getItem('saponella.tasti.v1')!) as KeyConfig).solo.fire[0]).toBe('ControlLeft');
+    expect((JSON.parse(w.localStorage.getItem('saponella.comandi.v2')!) as Controls).keys.classico.fire[0]).toBe('KeyX');
     premi('Escape');
     expect(finestra.hidden).toBe(true);
     await new Promise((r) => setTimeout(r, 120));
     expect(w.__SAPONELLA__!.state.tick).toBeGreaterThan(tick); // e riparte
+    // Start sul pad mette in pausa, e una seconda pressione riprende
+    let start = false;
+    const pad = (): unknown => ({
+      index: 0, id: 'Pad', connected: true, axes: [0, 0],
+      buttons: Array.from({ length: 17 }, (_, b) => ({ pressed: start && b === 9, value: 0 })),
+    });
+    Object.defineProperty(w.navigator, 'getGamepads', { configurable: true, value: () => [pad()] });
+    start = true;
+    await new Promise((r) => setTimeout(r, 80));
+    start = false;
+    await new Promise((r) => setTimeout(r, 80));
+    const fermo = w.__SAPONELLA__!.state.tick;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(w.__SAPONELLA__!.state.tick, 'in pausa dal pad').toBe(fermo);
+    start = true;
+    await new Promise((r) => setTimeout(r, 80));
+    start = false;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(w.__SAPONELLA__!.state.tick, 'ripresa dal pad').toBeGreaterThan(fermo);
     dom.window.close();
   });
 
@@ -4128,7 +4402,7 @@ describe('Packaging single-file', () => {
     expect(errors).toEqual([]);
     expect(game!.state.dev.enabled).toBe(true);
     expect(w.document.body.classList.contains('dev')).toBe(true);
-    // nel titolo la pagina si chiude senza domande (SSR-KEYS-06)
+    // nel titolo la pagina si chiude senza domande (SSR-INPUT-10)
     const esci = (): boolean => !w.dispatchEvent(new w.Event('beforeunload', { cancelable: true }));
     expect(game!.state.mode).toBe('title');
     expect(esci()).toBe(false);

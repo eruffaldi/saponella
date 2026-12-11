@@ -316,6 +316,8 @@ export class Renderer {
 
   /** Registro dei testi del fotogramma, solo se qualcuno lo chiede (i test). */
   textLog: DrawnText[] | null = null;
+  /** Comandi in uso, una riga per giocatore: la pausa li riassume (SR-INPUT-UI). */
+  riepilogo: string[] = [];
   private zone: DrawnText['zone'] = 'testo';
 
   /**
@@ -907,8 +909,10 @@ export class Renderer {
     }
     if (paused) {
       this.veil(0.6);
-      this.text('PAUSA', 128, 106, 3, '#ffffff');
-      this.text('TOCCA O PREMI P', 128, 128, 1, '#8fe8ff');
+      const su = Math.min(24, this.riepilogo.length * 6);
+      this.text('PAUSA', 128, 96 - su, 3, '#ffffff');
+      this.text('TOCCA, PREMI P O START', 128, 118 - su, 1, '#8fe8ff');
+      this.riepilogo.forEach((r, i) => this.text(fitText(r, VIEW_W - 8, 1), 128, 138 - su + i * 11, 1, '#ffd23f'));
     }
   }
 }

@@ -26,36 +26,51 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 191 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (200 iniettati: 195 intercettati, 5 senza effetto osservabile).
+- **Test verificati per mutazione**: 195 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (225 iniettati: 219 intercettati, 6 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
 Il sorgente sta in questo branch; il gioco compilato è pubblicato separatamente sul branch `gh-pages`.
 
-Output della build: **un solo file HTML** (`dist/saponella.html`, ~164 KiB).
+Output della build: **un solo file HTML** (`dist/saponella.html`, ~187 KiB).
 
 ## Come si gioca
 
-| Azione | Tastiera (da soli) | Touch |
-|---|---|---|
-| Muovi | A D · ← → | croce direzionale (metà sinistra/destra) |
-| Salta | W · ↑ | SALTO |
-| Bolla | Ctrl · X (sul Mac X · Option) | BOLLA |
-| Scudo | S · ↓ | SCUDO |
-| Pausa / Audio | P · Esc / M | icone sopra lo schermo |
-| Grafica | T | pulsante `01` / `▦` sopra lo schermo |
-| Tasti | O | pulsante TASTI sopra lo schermo |
+Da soli i due schemi sono attivi insieme: chi muove con la destra usa le frecce, chi muove con la
+sinistra usa A e D, senza configurare nulla.
 
-I tasti sono quelli più diffusi nei giochi da PC, e si possono cambiare: **O** (o il pulsante TASTI) apre
-una finestra con tre schede — da soli, 1UP e 2UP — in cui si clicca un tasto e si preme quello nuovo. Ogni
-azione ne ha uno o due; lo stesso tasto non può fare due cose (se serve, i due tasti si scambiano). La
-scelta resta salvata nel browser, PREDEFINITI la annulla. Sotto lo schermo c'è sempre l'elenco dei tasti
-in uso. P, Esc, M, T, O, F1, F2 e Tab restano alla pagina.
+| Azione | Mano destra (classico) | Mano sinistra (mancino) | Gamepad | Touch |
+|---|---|---|---|---|
+| Muovi | ← → | A D | croce o levetta | croce direzionale |
+| Salta | Z · ↑ | K · W | A | SALTO |
+| Bolla | X | L | X · B | BOLLA |
+| Scudo | ↓ · C | S · J | Y · RB | SCUDO |
+| Pausa / Audio | P · Esc / M | | Start | icone sopra lo schermo |
+| Grafica | T | | | pulsante `01` / `▦` |
+| Comandi | O | | | pulsante COMANDI |
 
-Sul Mac la bolla non è su Ctrl perché Ctrl+frecce cambia scrivania. Ctrl+W chiude la scheda e nessuna
-pagina può impedirlo: con W che salta e Ctrl che spara può capitare per sbaglio, quindi a partita in corso
-il browser chiede conferma prima di chiudere.
+Z/X è lo standard degli emulatori arcade. Ctrl, Alt e Cmd non si usano mai: sono scorciatoie del
+browser (Ctrl+W chiude la scheda). Per sicurezza, a partita in corso il browser chiede comunque conferma
+prima di chiudere.
+
+**O** (o il pulsante COMANDI, anche su telefono) apre la finestra dei comandi:
+
+- **Preset** in un tocco, con conferma: destra e sinistra (predefinito), solo classico, solo mancino, due
+  giocatori.
+- **Schede CLASSICO, MANCINO, 1UP, 2UP**: si clicca un posto e si preme il tasto nuovo (due per azione; Esc
+  annulla, Canc toglie il secondo). Se il tasto è già usato, la finestra lo dice e chiede **SCAMBIA** o
+  **ANNULLA**. Ciascuno dei due schemi da soli si può spegnere.
+- **PAD**: la stessa rimappatura per il pad di ogni giocatore, col nome del pad collegato.
+- **TOUCH**: specchio (croce a destra, pulsanti a sinistra), dimensione dei pulsanti, e **SPOSTA I
+  PULSANTI** per trascinarli dove fa comodo; RIPRISTINA li rimette a posto.
+- **PROVA**: le azioni si accendono per ogni giocatore mentre premi; premendo più tasti insieme si vede se
+  la tastiera ne perde qualcuno (ghosting).
+- **PREDEFINITI QUI** (per giocatore) e **TUTTO PREDEFINITO**, con conferma.
+
+Tutto resta salvato nel browser. I nomi dei tasti seguono la tastiera vera dove il browser li fornisce (sulla
+tastiera italiana il tasto della bolla del 2UP si chiama "-"). Sotto lo schermo, e nella pausa, c'è sempre
+l'elenco dei tasti in uso. Se la finestra perde il fuoco, nessun tasto resta premuto e la partita si ferma.
 
 - Le piattaforme si attraversano dal basso; cadendo dal varco del pavimento si rientra dall'alto.
 - Tieni premuto SALTO mentre cadi su una bolla per rimbalzarci sopra invece di romperla: si possono scalare
@@ -67,12 +82,15 @@ il browser chiede conferma prima di chiudere.
 Su PC, nel titolo SCUDO porta alla riga dei giocatori e ← → sceglie **2 GIOCATORI**. Due rane insieme in
 campo, la seconda azzurra, sulla stessa tastiera:
 
-| | 1UP (parte sinistra) | 2UP (frecce) |
+| | 1UP (parte sinistra) | 2UP (parte destra) |
 |---|---|---|
 | Muovi | A D | ← → |
-| Salta | Spazio · W | ↑ · Shift destro |
-| Bolla | Ctrl · X | Invio · 0 del tastierino |
-| Scudo | Shift · S | ↓ · Ctrl destro |
+| Salta | F · W | . (punto) · ↑ |
+| Bolla | G | - (il tasto Slash) |
+| Scudo | S · H | ↓ · , (virgola) |
+
+Le due mani restano lontane anche sulla tastiera di un portatile. Con i gamepad, il primo collegato è del
+1UP e il secondo del 2UP; va bene anche un pad e la tastiera.
 
 Ognuno ha vite, scudi, poteri e punti suoi: le catene, gli oggetti, i power-up e i nemici travolti dal
 proprio fiotto d'acqua contano per chi li ha presi. I nemici inseguono la rana più vicina. Dalle porte si
@@ -277,9 +295,12 @@ src/render/    backend a pixel (sprite ASCII → Canvas 2D, logica 256×224 a ×
                pixelfont.ts  font bitmap 5×7: glifi, misure, disegno a pixel interi, etichette SVG
                grass.ts, drips.ts  fili d'erba e gocce: funzioni pure del tempo, solo grafica
 src/audio/     effetti sintetizzati con Web Audio
-src/keys.ts    schemi dei tasti (da soli, 1UP, 2UP): predefiniti, assegnazione, validazione, nomi
-src/keysui.ts  finestra TASTI
-src/input.ts   tastiera (secondo lo schema attivo) + touch multi-tocco
+src/keys.ts    schemi dei tasti (classico, mancino, 1UP, 2UP): tabelle predefinite come dati, assegnazione con conflitti, nomi
+src/gamepad.ts gamepad: mappatura standard, assegnazione ai giocatori, rimappatura (puro)
+src/controls.ts configurazione completa: preset, ripristini, disposizione touch, salvataggio versionato (puro)
+src/keysui.ts  finestra COMANDI (schede, conflitti, preset, pad, touch, area di prova)
+src/touchui.ts disposizione dei comandi touch e modalità SPOSTA
+src/input.ts   tastiera, gamepad a polling e touch multi-tocco, uniti in azioni per giocatore
 src/index.ts   loop a passo fisso 60 Hz
 scripts/bundle.ts  esbuild → IIFE → Base64 in <script type="text/plain"> + bootstrap inline
 ```

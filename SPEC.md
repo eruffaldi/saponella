@@ -1,7 +1,7 @@
-# SPEC — Saponella v1.20.0
+# SPEC — Saponella v1.21.0
 
 Specifica dei requisiti, tracciabilità verso i test e analisi dei rischi.
-Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **191/191 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 200 difetti iniettati in totale, 195 intercettati e 5 equivalenti, cioè senza effetto osservabile (vedi v1.18 e v1.19 sotto). Nelle versioni precedenti 2 sopravvissuti al primo giro hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06; in v1.18 ne sono sopravvissuti 6, che hanno portato a rinforzare SSR-FONT-01, SSR-FONT-04, SSR-2P-03, SSR-2P-04, SSR-2P-05 e SSR-2P-10. In v1.19 49 difetti su Quadrotto, erba, riva, gocce, atti, scogli e tenda: 48 intercettati e 1 equivalente (la guardia iniziale della funzione erba: il filtro per fascia scarta già gli stessi fili, è solo una scorciatoia). 3 sopravvissuti al primo giro (alghe non diradate, filtro per fascia tolto, renderer che ignora il filtro) hanno portato a rinforzare SSR-SCOGLI-02 e SSR-RIVA-02, e a estrarre il filtro in una funzione pura (`filiDelTema`). In v1.20 9 difetti su tasti, conferma d'uscita e scritte del titolo, tutti intercettati; 2 sopravvissuti al primo giro (contorno mai attivato, renderer che non lo passa) hanno portato a rinforzare SSR-TITOLO-01.
+Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **195/195 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 225 difetti iniettati in totale, 219 intercettati e 6 equivalenti, cioè senza effetto osservabile (vedi v1.18 e v1.19 sotto). Nelle versioni precedenti 2 sopravvissuti al primo giro hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06; in v1.18 ne sono sopravvissuti 6, che hanno portato a rinforzare SSR-FONT-01, SSR-FONT-04, SSR-2P-03, SSR-2P-04, SSR-2P-05 e SSR-2P-10. In v1.19 49 difetti su Quadrotto, erba, riva, gocce, atti, scogli e tenda: 48 intercettati e 1 equivalente (la guardia iniziale della funzione erba: il filtro per fascia scarta già gli stessi fili, è solo una scorciatoia). 3 sopravvissuti al primo giro (alghe non diradate, filtro per fascia tolto, renderer che ignora il filtro) hanno portato a rinforzare SSR-SCOGLI-02 e SSR-RIVA-02, e a estrarre il filtro in una funzione pura (`filiDelTema`). In v1.20 9 difetti su tasti, conferma d'uscita e scritte del titolo, tutti intercettati; 2 sopravvissuti al primo giro (contorno mai attivato, renderer che non lo passa) hanno portato a rinforzare SSR-TITOLO-01. In v1.21 25 difetti sul sistema dei comandi: 24 intercettati e 1 equivalente (il limite applicato durante il trascinamento: `apply` lo riapplica comunque); 2 sopravvissuti al primo giro (touch salvato fuori limite, Start del pad ignorato dalla pagina) hanno portato a rinforzare SSR-INPUT-03 e SSR-INPUT-11.
 
 Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo ripete `problems`), la guardia della finestra tasti nel gestore della pagina (la finestra ferma già l'evento in cattura), Esc in ascolto (un tasto riservato viene comunque rifiutato), il verso del cambio modalità nel titolo (con due modalità avanti e indietro coincidono).
 
@@ -27,13 +27,17 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | UR-18 | Tre schemi "traguardo" più ampi, come i livelli-pietra miliare del genere. *(v1.7)* |
 | UR-20 | Uno schema d'apertura a ripiani, sul modello di un livello iniziale del genere: quattro ripiani della stessa larghezza, doppio accesso sopra e sotto. *(v1.8, rifatto in v1.9)* |
 | UR-34 | Scritte coerenti con la pixel art: un font a pixel, ispirato a quelli degli anni '80, al posto dei font smussati del sistema. *(v1.18)* |
-| UR-35 | Comandi da tastiera comodi su PC: uno schema predefinito fra i più diffusi, e tasti configurabili. *(v1.18)* |
+| UR-35 | Comandi da tastiera comodi su PC: uno schema predefinito fra i più diffusi, e tasti configurabili. *(v1.18; precisato da UR-44…UR-47 in v1.21)* |
 | UR-36 | Modalità a due giocatori: due rane insieme in campo, sulla stessa tastiera. *(v1.18)* |
 | UR-37 | Una storia in atti di cinque schemi ciascuno, con un ambiente proprio: prato, acqua, scogli sott'acqua. *(v1.19)* |
 | UR-38 | Il primo schema è un omaggio al primo livello del genere: chiuso, tre ripiani, tre camminatori quadrati che entrano dall'alto, scendono, risalgono saltando e si arrabbiano col tempo. *(v1.19)* |
 | UR-39 | Gli schemi sono aperti: il pavimento ha almeno un varco, come il soffitto (Scaffali: una buca sola al centro). *(v1.19)* |
 | UR-40 | Atto dell'acqua: il primo schema scende dall'erba alla pietra bagnata, senza bolle d'acqua; dal secondo le bolle d'acqua raddoppiano; dai ripiani bagnati cadono gocce; i mostri hanno una veste acquatica. *(v1.19)* |
-| UR-42 | Da soli, tasti predefiniti WASD con Ctrl per la bolla, e le frecce come secondo tasto. *(v1.20)* |
+| UR-42 | ~~Da soli, tasti predefiniti WASD con Ctrl per la bolla.~~ *(v1.20, ritirato in v1.21: sostituito da UR-44, DEC-94)* |
+| UR-44 | Un giocatore destrimane o mancino gioca da solo senza configurare nulla. *(v1.21)* |
+| UR-45 | Due giocatori giocano sulla stessa tastiera di un portatile, con le mani lontane. *(v1.21)* |
+| UR-46 | Si gioca anche col gamepad, da soli o in due, anche con un pad e la tastiera. *(v1.21)* |
+| UR-47 | Ogni comando si personalizza (tasti, pulsanti del pad, posizione e dimensione dei comandi touch) e si prova prima di giocare; si torna ai predefiniti in un tocco. *(v1.21)* |
 | UR-43 | Scritte della schermata iniziale più leggibili sullo sfondo dello schema. *(v1.20)* |
 | UR-41 | Atto degli scogli: schemi fatti di ammassi di roccia lungo cui i mostri cadono, difficili da raggiungere; uno ispirato al livello 10 del genere, con la rana al riparo in basso a sinistra, che può affacciarsi e sparare o scendere nella mischia, e un imbuto a gradini che diventa verticale, aperto in alto e in basso. *(v1.19)* |
 | UR-33 | Modalità notte per alcuni schemi: buio, con luce attorno al personaggio e attorno alle bolle, che svanisce nel tempo. *(v1.17)* |
@@ -67,7 +71,7 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SR-PKG | Bundle IIFE codificato **Base64** in contenitore non eseguibile, idratato dopo `DOMContentLoaded`. | UR-04 |
 | SR-IN | Tastiera + touch multi-tocco (croce direzionale, SALTO, BOLLA, pausa, audio). La tastiera segue SR-KEYS; ogni pressione è vista da almeno un tick, anche se il tasto è già stato rilasciato. | UR-03 |
 | SR-FONT | **Font a pixel.** Ogni scritta del backend a pixel e della pagina usa un font bitmap disegnato per il gioco: glifi 5×7 a passo fisso di 6, solo maiuscole come nei cabinati, accenti resi con l'apostrofo (PIU'); le lettere sono quelle degli schemi a forma di lettera, tranne la V, più appuntita. Si disegna a rettangoli pieni a coordinate intere, a scala intera, con un'ombra piena di un pixel del glifo in basso a destra: niente sfumature. Nella pagina le scritte dei pulsanti e l'aiuto sono SVG a pixel netti alti multipli di 7 px, con il testo vero in `aria-label`. HUD da sala giochi su due righe: 1UP a sinistra, livello e record al centro, 2UP a destra. Ogni scritta di ogni schermata sta nello schermo e non ne copre un'altra. Il backend Matrix resta a caratteri (è il suo stile). | UR-34 |
-| SR-KEYS | **Tasti del PC.** Tre schemi: da soli, e in due per 1UP e 2UP; ogni azione ha uno o due tasti. Predefiniti: da soli ← → (o A D), Spazio o ↑ salta, Ctrl o X bolla (sul Mac X o Option, perché Ctrl+frecce cambia scrivania), Shift o ↓ scudo; in due 1UP a sinistra (A D, Spazio/W, Ctrl/X, Shift/S) e 2UP sulle frecce (↑ o Shift destro salta, Invio o 0 del tastierino bolla, ↓ o Ctrl destro scudo). Finestra TASTI (tasto O o pulsante, solo dove c'è un puntatore fine): si clicca un posto e si preme il tasto; mai lo stesso tasto per due azioni dello stesso schema, né in comune fra 1UP e 2UP (scambio automatico, o rifiuto se un'azione resterebbe muta); P, Esc, M, T, O, F1, F2 e Tab sono riservati alla pagina. Configurazione salvata nel browser; se manca o è rovinata si usano i predefiniti. Nomi dei tasti dall'etichetta vera della tastiera dove il browser la fornisce. Un tasto assegnato al gioco non esegue anche il comando di sviluppo. L'aiuto sotto lo schermo riporta i tasti in uso. | UR-35 |
+| SR-KEYS | *Sostituito in v1.21 da SR-INPUT-KEYS, SR-INPUT-CFG e SR-INPUT-UI.* | UR-35 |
 | SR-2P | **Due giocatori in cooperativa.** Si sceglie nel titolo (SCUDO passa alla riga dei giocatori), solo dove c'è una tastiera per due (puntatore fine). Due rane in campo, la seconda azzurra, che parte speculare alla prima se lo schema lì è uguale, altrimenti dallo stesso punto. Ognuno ha i suoi tasti, vite, scudi, poteri e punti; bolle, oggetti, power-up e nemici travolti dall'acqua contano per chi li ha presi; clessidra e bomba valgono per tutti. I nemici e la tempesta puntano la rana in gioco più vicina. Dalle porte si passa insieme. Chi finisce le vite resta fuori e può rientrare premendo BOLLA con una vita in prestito dal compagno, se a lui ne resta almeno una oltre a quella in gioco. La partita finisce quando sono fuori tutti e due; il record è il migliore dei due punteggi. Da soli il secondo ingresso è ignorato e la partita è identica a prima. | UR-36 |
 | SR-PWR | Sei power-up: tre persistenti fino alla vita persa (velocità, gittata, cadenza), congelamento a tempo, bomba, vita extra; comparsa temporizzata e da catena. | UR-06 |
 | SR-ENM-N | Tre nemici nuovi: Spruzzo (spara semi), Gommolo (rimbalza), Spettro (attraversa i muri, a tratti incorporeo). | UR-07 |
@@ -90,7 +94,7 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SR-CAMP | Campagna unica: i 6 livelli iniziali più i 15 schemi in un solo elenco, ordinato per difficoltà crescente da una metrica esplicita (pericolosità dei nemici + quanto lo schema è stretto). Le modalità diventano CAMPAGNA e CASUALE. | UR-17, UR-18 |
 | SR-SETTLE | All'ingresso in uno schema i nemici entrano dall'alto, si posano e restano inerti per T.SETTLE: non inseguono e non feriscono, ma si possono già imbottigliare. | UR-19 |
 | SR-DEV-TOUCH | Attivazione dei comandi di sviluppo da touch: pulsante DEV fra le icone di servizio (pausa, audio), che accende e spegne. | UR-16 |
-| SR-UI | Controlli touch a larghezze frazionarie, mai assolute. A sinistra la croce direzionale con frecce grandi (34–52 px); a destra le azioni **a triangolo**: SCUDO sopra, SALTO e BOLLA sotto, in una griglia a due colonne. Audio, pausa, grafica, TASTI (solo con puntatore fine) e DEV sono icone fuori dalla fila, in una fila loro sopra lo schermo (dalla v1.18: sovrapposte al canvas coprivano l'HUD del secondo giocatore). | UR-14 |
+| SR-UI | Controlli touch a larghezze frazionarie, mai assolute. A sinistra la croce direzionale con frecce grandi (34–52 px); a destra le azioni **a triangolo**: SCUDO sopra, SALTO e BOLLA sotto, in una griglia a due colonne. Audio, pausa, grafica, COMANDI (dalla v1.21 anche su touch) e DEV sono icone fuori dalla fila, in una fila loro sopra lo schermo (dalla v1.18: sovrapposte al canvas coprivano l'HUD del secondo giocatore). | UR-14 |
 | SR-SCH-POCKET | Il modello distingue zona raggiungibile a salti, camere (solo con le bolle) e trappole. Le camere sono ammesse; le trappole — posizioni da cui non si torna allo spawn — no, e non ci si può far comparire giocatore o nemici. | UR-15 |
 | SR-SCH | Terza modalità SCHEMI: 12 livelli disegnati a mano, giocati in fila fino alla vittoria, selezionabili dal titolo. | UR-12 |
 | SR-SEL | Selettore di livello nei comandi di sviluppo: elenco con nomi, navigabile da tastiera e da touch, che carica la voce scelta e congela il gioco mentre è aperto. | UR-13 |
@@ -106,9 +110,43 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SR-SCOGLI | Atto 3 (tema scogli, sott'acqua): alghe rade, bollicine che salgono; debutto del Gommolo nel primo schema e del Chicco in seguito; nessuno Spettro; Imbuto chiude l'atto. Solo la grafica cambia. | UR-41 |
 | SR-TENDA | Due tasselli nuovi: `|` tenda d'alghe e `,` interno del rifugio. Per la rana e per le bolle sono aria; per i mostri sono blocchi (`gridMostri`). In Imbuto nessun mostro entra nel rifugio, neanche spinto; la rana esce, rientra e spara attraverso la tenda. Il rifugio si disegna come grotta in ombra. | UR-41 |
 | SR-AGGANCIO | I mostri sprofondati di non più di 3 px in una superficie vengono rimessi sopra; la rana no (la sua portata di salto non cambia). | UR-41 |
-| SR-KEYS-WASD | Schema da soli: A/D muovono, W salta, S scudo, Ctrl bolla (sul Mac X/Option); secondi tasti ← → ↑ ↓ e X. Una configurazione già salvata resta. A partita in corso (presentazione, gioco, schema completato) la pagina chiede conferma prima di chiudersi. | UR-42 |
+| SR-KEYS-WASD | *Ritirato in v1.21 (DEC-94): i modificatori non si assegnano più.* | UR-42 |
+| SR-INPUT-KEYS | **Tastiera.** Il gioco shall leggere azioni (sinistra, destra, salto, bolla, scudo), mai tasti, identificati da `event.code`. Da soli shall essere attivi insieme lo schema CLASSICO e lo schema MANCINO; in due shall valere 1UP e 2UP. Predefiniti: tabella *Comandi predefiniti*. Ctrl, Alt, Cmd/Meta e i tasti della pagina (P, Esc, M, T, O, F1, F2, Tab) shall non essere assegnabili. I tasti assegnati shall avere `preventDefault` (niente scorrimento, niente ricerca rapida con "/"). | UR-44, UR-45 |
+| SR-INPUT-PAD | **Gamepad.** I pad shall essere letti a ogni fotogramma con `navigator.getGamepads()` e assegnati ai giocatori in ordine di connessione; croce (14/15) o levetta sinistra oltre la zona morta 0,3 muovono; predefiniti nella tabella *Pad predefinito*; Start shall mettere e togliere la pausa. Da soli ogni pad comanda la rana; in due il primo pad è di 1UP e il secondo di 2UP, e tastiera più un pad shall funzionare. | UR-46 |
+| SR-INPUT-TOUCH | **Touch.** Croce e pulsanti a puntatore multi-tocco con `touch-action:none`; la disposizione shall avere specchio, dimensione (70–140%) e spostamento di ciascun pulsante col trascinamento (modalità SPOSTA, in cui i pulsanti non giocano), sempre nei limiti della fascia comandi, e un ripristino. | UR-47 |
+| SR-INPUT-CFG | **Configurazione.** Tasti, schemi attivi da soli, pad e disposizione touch shall essere salvati nel `localStorage` in uno schema versionato (`saponella.comandi.v2`, campo `version`); una versione diversa shall ripartire dai predefiniti; una parte non valida shall tornare predefinita senza toccare le altre; senza archiviazione si gioca coi predefiniti. | UR-47 |
+| SR-INPUT-UI | **Finestra COMANDI** (tasto O o pulsante COMANDI, dal titolo e dalla pausa, anche su touch): preset in un tocco con conferma (destra e sinistra, classico, mancino, due giocatori); rimappatura per giocatore e per azione, fino a due tasti o pulsanti, Esc annulla, Canc toglie il secondo; un tasto già usato shall mostrare il conflitto e chiedere SCAMBIA o ANNULLA; rimappatura del pad per giocatore, col nome del pad; scheda TOUCH; area PROVA con le azioni che si accendono per giocatore e i tasti premuti insieme (per vedere il ghosting); nomi dei tasti dal layout reale; predefiniti per scheda e globali con conferma; comandi in uso riassunti sotto lo schermo e nella pausa. | UR-47 |
+| SR-INPUT-FOCUS | Perdendo il fuoco (blur, scheda nascosta) shall azzerarsi ogni tasto e dito premuto e la partita shall andare in pausa. Con sinistra e destra insieme la rana sta ferma. | UR-44 |
 | SR-TITOLO | Titolo e presentazione: velo scuro (0,62 nel titolo, 0,45 nella presentazione) e scritte col contorno pieno di un pixel oltre all'ombra; voci di menu non scelte più chiare. Il contorno vale solo lì. | UR-43 |
 | SR-ARC-02 | Una sola implementazione della fisica: il modello di raggiungibilità deriva la portata del salto dalle stesse costanti della simulazione, e il test la confronta con la simulazione reale. | qualità |
+
+### Comandi predefiniti
+
+Queste tabelle sono generate dai dati del programma (`DEFAULT_KEYS` in `src/keys.ts`, `DEFAULT_PAD` in `src/gamepad.ts`): SSR-INPUT-01 fallisce se le due copie divergono. Da soli sono attivi CLASSICO e MANCINO insieme; lo scudo, assente dallo standard dello skill, sta accanto agli altri tasti della stessa mano. `Slash` è il "-" della tastiera italiana.
+
+<!-- tabella-tasti -->
+| Schema | Sinistra | Destra | Salto | Bolla | Scudo |
+|---|---|---|---|---|---|
+| CLASSICO | `ArrowLeft` | `ArrowRight` | `KeyZ` · `ArrowUp` | `KeyX` | `ArrowDown` · `KeyC` |
+| MANCINO | `KeyA` | `KeyD` | `KeyK` · `KeyW` | `KeyL` | `KeyS` · `KeyJ` |
+| 1UP | `KeyA` | `KeyD` | `KeyF` · `KeyW` | `KeyG` | `KeyS` · `KeyH` |
+| 2UP | `ArrowLeft` | `ArrowRight` | `Period` · `ArrowUp` | `Slash` | `ArrowDown` · `Comma` |
+<!-- /tabella-tasti -->
+
+Pad predefinito, uguale per i due giocatori (levetta sinistra oltre 0,3 come la croce):
+
+<!-- tabella-pad -->
+| Azione | Pulsanti (mappatura standard) |
+|---|---|
+| Sinistra | 14 (←) |
+| Destra | 15 (→) |
+| Salto | 0 (A) |
+| Bolla | 2 (X) · 1 (B) |
+| Scudo | 3 (Y) · 5 (RB) |
+| Pausa | 9 (START) |
+<!-- /tabella-pad -->
+
+Tracciabilità ai moduli: SR-INPUT-KEYS → `src/keys.ts`, `src/input.ts`; SR-INPUT-PAD → `src/gamepad.ts`, `src/input.ts`; SR-INPUT-TOUCH → `src/touchui.ts`, `src/controls.ts`; SR-INPUT-CFG → `src/controls.ts`; SR-INPUT-UI → `src/keysui.ts`, `src/index.ts`; SR-INPUT-FOCUS → `src/input.ts`.
 
 ## 3. Requisiti di sottosistema (SSR) e matrice di tracciabilità
 
@@ -178,12 +216,7 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SSR-FONT-05 | HUD su due righe con i valori più larghi: etichette sulla prima, numeri sulla seconda, tutte le icone presenti | `SSR-FONT-05` |
 | SSR-FONT-06 | Etichette SVG a pixel netti (`crispEdges`), una `rect` per corsa, nascoste ai lettori di schermo | `SSR-FONT-06` |
 | SSR-FONT-07 | Nel file impacchettato ogni pulsante e l'aiuto sono SVG a pixel con `aria-label`, senza testo nel font del sistema; altezza 14 px | `SSR-FONT-07` |
-| SSR-KEYS-01 | Predefiniti validi e convenzionali; sul Mac niente Ctrl per la bolla; 1UP e 2UP senza tasti in comune; nessun riservato | `SSR-KEYS-01` |
-| SSR-KEYS-02 | Assegnare sostituisce, toglie il tasto da dove era, scambia quando serve, non tocca gli schemi non rivali, rifiuta riservati e posti inesistenti; il primo tasto non si toglie | `SSR-KEYS-02` |
-| SSR-KEYS-03 | Configurazione salvata riletta; mancante, illeggibile, con doppioni, vuota o con riservati ⇒ predefinita | `SSR-KEYS-03` |
-| SSR-KEYS-04 | Nomi brevi dei tasti, con l'etichetta della tastiera reale, tutti scrivibili col font | `SSR-KEYS-04` |
-| SSR-KEYS-05 | Da soli comanda lo schema solo, in due ognuno il suo; tasti non assegnati lasciati al browser; tocco breve visto una volta; rimappatura immediata; tastiera sospesa con la finestra aperta | `SSR-KEYS-05` |
-| SSR-KEYS-06 | Nel file impacchettato: O apre la finestra e mette in pausa, si rimappa, si salva, l'aiuto cambia, i riservati sono rifiutati, Esc chiude e il gioco riparte | `SSR-KEYS-06` |
+| SSR-INPUT-11 | Nel file impacchettato: O apre la finestra COMANDI e mette in pausa, si rimappa, si salva (v2), l'aiuto cambia, i riservati sono rifiutati, Esc chiude e il gioco riparte | `SSR-INPUT-11` |
 | SSR-2P-01 | Scelta dal titolo solo con `allow2P`; vite e punti separati; da soli nessun secondo giocatore | `SSR-2P-01` |
 | SSR-2P-02 | Partenza speculare se lo schema è uguale, altrimenti la stessa del primo; seconda rana rivolta a sinistra | `SSR-2P-02` |
 | SSR-2P-03 | Ciascuno muove, spara (una bolla per pressione) e usa lo scudo solo per sé | `SSR-2P-03` |
@@ -297,8 +330,16 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SSR-SCOGLI-02 | Sott'acqua alghe rade e bollicine (non nei temi asciutti); grotta e tenda disegnate solo dove ci sono; solo grafica | `SSR-SCOGLI-02` |
 | SSR-TENDA-01 | `|` e `,` sono aria per rana e bolle, blocchi per i mostri; griglia invariata dove non ci sono | `SSR-TENDA-01` |
 | SSR-TENDA-02 | Imbuto: 8 semi × 40 s nessun mostro nel rifugio; nessun mostro spinto ci entra; la rana esce, rientra e spara attraverso la tenda | `SSR-TENDA-02` |
-| SSR-KEYS-01 | Predefiniti validi: da soli WASD con le frecce come secondo, Ctrl bolla (X sul Mac); in due nessun tasto in comune | `SSR-KEYS-01` |
-| SSR-KEYS-06 | Conferma d'uscita solo a partita in corso; verificata anche sulla pagina impacchettata (SSR-DEV-10) | `SSR-KEYS-06` |
+| SSR-INPUT-01 | Predefiniti come dati, identici alle tabelle della SPEC; nessun modificatore né tastierino; classico e mancino attivi insieme | `SSR-INPUT-01` |
+| SSR-INPUT-02 | Assegnazione: libero ⇒ assegnato; stessa azione ⇒ scambio di posto; usato nel gruppo ⇒ conflitto con scambio (o nessuno scambio se un'azione resterebbe muta); riservati e posti inesistenti rifiutati; il primo tasto non si toglie | `SSR-INPUT-02` |
+| SSR-INPUT-03 | Salvataggio versionato di tasti, schemi attivi, pad e touch; versione diversa o JSON rotto ⇒ predefiniti; parte non valida ⇒ solo quella predefinita; touch nei limiti | `SSR-INPUT-03` |
+| SSR-INPUT-04 | Nomi dei tasti dal layout reale se il font li scrive (il "-" italiano), nomi dei pulsanti e dei pad scrivibili; aiuto con gli schemi attivi | `SSR-INPUT-04` |
+| SSR-INPUT-05 | Classico e mancino insieme; schema spento ignorato; in due ognuno il suo; `preventDefault` sui tasti di gioco, non sugli altri; tocco breve visto una volta; blur e scheda nascosta azzerano e mettono in pausa; finestra aperta ⇒ tastiera sospesa; sinistra+destra ⇒ ferma | `SSR-INPUT-05` |
+| SSR-INPUT-06 | Preset e ripristini per giocatore e globali | `SSR-INPUT-06` |
+| SSR-INPUT-07 | Pad: croce, levetta e zona morta, pulsanti; ordine di connessione; da soli tutti i pad, in due uno per giocatore, tastiera + un pad; Start una volta per pressione; rimappatura con conflitti | `SSR-INPUT-07` |
+| SSR-INPUT-08 | Touch: trasformazioni, specchio, trascinamento nei limiti, modalità SPOSTA che sospende il gioco dei pulsanti | `SSR-INPUT-08` |
+| SSR-INPUT-09 | Finestra: schede, conflitto mostrato e risolto, modificatore rifiutato, preset e ripristino con conferma, pad rimappato senza contare il pulsante già premuto, area di prova accesa per giocatore, specchio | `SSR-INPUT-09` |
+| SSR-INPUT-10 | Conferma d'uscita solo a partita in corso; verificata anche sulla pagina impacchettata (SSR-DEV-10) | `SSR-INPUT-10` |
 | SSR-TITOLO-01 | Contorno pieno e velo scuro nel titolo; il sottotitolo è disegnato col contorno; in gioco il contorno non resta attivo | `SSR-TITOLO-01` |
 | SR-ARC-01 | Confine di modulo `game/` | `SR-ARC-01` |
 | SSR-SPR-01 | Sprite 16×16, colori solo da palette | `SSR-SPR-01` |
@@ -307,7 +348,7 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | SSR-PKG-02 | Payload `type="text/plain"`, nessun `src`/`href`/URL esterno, sostituzione sicura di `$&` | `SSR-PKG-02` |
 | SSR-PKG-03 | Smoke jsdom sul file impacchettato: avvio, loop attivo, tastiera | `SSR-PKG-03` |
 
-Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispositivo**): SR-IN (touch reale), audio, due giocatori su una tastiera fisica (tasti premuti insieme), il gusto degli schemi dei tre atti. Gli schemi degli atti sono stati controllati a vista con fermi immagine e anteprime animate simulate, e col modello di raggiungibilità (nessuna trappola, nessuna sacca) — per Imbuto anche con 40 partite da un minuto, mostri arrabbiati compresi, senza mai un mostro nel rifugio. La resa del font, dell'HUD, della finestra TASTI e della partita in due è stata controllata a vista su Chrome (headless) e su canvas di Node.
+Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispositivo**): SR-IN (touch reale), audio, due giocatori su una tastiera fisica (tasti premuti insieme: il ghosting dei predefiniti si controlla con l'area PROVA su hardware vero), gamepad reali (Xbox, PlayStation, generici), trascinamento dei pulsanti touch su telefono, il gusto degli schemi dei tre atti. Gli schemi degli atti sono stati controllati a vista con fermi immagine e anteprime animate simulate, e col modello di raggiungibilità (nessuna trappola, nessuna sacca) — per Imbuto anche con 40 partite da un minuto, mostri arrabbiati compresi, senza mai un mostro nel rifugio. La resa del font, dell'HUD, della finestra TASTI e della partita in due è stata controllata a vista su Chrome (headless) e su canvas di Node.
 
 ## 4. Analisi dei rischi (S = gravità, O = occorrenza, D = rilevabilità; 1–5, RPN = S·O·D)
 
@@ -394,8 +435,13 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | RISK-80 | Con l'ordine per atti la difficoltà non cresce sempre (Scogliera 7,4 dopo Torri di sapone 8,7) | SR-ATTI | 1 | 5 | 1 | 5 | Accettato: un atto nuovo riparte più facile, come i mondi di un platform | 1·5·1 = 5 |
 | RISK-81 | Il Quadrotto salta contro i muri esterni o resta incastrato | SR-CUBO | 2 | 4 | 2 | 16 | Lo scavalcamento vale solo per i bordini `B`; il salto è azzerato solo da appoggiato e in discesa; da fermo 20 tick salta | 2·1·1 = 2 |
 | RISK-82 | Uno schema chiuso contro il requisito "aperto" | UR-39 | 3 | 3 | 2 | 18 | Successo in Scaffali (chiuso per eliminare una zona irraggiungibile): il committente l'ha rifiutato e ha scelto una buca centrale. Lezione di RISK-58: chiedere prima di cambiare un vincolo | 3·1·1 = 3 |
-| RISK-83 | Ctrl+W chiude la scheda a metà partita: W salta e Ctrl spara | SR-KEYS-WASD | 3 | 4 | 1 | 12 | La pagina non può bloccare Ctrl+W; a partita in corso `beforeunload` fa chiedere conferma al browser. Sul Mac la bolla non è su Ctrl (Cmd+W resta, stessa conferma) | 3·2·1 = 6 |
-| RISK-84 | Chi aveva già salvato i tasti non vede i nuovi predefiniti | SR-KEYS-WASD | 1 | 3 | 2 | 6 | Voluto: una scelta personale non si sovrascrive. PREDEFINITI nella finestra TASTI porta ai nuovi | 1·3·1 = 3 |
+| RISK-83 | Ctrl+W chiude la scheda a metà partita: W salta e Ctrl spara | SR-INPUT-KEYS | 3 | 4 | 1 | 12 | Dalla v1.21 i modificatori non sono assegnabili; resta la conferma d'uscita a partita in corso per un Ctrl+W o Cmd+W premuto per sbaglio | 3·1·1 = 3 |
+| RISK-84 | Chi aveva già salvato i tasti non vede i nuovi predefiniti | SR-INPUT-CFG | 1 | 3 | 2 | 6 | In v1.21 il salvataggio passa alla v2: la v1 (che poteva contenere Ctrl) riparte dai predefiniti, documentato | 1·1·1 = 1 |
+| RISK-85 | Ghosting: tastiere economiche perdono alcune combinazioni di 3–4 tasti, soprattutto in due | SR-INPUT-KEYS | 3 | 3 | 4 | 36 | Giocatori in zone separate della tastiera (A D F G / frecce . -); area PROVA che mostra i tasti premuti insieme | aperto: da provare su hardware vero |
+| RISK-86 | Un pad diverso dalla mappatura standard assegna i pulsanti a caso | SR-INPUT-PAD | 2 | 3 | 3 | 18 | Rimappatura per pad nella finestra, col nome del pad; la levetta funziona comunque | aperto: da provare con pad reali |
+| RISK-87 | Un pulsante touch spostato fuori schermo o sotto un altro | SR-INPUT-TOUCH | 3 | 2 | 2 | 12 | Spostamenti limitati a metà fascia, scala 70–140%, ripristino sempre a portata (barra SPOSTA e scheda TOUCH) | 3·1·1 = 3 |
+| RISK-88 | Tasti di gioco che coincidono coi comandi di sviluppo (K, L, F, G, H, punto) | SR-DEV | 1 | 5 | 1 | 5 | I tasti di gioco hanno la precedenza (già in SR-KEYS); i comandi restano dalla barra DEV | 1·5·1 = 5 |
+| RISK-89 | Un pad che tiene premuto un pulsante sblocca la pausa a ogni fotogramma | SR-INPUT-PAD | 2 | 3 | 2 | 12 | Trovato in revisione del codice: la ripresa avviene solo al fronte di pressione | 2·1·1 = 2 |
 | RISK-27 | Codice di sviluppo che appesantisce o altera la build di gioco | SR-DEV-SAFE | 2 | 2 | 3 | 12 | Comandi come funzioni esplicite fuori da `step`; SSR-DEV-09 confronta la simulazione bit per bit | 2·1·2 = 4 |
 
 ## 5. Registro decisioni
@@ -450,6 +496,13 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | DEC-91 | Da soli WASD + Ctrl, frecce come secondo tasto; Spazio libero | presa, **modifica** di DEC-73 | Scelta del committente fra le opzioni proposte. Lo schema in due non cambia |
 | DEC-92 | Conferma d'uscita invece di togliere Ctrl dalla bolla | presa | Il committente ha chiesto Ctrl; la conferma del browser è l'unico modo per una pagina di fermare Ctrl+W, e vale solo a partita in corso |
 | DEC-93 | Leggibilità con contorno pieno e velo più scuro, non con un riquadro dietro il testo | presa | Il riquadro coprirebbe lo schema che fa da sfondo vivo al titolo; il contorno è lo stile delle scritte da sala giochi |
+| DEC-94 | Comandi secondo lo skill arcade-platform-input; WASD + Ctrl ritirato | presa, **modifica** di DEC-91 e DEC-92 | Il committente ci ha ripensato e ha chiesto lo skill: niente modificatori (scorciatoie del browser), due schemi da soli attivi insieme per destrimani e mancini |
+| DEC-95 | Da soli due schemi distinti (CLASSICO, MANCINO) invece di uno con quattro tasti per azione | presa | Lo skill chiede sia i due schemi attivi insieme sia al massimo due tasti per azione: due schemi lo permettono, e i preset accendono o spengono ciascuno |
+| DEC-96 | Lo scudo accanto agli altri tasti della mano: ↓/C, S/J, S/H, ↓/virgola; sul pad Y o RB | presa, da confermare | Lo skill non prevede lo scudo; così resta raggiungibile senza spostare la mano |
+| DEC-97 | Conflitti risolti dall'utente (SCAMBIA o ANNULLA), non più scambio automatico | presa, **modifica** del comportamento di v1.18 | Lo skill chiede che il conflitto si veda e si risolva; prima lo scambio avveniva in silenzio |
+| DEC-98 | Salvataggio v2 senza migrazione dalla v1 | presa | La v1 poteva contenere Ctrl alla bolla, ora vietato; azzerare è più semplice e sicuro di una migrazione parziale |
+| DEC-99 | Sinistra e destra insieme: la rana sta ferma | presa | Era già il comportamento (la simulazione sottrae le due velocità); ora è documentato e verificato |
+| DEC-100 | Il salto resta letto come "tenuto", non solo come fronte | presa, **scostamento** dallo skill | Il rimbalzo sulle bolle si fa tenendo SALTO (DEC-17); i fronti di salto e bolla li ricava la simulazione |
 | DEC-62 | Il criterio d'atterraggio è lo spazio per il corpo, non l'altezza della pila | presa | Richiesta iniziale formulata sulle altezze ("2 o 3 blocchi impilati"); chiarita dal committente: vale per ogni altezza e ogni tassello, e conta lo spazio in discesa. Sostituisce il controllo per colonna di DEC-61 |
 | DEC-68 | La luce della rana è costante; svanisce solo quella delle bolle | presa, da confermare | La richiesta si presta a due letture. Con la luce della rana che si consuma lo schema diventerebbe ingiocabile col passare del tempo; così le bolle diventano lampade da tenere accese sparando |
 | DEC-69 | La notte è solo presentazione, non un parametro della simulazione | presa | Separazione `game/` → `render/` già in essere: la notte cambia cosa vedi, non cosa succede. Verificato da SSR-NIGHT-03 |

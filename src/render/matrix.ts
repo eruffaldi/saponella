@@ -91,6 +91,8 @@ function px(v: number): number {
 }
 
 export class MatrixRenderer {
+  /** Comandi in uso, una riga per giocatore: la pausa li riassume (SR-INPUT-UI). */
+  riepilogo: string[] = [];
   private readonly layers = new Map<string, HTMLCanvasElement>();
 
   constructor(
@@ -388,8 +390,10 @@ export class MatrixRenderer {
     }
     if (paused) {
       this.veil(0.7);
-      this.text('PAUSA', 128, 108, 18, GREEN.head, 'center', true);
-      this.text('tocca o premi P', 128, 128, 8, GREEN.mid);
+      const su = Math.min(24, this.riepilogo.length * 6);
+      this.text('PAUSA', 128, 98 - su, 18, GREEN.head, 'center', true);
+      this.text('tocca, premi P o Start', 128, 118 - su, 8, GREEN.mid);
+      this.riepilogo.forEach((r, i) => this.text(r, 128, 138 - su + i * 11, 7, GREEN.gold));
     }
   }
 
