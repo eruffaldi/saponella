@@ -26,8 +26,8 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 195 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (225 iniettati: 219 intercettati, 6 senza effetto osservabile).
+- **Test verificati per mutazione**: 197 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (228 iniettati: 222 intercettati, 6 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
@@ -147,6 +147,9 @@ Come nel genere, **da sotto si passa attraverso tutto**: saltando si sale da un 
 attraversando qualunque ripiano, o pila di ripiani e blocchi. Scendendo, ci si posa in cima a una pila o
 a un ripiano **solo se sopra c'è spazio per tutto il corpo**: altrimenti si continua a cadere. Vale per te
 e per i mostri: dentro una massa di tasselli, o con mezzo corpo in un blocco, non ci si ferma mai.
+Camminando, un ripiano all'altezza del corpo ti ferma: chi sta in piedi non entra mai in un tassello.
+Sulle scale si sale saltando, e sotto una sporgenza troppo bassa non si passa a piedi. In aria, invece,
+di lato i ripiani si attraversano.
 
 I **blocchi** si comportano come i ripiani, con una differenza: **fermano di lato**. Agli estremi di un
 ripiano tengono i camminatori sul posto — rimbalzano avanti e indietro senza cadere — e per te sono un

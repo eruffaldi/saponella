@@ -413,7 +413,13 @@ function moveVertical(b: Body, grid: readonly string[], aggancio = 0): void {
   if (b.y >= FIELD_H) b.y -= FIELD_H + ENT;
 }
 
-/** Ritorna true se l'entità ha toccato un muro laterale o un blocco pieno (SSR-PHY-05, SSR-BLK-01). */
+/**
+ * Ritorna true se l'entità ha toccato un muro laterale o un blocco pieno (SSR-PHY-05, SSR-BLK-01).
+ * In aria i ripiani `#` si attraversano di lato (SR-ONEWAY, regola 2); chi è appoggiato invece non ci
+ * entra col corpo: un ripiano all'altezza del corpo lo ferma come un blocco (regola 4, v1.22). Così chi
+ * sta in piedi non è mai dentro un tassello, come già assume il modello di raggiungibilità; sulle
+ * scale (Zigzag) si sale saltando, non sprofondando nel gradino di sopra.
+ */
 function moveHorizontal(b: Body, grid: readonly string[]): boolean {
   b.x += b.vx;
   if (b.x < WALL_L) {
@@ -428,10 +434,11 @@ function moveHorizontal(b: Body, grid: readonly string[]): boolean {
   // righe occupate, con un margine sopra e sotto per non incastrarsi stando in piedi su un blocco
   const rTop = Math.floor((b.y + 2 * SUB) / TILE);
   const rBot = Math.floor((b.y + ENT - 3 * SUB) / TILE);
+  const ferma = b.grounded ? solidAt : blockAt;
   if (b.vx > 0) {
     const col = Math.floor((b.x + ENT - SUB) / TILE);
     for (let r = rTop; r <= rBot; r++) {
-      if (blockAt(grid, col, r)) {
+      if (ferma(grid, col, r)) {
         b.x = col * TILE - ENT + SUB;
         return true;
       }
@@ -439,7 +446,7 @@ function moveHorizontal(b: Body, grid: readonly string[]): boolean {
   } else {
     const col = Math.floor(b.x / TILE);
     for (let r = rTop; r <= rBot; r++) {
-      if (blockAt(grid, col, r)) {
+      if (ferma(grid, col, r)) {
         b.x = (col + 1) * TILE;
         return true;
       }

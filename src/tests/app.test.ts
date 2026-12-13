@@ -1671,7 +1671,7 @@ describe('Blocchi', () => {
     expect(siPosa(livelloCon('B', 2, () => undefined), 1)).toBe(true);
   });
 
-  it('SSR-ONE-03: chi è già appoggiato resta appoggiato anche camminando sotto una sporgenza bassa', () => {
+  it('SSR-ONE-03: sotto una sporgenza bassa chi è appoggiato resta sul pavimento e si ferma, senza entrarci col corpo', () => {
     // la regola dello spazio vale per l'atterraggio in discesa, non per chi cammina già su un ripiano
     const E = '............................';
     const C = '############################';
@@ -1686,9 +1686,82 @@ describe('Blocchi', () => {
     run(s, 3);
     expect(p.grounded).toBe(true);
     const y0 = p.y;
-    run(s, 150, inp({ right: true })); // ci si passa sotto camminando (1,25 px per tick)
+    run(s, 150, inp({ right: true }));
     expect(p.y, 'sempre sul pavimento').toBe(y0);
-    expect(p.x).toBeGreaterThan(18 * TILE);
+    // sotto c'è spazio per metà corpo: ci si ferma al bordo della sporgenza (regola 4, v1.22)
+    expect(p.x).toBe(12 * TILE - ENT + SUB);
+    expect(p.grounded).toBe(true);
+    // e la si scavalca saltando: da sotto si attraversa (regola 1)
+    run(s, 60, inp({ right: true, jump: true }));
+    expect(p.x).toBeGreaterThan(12 * TILE);
+  });
+
+  it('SSR-ONE-06: una colonna di ripiani ferma chi cammina, ma in aria si attraversa di lato', () => {
+    const E = '............................';
+    const C = '############################';
+    const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+    for (let r = 8; r <= 24; r++) inner[r] = '..........#.................'; // colonna più alta di qualunque salto
+    inner[24] = 'P.........#.................';
+    const s = sandbox();
+    s.level = parseLevel({ name: 'colonna', theme: 0, inner });
+    const p = s.player;
+    p.x = WALL_L;
+    p.y = 23 * TILE;
+    run(s, 3);
+    run(s, 120, inp({ right: true }));
+    expect(p.x, 'a terra si ferma').toBe(12 * TILE - ENT + SUB);
+    run(s, 80, inp({ right: true, jump: true }));
+    run(s, 40, inp({ right: true }));
+    expect(p.x, 'in aria passa').toBeGreaterThan(13 * TILE);
+    expect(p.grounded).toBe(true);
+  });
+
+  it('SSR-ONE-05: chi sta in piedi non è mai dentro un tassello, in nessuno schema; sulle scale di Zigzag si sale saltando', () => {
+    const casi: string[] = [];
+    let mossi = 0;
+    CAMPAGNA.forEach((def, idx) => {
+      const g = playing(idx).level.grid;
+      const pieno = (c: number, r: number): boolean => '#B'.includes(g[r]?.[c] ?? '.');
+      // corpo di 16×16 px meno un pixel per lato: i tasselli pieni che copre
+      const dentro = (x: number, y: number): boolean => {
+        for (let r = Math.floor((y + SUB) / TILE); r <= Math.floor((y + ENT - SUB - 1) / TILE); r++)
+          for (let c = Math.floor((x + SUB) / TILE); c <= Math.floor((x + ENT - SUB - 1) / TILE); c++) if (pieno(c, r)) return true;
+        return false;
+      };
+      for (let r = 4; r < ROWS - 4; r++) for (let c = 2; c < COLS - 2; c++) {
+        if (!pieno(c, r) || pieno(c, r - 1)) continue;
+        for (const dir of ['left', 'right'] as const) for (const salto of [-1, 0, 5]) {
+          const s = playing(idx);
+          s.enemies = s.enemies.slice(0, 1);
+          Object.assign(s.enemies[0]!, { asleep: 1e9, x: 2 * TILE, y: 0 });
+          const p = s.player;
+          Object.assign(p, { x: c * TILE - 4 * SUB, y: r * TILE - ENT, vy: 0, grounded: true, invuln: 1e9 });
+          if (dentro(p.x, p.y)) continue;
+          const x0 = p.x;
+          for (let t = 0; t < 70; t++) {
+            step(s, inp({ left: dir === 'left', right: dir === 'right', jump: t === salto || t === salto + 1 }));
+            if (p.grounded && dentro(p.x, p.y)) casi.push(`${def.name} (${c},${r}) ${dir} salto ${salto} tick ${t}`);
+          }
+          if (p.x !== x0) mossi++;
+        }
+      }
+    });
+    expect(casi.slice(0, 5)).toEqual([]);
+    expect(mossi).toBeGreaterThan(5000);
+    // Zigzag: camminando verso l'alto ci si ferma sotto il gradino di sopra, saltando ci si sale
+    const z = playing(livello('Zigzag'));
+    z.enemies = z.enemies.slice(0, 1);
+    Object.assign(z.enemies[0]!, { asleep: 1e9, x: 2 * TILE, y: 0 });
+    const g = z.level.grid;
+    const riga = g.findIndex((rr, i) => i > 3 && rr.startsWith('##....###'));
+    const p = z.player;
+    Object.assign(p, { x: 8 * TILE, y: riga * TILE - ENT, vy: 0, grounded: true, invuln: 1e9 });
+    run(z, 40, inp({ left: true }));
+    expect([p.x, p.y + ENT]).toEqual([6 * TILE, riga * TILE]); // fermo sotto il gradino di sopra
+    run(z, 40, inp({ left: true, jump: true }));
+    run(z, 30);
+    expect(p.grounded).toBe(true);
+    expect(p.y + ENT).toBe((riga - 1) * TILE); // salito sul gradino di sopra
   });
 
   it('SSR-ONE-01: su un ripiano si atterra solo sulla superficie, mai a metà di una massa', () => {
