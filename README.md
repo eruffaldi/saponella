@@ -26,8 +26,8 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 199 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (235 iniettati: 229 intercettati, 6 senza effetto osservabile).
+- **Test verificati per mutazione**: 201 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (242 iniettati: 236 intercettati, 6 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
@@ -110,6 +110,7 @@ Il power-up **Scudo** aggiunge una carica e potenzia lo scudo: da lì in poi i n
 **storditi per 2 secondi**, il tempo di imbottigliarli con calma. Si perde quando perdi una vita.
 Le cariche rimaste sono i pallini nell'HUD: azzurri se normale, dorati se potenziato.
 - Bolle con nemico che si toccano scoppiano insieme: ogni nemico vale 1000 × 2^(n−1).
+- Ogni bolla rotta e ogni rimbalzo su una bolla valgono 10 punti in più.
 ### Fase d'ingresso
 
 All'inizio di ogni schema i nemici **entrano dall'alto, si posano e restano fermi per due secondi e
@@ -224,8 +225,9 @@ Nel titolo, ← → scelgono la modalità e BOLLA avvia; su PC SCUDO passa alla 
 
 ### Power-up
 
-Compaiono dopo 10 s di livello in un punto raggiungibile, oppure cadono da una catena con almeno 2 nemici.
-Restano 10 s (lampeggiano prima di sparire), al massimo 2 alla volta.
+Ce n'è **uno solo per livello**: compare dopo 10 s, di tipo a caso, sempre nello stesso posto di quello
+schema, il **punto bonus** (un appoggio raggiungibile, lontano dalla partenza della rana). Le catene non fanno
+cadere power-up. Resta 10 s, e lampeggia prima di sparire.
 
 | Oggetto | Effetto | Durata |
 |---|---|---|

@@ -10,7 +10,7 @@ import { SCHEMI } from '../game/schemi';
 import { PALESTRA } from '../game/palestra';
 import type { ParsedLevel } from '../game/types';
 import { CAMPAGNA, CAMPAGNA_ENTRIES, DANGER, NIGHT_DIFFICULTY, SENZA_ATTO, difficulty, difficultyOf } from '../game/campaign';
-import { graph, pockets } from '../game/reach';
+import { BONUS_MIN_DIST, bonusPoint, graph, pockets } from '../game/reach';
 import { JUMP_ROWS, jumpReach, unreachable } from '../game/reach';
 import { ALPHABET, FAMILIES, LETTERS, UNLOCK, enemyCount, generate } from '../game/generator';
 import {
@@ -52,7 +52,7 @@ import {
 import { BUBBLE_LIGHT, PLAYER_LIGHT, bubbleLife, nightLights } from '../render/night';
 import { devPanelLines, devPanelRect } from '../render/texts';
 import { SFX } from '../audio/sfx';
-import { ENEMY_SPEC } from '../game/sim';
+import { BUBBLE_POINTS, ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
 
 // ------------------------------------------------------------ helper
@@ -279,7 +279,7 @@ describe('Bolle', () => {
     bubble(s, s.player.x, s.player.y, { kind: 'hopper', angry: false });
     step(s, NO_INPUT);
     expect(s.bubbles).toHaveLength(0);
-    expect(s.score).toBe(chainValue(1));
+    expect(s.score).toBe(chainValue(1) + BUBBLE_POINTS); // il mostro più i 10 punti della bolla
     expect(s.items).toHaveLength(1);
     expect(s.items[0]!.kind).toBe(ENEMY_SPEC.hopper.item);
     run(s, T.ITEM_GRACE - 2);
@@ -293,7 +293,7 @@ describe('Bolle', () => {
       step(s, NO_INPUT);
     }
     expect(s.items).toHaveLength(0);
-    expect(s.score).toBe(chainValue(1) + ENEMY_SPEC.hopper.value);
+    expect(s.score).toBe(chainValue(1) + BUBBLE_POINTS + ENEMY_SPEC.hopper.value);
   });
 
   it('SSR-BUB-04: scoppio a catena di bolle adiacenti con moltiplicatore', () => {
@@ -308,7 +308,7 @@ describe('Bolle', () => {
     step(s, NO_INPUT);
     expect(s.bubbles).toHaveLength(1);
     expect(s.items).toHaveLength(3);
-    expect(s.score).toBe(3 * chainValue(3) + 10);
+    expect(s.score).toBe(3 * chainValue(3) + 4 * BUBBLE_POINTS); // tre mostri e quattro bolle rotte
     expect(chainValue(3)).toBe(4000);
     expect(chainValue(10)).toBe(64000);
   });
@@ -497,7 +497,7 @@ describe('Power-up', () => {
     }
   });
 
-  it('SSR-PWR-02: dopo 10 s di livello compare un power-up su un punto libero e appoggiato', () => {
+  it('SSR-PWR-02: dopo 10 s di livello compare un power-up, al punto bonus dello schema, libero e appoggiato', () => {
     for (let i = 0; i < LEVELS.length; i++) {
       const s = sandbox(i);
       s.mode = 'play';
@@ -509,6 +509,8 @@ describe('Power-up', () => {
       const pu = s.powerups[0]!;
       const spots = standableSpots(s.level.grid);
       expect(spots.some((sp) => sp.col * TILE === pu.x && sp.row * TILE === pu.y)).toBe(true);
+      const bp = bonusPoint(s.level)!;
+      expect([pu.x, pu.y]).toEqual([bp.col * TILE, bp.row * TILE]);
       run(s, 5);
       expect(pu.grounded).toBe(true);
     }
@@ -619,19 +621,15 @@ describe('Power-up', () => {
     expect(s.player.powers).toEqual({ speed: false, range: false, rapid: false, shield: false });
   });
 
-  it('SSR-PWR-09: una catena di ≥2 nemici fa cadere un power-up, un nemico solo no', () => {
-    const one = sandbox();
-    run(one, 2);
-    bubble(one, one.player.x, one.player.y, { kind: 'walker', angry: false });
-    step(one, NO_INPUT);
-    expect(one.powerups).toHaveLength(0);
-    const two = sandbox();
-    run(two, 2);
+  it('SSR-PWR-09: le catene non fanno più cadere power-up: ce n\'è uno solo per livello', () => {
+    const two = playing(0);
+    two.enemies = [];
     bubble(two, two.player.x, two.player.y, { kind: 'walker', angry: false });
     bubble(two, two.player.x + 16 * SUB, two.player.y, { kind: 'hopper', angry: false });
+    bubble(two, two.player.x + 32 * SUB, two.player.y, { kind: 'flier', angry: false });
     step(two, NO_INPUT);
-    expect(two.powerups).toHaveLength(1);
-    expect(two.powerups[0]!.age).toBeLessThan(T.ITEM_GRACE); // non raccolto all'istante
+    expect(two.bubbles).toHaveLength(0);
+    expect(two.powerups).toHaveLength(0);
   });
 
   it('SSR-PWR-10: al massimo 2 power-up a schermo; spariscono dopo 10 s', () => {
@@ -645,6 +643,105 @@ describe('Power-up', () => {
     s.player.dead = 1e9; // non raccoglie
     step(s, NO_INPUT);
     expect(s.powerups).toHaveLength(0);
+  });
+
+  it('SSR-BONUS-01: un solo power-up per livello, sempre nello stesso punto bonus, lontano dalla partenza e raggiungibile', () => {
+    const tipi = new Set<string>();
+    const righe = new Set<number>();
+    const tutti = [...CAMPAGNA, ...LEVELS];
+    for (const def of tutti) {
+      const lv = parseLevel(def);
+      const bp = bonusPoint(lv);
+      expect(bp, def.name).not.toBeNull();
+      // lontano dalla partenza: almeno BONUS_MIN_DIST se c'è un appoggio così lontano, se no il più lontano
+      const dist = (sp: { col: number; row: number }): number => Math.max(Math.abs(sp.col - lv.player.col), Math.abs(sp.row - lv.player.row));
+      const fuori = new Set(unreachable(lv).map((u) => `${u.col},${u.row}`));
+      const raggiungibili = standableSpots(lv.grid).filter((sp) => !fuori.has(`${sp.col},${sp.row}`));
+      const lontano = Math.max(...raggiungibili.map(dist));
+      expect(dist(bp!), def.name).toBeGreaterThanOrEqual(Math.min(BONUS_MIN_DIST, lontano));
+      righe.add(bp!.row);
+      expect([bp!.col, bp!.row], def.name).not.toEqual([lv.player.col, lv.player.row]);
+      // raggiungibile e d'appoggio
+      expect(standableSpots(lv.grid).some((sp) => sp.col === bp!.col && sp.row === bp!.row), def.name).toBe(true);
+      expect(fuori.has(`${bp!.col},${bp!.row}`), def.name).toBe(false);
+      // sempre lo stesso: anche rileggendo lo schema
+      expect(bonusPoint(parseLevel(def)), def.name).toEqual(bp);
+    }
+    // i punti cambiano da schema a schema (non sempre la stessa riga)
+    expect(righe.size).toBeGreaterThan(6);
+    // mai in una zona irraggiungibile: una camera chiusa lontana non viene scelta
+    const E = '............................';
+    const C = '############################';
+    const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+    inner[3] = '....................BBBBBBBB';
+    for (let r = 4; r <= 7; r++) inner[r] = '....................B.......';
+    inner[8] = '....................BBBBBBBB';
+    inner[23] = 'P...........................';
+    const chiusa = parseLevel({ name: 'camera', theme: 0, inner });
+    const bc = bonusPoint(chiusa)!;
+    expect(unreachable(chiusa).length).toBeGreaterThan(0);
+    expect(unreachable(chiusa).some((u) => u.col === bc.col && u.row === bc.row)).toBe(false);
+    // in partita: per tutto il livello ne compare uno solo, anche con catene grandi, e il tipo è a caso
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = createGame(seed);
+      startGame(s);
+      loadLevel(s, 0);
+      s.mode = 'play';
+      s.player.invuln = 1e9;
+      const visti = new Set<number>();
+      for (let t = 0; t < T.HURRY; t++) {
+        s.player.invuln = 5;
+        step(s, NO_INPUT);
+        for (const pu of s.powerups) visti.add(pu.id);
+        if (s.mode !== 'play') break;
+      }
+      expect(visti.size, `seme ${seed}`).toBeLessThanOrEqual(1);
+      if (s.powerups[0]) tipi.add(s.powerups[0].kind);
+    }
+    // a parità di schema, il punto non dipende dal seme; il tipo sì
+    const posti = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = playing(0);
+      s.rng = seed * 7919;
+      s.enemies = [];
+      bubble(s, WALL_R, TILE, { kind: 'walker', angry: false }).age = -1e6;
+      s.levelTick = T.POWER_SPAWN - 1;
+      step(s, NO_INPUT);
+      posti.add(`${s.powerups[0]!.x},${s.powerups[0]!.y}`);
+      tipi.add(s.powerups[0]!.kind);
+    }
+    expect(posti.size).toBe(1);
+    expect(tipi.size).toBeGreaterThan(2);
+  });
+
+  it('SSR-SCORE-10: ogni bolla rotta dal giocatore e ogni rimbalzo su una bolla valgono 10 punti', () => {
+    const s = playing(0);
+    s.enemies = [];
+    const p = s.player;
+    bubble(s, p.x, p.y, null);
+    step(s, NO_INPUT);
+    expect(s.score).toBe(BUBBLE_POINTS);
+    // rimbalzo: cadendo su una bolla con SALTO tenuto
+    const r = playing(0);
+    r.enemies = [];
+    const q = r.player;
+    q.y = 10 * TILE; // in aria, lontano dai ripiani
+    q.x = 14 * TILE;
+    const b = bubble(r, q.x, q.y + 12 * SUB, null);
+    b.phase = 'float';
+    q.vy = 20;
+    q.grounded = false;
+    step(r, inp({ jump: true }));
+    expect(q.vy).toBeLessThan(0);
+    expect(r.bubbles).toHaveLength(1); // la bolla resta
+    expect(r.score).toBe(BUBBLE_POINTS);
+    // le bolle che scadono da sole non danno punti
+    const z = playing(0);
+    z.enemies = [];
+    const vuota = bubble(z, WALL_R, TILE, null);
+    vuota.age = T.BUBBLE_LIFE;
+    step(z, NO_INPUT);
+    expect(z.score).toBe(0);
   });
 
   it('SSR-PWR-11: ogni punto di comparsa è libero e appoggiato in tutti i livelli', () => {
@@ -3481,7 +3578,7 @@ describe('Due giocatori', () => {
     bubble(s, p2.x, p2.y, { kind: 'walker', angry: false });
     step(s, inp(), inp());
     expect(s.score).toBe(0);
-    expect(s.score2).toBe(chainValue(1));
+    expect(s.score2).toBe(chainValue(1) + BUBBLE_POINTS);
     // l'oggetto lasciato dalla bolla lo raccoglie chi ci passa sopra
     const it = s.items[0]!;
     it.age = T.ITEM_GRACE;

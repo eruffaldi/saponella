@@ -20,6 +20,7 @@ import { LEVELS, blockAt, parseLevel, parseRooms, solidAt, standableSpots, type 
 import { PALESTRA } from './palestra';
 import { CAMPAGNA } from './campaign';
 import { randInt } from './rng';
+import { bonusPoint } from './reach';
 
 export const NO_INPUT: Readonly<Input> = { left: false, right: false, jump: false, fire: false, shield: false };
 
@@ -44,6 +45,9 @@ export const ENEMY_SPEC: Readonly<Record<EnemyKind, EnemySpec>> = {
   // il Quadrotto è il mostro dell'omaggio d'apertura: lento, non salta mai (SR-CUBO)
   cubo: { speed: 10, angrySpeed: 18, item: 'mela', value: 500, flies: false },
 };
+
+/** Punti per ogni bolla rotta e per ogni rimbalzo su una bolla (SR-SCORE-10). */
+export const BUBBLE_POINTS = 10;
 
 /** Punti per nemico in una catena di k nemici: 1000·2^(k-1), max 64000 (SSR-BUB-04). */
 export function chainValue(k: number): number {
@@ -642,12 +646,12 @@ function popChain(s: GameState, start: Bubble, p: Player): void {
         id: s.nextId++, kind: spec.item, value: spec.value, age: 0,
         x: b.x, y: b.y, vx: (randInt(s, 2) === 0 ? -1 : 1) * (8 + randInt(s, 16)), vy: -40, grounded: false,
       });
-    } else {
-      addScore(s, p, 10);
     }
+    // ogni bolla rotta dal giocatore vale 10 punti, vuota o con un mostro dentro (SR-SCORE-10)
+    addScore(s, p, BUBBLE_POINTS);
   }
   s.bubbles = s.bubbles.filter((b) => !inChain.has(b.id));
-  if (k >= 2) spawnPowerUp(s, { x: start.x, y: start.y });
+  // le catene non regalano più power-up: uno solo per livello, al punto bonus (SR-BONUS)
   emit(s, 'pop');
 }
 
@@ -667,6 +671,7 @@ function playerBubbles(s: GameState, p: Player, input: Input): void {
       p.bubbleGrace = T.BOUNCE_GRACE;
       b.squash = 10;
       b.y += 2 * SUB;
+      addScore(s, p, BUBBLE_POINTS); // anche il rimbalzo su una bolla vale 10 punti (SR-SCORE-10)
       emit(s, 'bounce');
       return;
     }
@@ -1189,7 +1194,10 @@ function pickPower(s: GameState): PowerKind {
   return 'scarpe';
 }
 
-/** Genera un power-up: in `at` (cade da lì) o, se null, su un punto libero casuale (SSR-PWR-02). */
+/**
+ * Genera un power-up: in `at` (cade da lì; solo i comandi di sviluppo) o, se null, al punto bonus
+ * dello schema (SR-BONUS). Il tipo è casuale, pesato (pickPower).
+ */
 export function spawnPowerUp(s: GameState, at: { x: number; y: number } | null, kind?: PowerKind): void {
   if (s.powerups.length >= MAX_POWERUPS) return;
   let x: number;
@@ -1200,8 +1208,7 @@ export function spawnPowerUp(s: GameState, at: { x: number; y: number } | null, 
     y = at.y;
     vy = -48;
   } else {
-    const spots = standableSpots(s.level.grid);
-    const sp = spots[randInt(s, spots.length)];
+    const sp = bonusPoint(s.level);
     if (!sp) return;
     x = sp.col * TILE;
     y = sp.row * TILE;

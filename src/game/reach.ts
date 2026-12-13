@@ -202,3 +202,32 @@ export function pockets(level: ParsedLevel): PocketReport {
   return { reachable, pockets: pocketSpots, trapped };
 }
 
+/** Distanza minima, in tasselli, del punto bonus dalla partenza della rana (SR-BONUS). */
+export const BONUS_MIN_DIST = 8;
+const puntiBonus = new WeakMap<ParsedLevel, Spawn | null>();
+
+/**
+ * Punto bonus dello schema (SR-BONUS): dove compare l'unico power-up del livello. È sempre lo stesso
+ * per lo stesso schema (scelto da un'impronta della mappa, non dal caso della partita), è un punto
+ * d'appoggio raggiungibile, e sta ad almeno BONUS_MIN_DIST tasselli dalla partenza della rana; se
+ * nessun punto è così lontano, il più lontano. Null solo se l'unico appoggio è la partenza stessa.
+ */
+export function bonusPoint(level: ParsedLevel): Spawn | null {
+  if (puntiBonus.has(level)) return puntiBonus.get(level) ?? null;
+  const { spots, reached } = reachability(level);
+  const raggiunti = spots.filter((s) => reached.has(key(s.col, s.row)));
+  const base = raggiunti.length > 0 ? raggiunti : spots;
+  const dist = (s: Spawn): number => Math.max(Math.abs(s.col - level.player.col), Math.abs(s.row - level.player.row));
+  let pool = base.filter((s) => dist(s) >= BONUS_MIN_DIST);
+  if (pool.length === 0) {
+    const max = Math.max(0, ...base.map(dist));
+    pool = max > 0 ? base.filter((s) => dist(s) === max) : [];
+  }
+  pool.sort((a, b) => a.row - b.row || a.col - b.col);
+  // FNV-1a della mappa: stesso schema, stesso punto
+  let h = 0x811c9dc5;
+  for (const ch of level.grid.join('\n')) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  const out = pool[h % Math.max(1, pool.length)] ?? null;
+  puntiBonus.set(level, out);
+  return out;
+}
