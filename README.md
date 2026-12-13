@@ -12,8 +12,8 @@ e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del 
 meccaniche, non i contenuti.
 
 Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, poi falle scoppiare (anche a
-catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **32 schemi** disegnati a
-mano — i primi quindici raccontano una discesa in tre atti, dal prato alla riva fino agli scogli sott'acqua;
+catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **33 schemi** disegnati a
+mano — i primi sedici raccontano una discesa in tre atti, dal prato alla riva fino agli scogli sott'acqua;
 poi alcuni a più stanze collegate da porte, alcuni al buio — otto tipi di
 nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
 comoda. In più una modalità **CASUALE** con schemi infiniti, alcuni a forma di lettera dell'alfabeto, una
@@ -26,7 +26,7 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 197 test, e a ogni funzionalità si iniettano difetti apposta per
+- **Test verificati per mutazione**: 198 test, e a ogni funzionalità si iniettano difetti apposta per
   controllare che i test li colgano (228 iniettati: 222 intercettati, 6 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
@@ -168,12 +168,13 @@ tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
 
 ### Atti della storia
 
-I primi quindici schemi sono una discesa verso l'acqua, cinque per atto. Dentro un atto gli schemi vanno
+I primi sedici schemi sono una discesa verso l'acqua: sei nel prato, cinque nell'acqua, cinque fra gli scogli. Dentro un atto gli schemi vanno
 dal più facile al più duro; gli atti vengono prima della difficoltà.
 
 - **Atto 1, il prato.** Ripiani d'erba con fili che ondeggiano e si piegano al passaggio. Si apre con
   **Omaggio**, tre ripiani chiusi su cui entrano dall'alto tre **Quadrotti**, e con **Scaffali**, aperto da
-  una sola buca al centro del pavimento e del soffitto.
+  una sola buca al centro del pavimento e del soffitto. Poi la **Chiocciola**: un guscio a spirale di
+  blocchi e ripiani in cui si entra saltando da sotto, un giro alla volta, con il piede, la testa e le antenne.
 - **Atto 2, l'acqua.** **Scale della riva** scende dall'erba al muschio fino alla pietra bagnata, senza
   bolle d'acqua; dal secondo schema le bolle d'acqua arrivano il doppio delle volte, e dai ripiani
   bagnati cadono gocce. I mostri cambiano veste (il Saltarello diventa un pesce, lo Svolazzo una
@@ -200,7 +201,7 @@ dal più facile al più duro; gli atti vengono prima della difficoltà.
 
 ### Modalità
 
-- **CAMPAGNA**: 32 schemi disegnati a mano in un unico elenco: prima i tre atti della storia, poi gli
+- **CAMPAGNA**: 33 schemi disegnati a mano in un unico elenco: prima i tre atti della storia, poi gli
   altri **dal più facile al più duro**, poi un giro nuovo con tutti i nemici arrabbiati. L'ordine non è
   scritto a mano: viene dall'atto e da una metrica (pericolosità dei nemici presenti + quanto lo schema è
   stretto), e un test verifica che l'elenco sia ordinato, così aggiungere uno schema lo colloca da sé.

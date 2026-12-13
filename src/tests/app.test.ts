@@ -1040,9 +1040,9 @@ describe('Salto sulle bolle', () => {
 // ------------------------------------------------------------ schemi disegnati a mano
 
 describe('Schemi', () => {
-  it('SSR-SCH-01: ventisei schemi con nomi distinti e struttura valida', () => {
-    expect(SCHEMI).toHaveLength(26);
-    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(26);
+  it('SSR-SCH-01: ventisette schemi con nomi distinti e struttura valida', () => {
+    expect(SCHEMI).toHaveLength(27);
+    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(27);
     for (const def of SCHEMI) {
       const lv = parseLevel(def);
       expect(lv.grid).toHaveLength(ROWS);
@@ -1090,6 +1090,37 @@ describe('Schemi', () => {
       expect(dentro(lv.player), `${def.name}: giocatore in camera`).toBe(false);
       for (const e of lv.enemies) expect(dentro(e), `${def.name}: ${e.kind} in camera`).toBe(false);
     }
+  });
+
+  it('SSR-CHIOC-01: Chiocciola, nell\'atto del prato: guscio a spirale chiuso di lato, aperto da sotto, tutto raggiungibile', () => {
+    const def = CAMPAGNA.find((d) => d.name === 'Chiocciola')!;
+    expect([def.atto, def.theme]).toEqual([1, 4]);
+    expect(CAMPAGNA.filter((d) => d.atto === 1).map((d) => d.name)).toContain('Chiocciola');
+    const lv = parseLevel(def);
+    expect(unreachable(lv)).toEqual([]);
+    expect(pockets(lv).pockets).toEqual([]);
+    // guscio: pareti verticali di blocchi (ferma di lato), anelli di ripiani (si attraversano da sotto)
+    const g = lv.grid;
+    const colonnaB = (c: number, r0: number, r1: number): boolean => g.slice(r0, r1 + 1).every((r) => r[c] === 'B');
+    expect(colonnaB(29, 3, 18), 'parete esterna destra').toBe(true);
+    expect(colonnaB(14, 7, 18), 'parete esterna sinistra').toBe(true);
+    expect(colonnaB(17, 10, 15), 'secondo giro').toBe(true);
+    expect(g[3]!.slice(14, 29)).toMatch(/^#+$/);
+    // la Molla nel giro più basso del guscio non ne esce (pareti di blocchi, nessuna uscita a piedi);
+    // quella nel giro più alto invece può uscire dalla bocca della spirale e cadere sul prato
+    const s = playing(livello('Chiocciola'));
+    const molle = s.enemies.filter((e) => e.kind === 'walker').sort((a, b) => b.y - a.y);
+    expect(molle.length).toBe(2);
+    const bassa = molle[0]!;
+    const y0 = bassa.y;
+    let uscita = false;
+    for (let t = 0; t < 20 * 60; t++) {
+      s.player.invuln = 5;
+      step(s, NO_INPUT);
+      if (s.enemies.includes(bassa) && bassa.asleep === 0 && (bassa.x < 15 * TILE || bassa.x > 28 * TILE - ENT + TILE)) uscita = true;
+    }
+    expect(uscita).toBe(false);
+    if (s.enemies.includes(bassa)) expect(Math.abs(bassa.y - y0)).toBeLessThan(3 * TILE);
   });
 
   it('SSR-REACH-04: il modello riconosce una camera senza uscita', () => {
@@ -1992,7 +2023,7 @@ describe('Campagna', () => {
       if (atto(i) === atto(i - 1)) expect(punteggi[i]!, dove).toBeGreaterThanOrEqual(punteggi[i - 1]!);
     }
     // i primi tre atti, cinque schemi ciascuno, aprono la campagna
-    expect(CAMPAGNA.slice(0, 15).map((d) => d.atto)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3]);
+    expect(CAMPAGNA.slice(0, 16).map((d) => d.atto)).toEqual([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3]);
     // e la difficoltà misura davvero qualcosa: l'ultimo è ben più duro del primo
     expect(punteggi[punteggi.length - 1]!).toBeGreaterThan(punteggi[0]! * 2);
   });
@@ -3771,8 +3802,8 @@ describe('Quadrotto', () => {
 describe('Erba', () => {
   const pieno = (g: readonly string[], c: number, r: number): boolean => ['#', 'B'].includes(g[r]?.charAt(c) ?? '');
 
-  it('SSR-ERBA-01: i primi cinque schemi sono a tema erba; i fili crescono solo sulle superfici calpestabili', () => {
-    for (const def of CAMPAGNA.slice(0, 5)) expect(def.theme, def.name).toBe(4);
+  it('SSR-ERBA-01: i primi sei schemi (atto del prato) sono a tema erba; i fili crescono solo sulle superfici calpestabili', () => {
+    for (const def of CAMPAGNA.slice(0, 6)) expect([def.atto, def.theme], def.name).toEqual([1, 4]);
     // Scaffali: i bordini sono alti due caselle, e su quella di sotto l'erba non cresce
     const lv = parseLevel(CAMPAGNA.find((d) => d.name === 'Scaffali')!);
     const fili = grassBlades(lv.grid, 0, []);
