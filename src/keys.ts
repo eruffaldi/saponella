@@ -49,6 +49,16 @@ export const MODIFIERS: readonly string[] = [
   'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight', 'OSLeft', 'OSRight', 'ContextMenu',
 ];
 export const RESERVED: readonly string[] = [...PAGE_KEYS, ...MODIFIERS];
+/**
+ * Tasti della modalità sviluppatore (oltre a F1, F2/Tab e alle cifre per i livelli). Scelti fra i
+ * tasti che nessuno schema predefinito usa, così non rubano un'azione di gioco (SSR-DEV-12).
+ */
+export const DEV_KEYS = {
+  BracketLeft: 'liv-', BracketRight: 'liv+', KeyV: 'modo', KeyR: 'ricarica',
+  KeyI: 'god', KeyE: 'svuota', KeyB: 'power', KeyU: 'vita', Minus: 'lettera-', Equal: 'lettera+',
+  KeyY: 'famiglia', KeyN: 'notte', KeyQ: 'passo',
+} as const;
+export type DevAction = (typeof DEV_KEYS)[keyof typeof DEV_KEYS];
 
 export function defaultSet(slot: Slot): KeySet {
   const d = DEFAULT_KEYS[slot];

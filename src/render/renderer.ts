@@ -5,7 +5,7 @@ import {
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
 import { isOut, players, selectCount, selectLabel } from '../game/sim';
-import { curtain, devPanelLines, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
 import { dripSpots, drips, type DripSpot } from './drips';
@@ -827,17 +827,15 @@ export class Renderer {
     const g = this.ctx;
     if (!g) return;
     const lines = devPanelLines(s);
-    const h = 30 + lines.length * 9;
-    g.fillStyle = 'rgba(6,8,20,0.88)';
-    g.fillRect(6, HUD_H + 6, VIEW_W - 12, h);
-    this.cover(6, HUD_H + 6, VIEW_W - 12, h);
+    const r = devPanelRect(s, VIEW_W, VIEW_H, HUD_H);
+    // semitrasparente e basso: si continua a vedere il gioco (SR-DEV-PANEL)
+    g.fillStyle = 'rgba(6,8,20,0.72)';
+    g.fillRect(r.x, r.y, r.w, r.h);
+    this.cover(r.x, r.y, r.w, r.h);
     g.strokeStyle = '#8ad63a';
     g.lineWidth = 1;
-    g.strokeRect(6, HUD_H + 6, VIEW_W - 12, h);
-    this.text("MODALITA' SVILUPPATORE", 12, HUD_H + 16, 1, '#8ad63a', 'left');
-    lines.forEach((l, i) => {
-      if (l) this.text(l, 12, HUD_H + 28 + i * 9, 1, i < 3 ? '#ffd23f' : '#cfe0ff', 'left');
-    });
+    g.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    lines.forEach((l, i) => this.text(fitText(l, r.w - 8, 1), r.x + 4, r.y + 7 + i * DEV_LINE, 1, i === 0 ? '#ffd23f' : '#cfe0ff', 'left'));
   }
 
   private veil(alpha: number): void {

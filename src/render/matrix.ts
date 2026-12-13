@@ -8,7 +8,7 @@ import {
   type EnemyKind, type Facing, type GameState, type ItemKind, type PowerKind,
 } from '../game/types';
 import { isOut, players, selectCount, selectLabel } from '../game/sim';
-import { curtain, devPanelLines, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
 import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
 
@@ -401,15 +401,13 @@ export class MatrixRenderer {
     const g = this.ctx;
     if (!g) return;
     const lines = devPanelLines(s);
-    g.fillStyle = 'rgba(0,10,2,0.92)';
-    g.fillRect(6, HUD_H + 6, VIEW_W - 12, 30 + lines.length * 9);
+    const r = devPanelRect(s, VIEW_W, VIEW_H, HUD_H);
+    g.fillStyle = 'rgba(0,10,2,0.78)';
+    g.fillRect(r.x, r.y, r.w, r.h);
     g.strokeStyle = GREEN.mid;
     g.lineWidth = 1;
-    g.strokeRect(6, HUD_H + 6, VIEW_W - 12, 30 + lines.length * 9);
-    this.text('> MODALITA SVILUPPATORE', 12, HUD_H + 16, 7, GREEN.bright, 'left');
-    lines.forEach((l, i) => {
-      if (l) this.text(l, 12, HUD_H + 28 + i * 9, 7, i < 3 ? GREEN.head : GREEN.mid, 'left');
-    });
+    g.strokeRect(r.x, r.y, r.w, r.h);
+    lines.forEach((l, i) => this.text(l, r.x + 4, r.y + 7 + i * DEV_LINE, 7, i === 0 ? GREEN.head : GREEN.mid, 'left'));
   }
 
   private devSelect(s: GameState): void {

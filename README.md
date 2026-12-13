@@ -26,8 +26,8 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 198 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (228 iniettati: 222 intercettati, 6 senza effetto osservabile).
+- **Test verificati per mutazione**: 199 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (235 iniettati: 229 intercettati, 6 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
@@ -251,13 +251,18 @@ sviluppo. F1 apre e chiude il pannello con l'elenco dei comandi.
 |---|---|---|---|
 | `[` `]` | livello precedente/successivo | `1`–`9` | salta al livello N |
 | `F2` / `Tab` | elenco livelli con i nomi | `0` | palestra |
-| `V` | passa classica ⇄ casuale | `F` | cambia famiglia di schema |
-| `L` `;` | lettera precedente/successiva | `R` | ricarica il livello |
-| `G` | invulnerabilità | `K` | svuota i nemici |
-| `B` | power-up a caso | `H` | vita extra |
-| `.` | avanza di un fotogramma | `N` | notte sì/no |
+| `V` | passa classica ⇄ casuale | `Y` | cambia famiglia di schema |
+| `-` `+` | lettera precedente/successiva | `R` | ricarica il livello |
+| `I` | invulnerabilità | `E` | svuota i nemici |
+| `B` | power-up a caso | `U` | vita extra |
+| `Q` | avanza di un fotogramma | `N` | notte sì/no |
 
-Su telefono compare una barra di pulsanti con gli stessi comandi, **SCEGLI** e **GYM** compresi.
+Nessuno di questi tasti è usato dagli schemi di gioco predefiniti, quindi funzionano sia da soli sia in due.
+Il pannello è una fascia di cinque righe semitrasparente: sta in alto o in basso, dalla parte opposta alla
+rana, così il personaggio resta sempre visibile.
+
+Su telefono compare una barra di pulsanti con gli stessi comandi, **SCEGLI** e **GYM** compresi, su una sola
+riga che scorre di lato.
 
 La **palestra** (`0` o GYM) è uno schema di prova di due stanze fuori dalla campagna: non finisce mai e non
 mette fretta. Nella prima stanza ci sono ripiani a 2, 3, 4, 5 e 6 righe dal pavimento (fino a 5 si sale, a 6

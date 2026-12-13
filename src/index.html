@@ -97,10 +97,11 @@
   #keys .msg svg.px{margin:0}
   #keys .bar{display:flex;gap:8px;justify-content:flex-end}
   #keys .cmd{padding:8px 12px}
-  #devbar{display:none;flex:none;flex-wrap:wrap;gap:6px;justify-content:center;padding:6px 10px;
+  /* una sola riga che scorre di lato: la barra non ruba spazio al gioco (SR-DEV-PANEL) */
+  #devbar{display:none;flex:none;flex-wrap:nowrap;overflow-x:auto;gap:4px;justify-content:safe center;padding:4px 8px;
     border-top:1px solid #2d4a1e;background:#0c1408}
   body.dev #devbar{display:flex}
-  #devbar button{flex:1 1 auto;min-width:58px;padding:9px 6px;border-radius:8px;border:1px solid #3d6b28;
+  #devbar button{flex:none;min-width:0;padding:6px 8px;border-radius:8px;border:1px solid #3d6b28;
     background:#16240f;color:#a8e07a;font-weight:700;font-size:12px;touch-action:manipulation}
   #devbar button:active{background:#24380f}
   @media (hover:hover) and (pointer:fine){#pad{display:none}}

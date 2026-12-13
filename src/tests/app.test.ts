@@ -26,7 +26,7 @@ import {
 } from '../game/types';
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
 import {
-  ACTIONS, RESERVED, SLOTS, assegna, confermaUscita, defaultKeys, helpLine, keyName, problems, specTable, unbind,
+  ACTIONS, DEV_KEYS, RESERVED, SLOTS, assegna, confermaUscita, defaultKeys, helpLine, keyName, problems, specTable, unbind,
 } from '../keys';
 import {
   CONTROLS_VERSION, TOUCH_OFFSET_MAX, TOUCH_SIZE_MAX, applyPreset, clampTouch, currentPreset, defaultControls, defaultTouch,
@@ -50,6 +50,7 @@ import {
   ENEMY_ART, ITEM_GLYPH, MatrixRenderer, PLAYER_ART, POWER_GLYPH, STORM_ART, rainGlyph,
 } from '../render/matrix';
 import { BUBBLE_LIGHT, PLAYER_LIGHT, bubbleLife, nightLights } from '../render/night';
+import { devPanelLines, devPanelRect } from '../render/texts';
 import { SFX } from '../audio/sfx';
 import { ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
@@ -2438,6 +2439,63 @@ describe('Modalità sviluppatore', () => {
     expect(JSON.stringify(s.level)).toBe(before);
   });
 
+  it('SSR-DEV-12: il pannello di sviluppo è basso, non copre mai le rane, e i suoi tasti non rubano azioni di gioco', () => {
+    // tasti: nessuno è di gioco (in nessuno schema predefinito), della pagina o una cifra
+    const giocati = new Set(SLOTS.flatMap((sl) => ACTIONS.flatMap((a) => defaultKeys()[sl][a])));
+    for (const code of Object.keys(DEV_KEYS)) {
+      expect(giocati.has(code), code).toBe(false);
+      expect(RESERVED, code).not.toContain(code);
+      expect(code.startsWith('Digit'), code).toBe(false);
+    }
+    // e il pannello li elenca tutti, scritti col font
+    const testo = devPanelLines(playing(0)).join(' ');
+    for (const nome of ['I GOD', 'E SVUOTA', 'B POWER', 'U VITA', 'Y FAMIGLIA', 'N NOTTE', 'Q PASSO', 'R RICARICA', 'V MODO']) expect(testo).toContain(nome);
+    for (const l of devPanelLines(playing(0))) expect(missingGlyphs(l), l).toEqual([]);
+    // basso: meno di un quarto del campo
+    const campo = VIEW_H - HUD_H;
+    // in ogni schema, all'inizio e giocando a caso, le rane restano visibili (anche in due)
+    const rng = (n: number): (() => number) => () => ((n = (n * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    let controlli = 0;
+    for (let idx = 0; idx < CAMPAGNA.length; idx++) {
+      for (const due of [false, true]) {
+        const s = due ? coop(idx) : playing(idx);
+        devEnable(s, true);
+        s.dev.panel = true;
+        s.dev.godMode = true;
+        const caso = rng(idx * 7 + (due ? 3 : 1));
+        let io = NO_INPUT;
+        for (let t = 0; t < 600; t++) {
+          if (t % 20 === 0) io = { left: caso() < 0.3, right: caso() > 0.7, jump: caso() < 0.3, fire: caso() < 0.2, shield: false };
+          step(s, io, due ? { ...io, left: io.right, right: io.left } : NO_INPUT);
+          if (t % 10 !== 0) continue;
+          const r = devPanelRect(s, VIEW_W, VIEW_H, HUD_H);
+          expect(r.h).toBeLessThan(campo / 4);
+          for (const p of players(s)) {
+            const y0 = HUD_H + p.y / SUB;
+            const y1 = y0 + ENT / SUB;
+            const coperta = y1 > r.y && y0 < r.y + r.h && p.y >= 0 && p.y + ENT <= ROWS * TILE;
+            expect(coperta, `${CAMPAGNA[idx]!.name}${due ? ' in due' : ''} tick ${t}: rana a y ${y0}, pannello ${r.y}-${r.y + r.h}`).toBe(false);
+            controlli++;
+          }
+        }
+      }
+    }
+    expect(controlli).toBeGreaterThan(3000);
+    // il renderer disegna il pannello proprio lì
+    const s = playing(livello('Omaggio'));
+    devEnable(s, true);
+    s.dev.panel = true;
+    const r = devPanelRect(s, VIEW_W, VIEW_H, HUD_H);
+    const reg = registratore();
+    new Renderer(reg.ctx, telaFinta()).draw(s, false);
+    expect(reg.log).toContain(`fillRect(${r.x.toFixed(2)},${r.y.toFixed(2)},${r.w.toFixed(2)},${r.h.toFixed(2)})`);
+    // rana in basso: pannello in alto; rana in alto: in basso
+    s.player.y = 22 * TILE;
+    expect(devPanelRect(s, VIEW_W, VIEW_H, HUD_H).y).toBe(HUD_H + 2);
+    s.player.y = 2 * TILE;
+    expect(devPanelRect(s, VIEW_W, VIEW_H, HUD_H).y).toBeGreaterThan(HUD_H + campo / 2);
+  });
+
   it('SSR-DEV-09: con i comandi spenti la simulazione è identica a prima', () => {
     const scripted = (): string => {
       const s = createGame(77);
@@ -4519,6 +4577,17 @@ describe('Packaging single-file', () => {
     // a partita avviata chiede conferma (Ctrl+W per sbaglio)
     expect(['intro', 'play']).toContain(game!.state.mode);
     expect(esci()).toBe(true);
+    // i tasti di sviluppo funzionano anche da soli, dove K e L sono di gioco: I accende il god mode,
+    // E svuota, mentre L spara una bolla e non cambia lettera (SSR-DEV-12)
+    const tasto = (code: string): void => void w.dispatchEvent(new w.KeyboardEvent('keydown', { code, cancelable: true }));
+    expect(game!.state.dev.godMode).toBe(false);
+    tasto('KeyI');
+    expect(game!.state.dev.godMode).toBe(true);
+    tasto('KeyI');
+    expect(game!.state.dev.godMode).toBe(false);
+    game!.state.mode = 'play';
+    tasto('KeyE');
+    expect(game!.state.enemies).toEqual([]);
     dom.window.close();
   });
 });

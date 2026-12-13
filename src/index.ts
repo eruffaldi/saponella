@@ -12,7 +12,7 @@ export const BACKENDS = ['pixel', 'matrix'] as const;
 export type Backend = (typeof BACKENDS)[number];
 import { Sfx } from './audio/sfx';
 import { InputController } from './input';
-import { RESERVED, confermaUscita, helpLine } from './keys';
+import { DEV_KEYS, RESERVED, confermaUscita, helpLine, type DevAction } from './keys';
 import { CONTROLS_STORE, CONTROLS_VERSION, loadControls, saveControls, soloSets, type Controls } from './controls';
 import type { PadLike } from './gamepad';
 import { TouchLayoutUI } from './touchui';
@@ -272,19 +272,19 @@ function main(): void {
   });
   /** Un fotogramma alla volta: utile per osservare una collisione al rallentatore. */
   let stepOnce = false;
-  const DEV_KEYS: Readonly<Record<string, (s: GameState) => void>> = {
-    BracketLeft: (s) => devStepLevel(s, -1),
-    BracketRight: (s) => devStepLevel(s, 1),
-    KeyV: (s) => devSetVariant(s, s.variant === 'classic' ? 'random' : 'classic'),
-    KeyL: (s) => devCycleLetter(s, -1),
-    Semicolon: (s) => devCycleLetter(s, 1),
-    KeyF: devCycleFamily,
-    KeyG: devToggleGod,
-    KeyK: devClearEnemies,
-    KeyR: devRestart,
-    KeyB: (s) => devGivePower(s),
-    KeyH: devAddLife,
-    KeyN: devToggleNight,
+  const DEV_AZIONI: Readonly<Record<Exclude<DevAction, 'passo'>, (s: GameState) => void>> = {
+    'liv-': (s) => devStepLevel(s, -1),
+    'liv+': (s) => devStepLevel(s, 1),
+    modo: (s) => devSetVariant(s, s.variant === 'classic' ? 'random' : 'classic'),
+    'lettera-': (s) => devCycleLetter(s, -1),
+    'lettera+': (s) => devCycleLetter(s, 1),
+    famiglia: devCycleFamily,
+    god: devToggleGod,
+    svuota: devClearEnemies,
+    ricarica: devRestart,
+    power: (s) => devGivePower(s),
+    vita: devAddLife,
+    notte: devToggleNight,
   };
   bind('btn-keys', (el) =>
     el.addEventListener('click', (e) => {
@@ -323,7 +323,8 @@ function main(): void {
     }
     // un tasto assegnato al gioco non fa anche il comando di sviluppo
     if (!state.dev.enabled || input.bound(e.code) || RESERVED.includes(e.code)) return;
-    if (e.code === 'Period') {
+    const azione = (DEV_KEYS as Readonly<Record<string, DevAction>>)[e.code];
+    if (azione === 'passo') {
       paused = true;
       stepOnce = true;
       return;
@@ -338,7 +339,7 @@ function main(): void {
       devGoToLevel(state, Number(digit[1]) - 1);
       return;
     }
-    DEV_KEYS[e.code]?.(state);
+    if (azione) DEV_AZIONI[azione](state);
   });
   // finestra lasciata: nessun tasto resta premuto (lo azzera l'InputController) e la partita si ferma
   input.onFocusLost = () => {
