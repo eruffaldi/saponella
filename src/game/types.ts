@@ -100,6 +100,8 @@ export const T = {
   POPUP: 50,
   /** Durata del passaggio da una stanza all'altra (~0,4 s): il mondo resta fermo. */
   DOOR: 24,
+  /** Durata dello scorrimento fra uno schema e il successivo (SR-SCROLL). */
+  SCROLL: 120,
   POWER_SPAWN: 600,
   POWER_LIFE: 600,
   FREEZE: 360,
@@ -354,6 +356,19 @@ export interface Transit {
   t: number;
 }
 
+/**
+ * Scorrimento fra uno schema e il successivo (SR-SCROLL): lo schema finito sale e quello nuovo arriva
+ * dal basso, per dare il senso della discesa. Le rane scendono dalla posizione in cui erano alla
+ * partenza dello schema nuovo.
+ */
+export interface Scroll {
+  /** Lo schema (o la stanza) appena finito. */
+  from: ParsedLevel;
+  /** Dove erano le rane quando è finito, in sub-pixel. */
+  da: { x: number; y: number }[];
+  t: number;
+}
+
 export interface GameState {
   mode: Mode;
   variant: Variant;
@@ -393,6 +408,7 @@ export interface GameState {
   rooms: RoomState[];
   /** Passaggio in corso fra due stanze: mentre dura il mondo è fermo. */
   transit: Transit | null;
+  scroll: Scroll | null;
   /** Tick residui di congelamento dei nemici (clessidra). */
   freeze: number;
   popups: Popup[];

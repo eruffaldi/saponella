@@ -31,6 +31,13 @@ lo decide.
 - Regole per alterare la casualità del tipo di bonus al punto bonus.
 - Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
 
+## 1.27.0 — 2026-12-14
+
+- **Scorrimento fra gli schemi**, come nell'originale: finito uno schema lo schermo scorre verso il basso,
+  lo schema finito sale e il successivo arriva da sotto, mentre la rana scende nella sua bolla fino alla
+  partenza nuova. Dà il senso della discesa. Vale anche per la grafica Matrix.
+- Aggiunto questo CHANGELOG, ricostruito dalla storia dei commit e dalla SPEC.
+
 ## 1.26.0 — 2026-12-14
 
 - Il **Quadrotto insegue la rana, leggero**: ogni secondo e mezzo, una volta su tre (una su due da

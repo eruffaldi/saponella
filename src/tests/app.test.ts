@@ -50,7 +50,7 @@ import {
   ENEMY_ART, ITEM_GLYPH, MatrixRenderer, PLAYER_ART, POWER_GLYPH, STORM_ART, rainGlyph,
 } from '../render/matrix';
 import { BUBBLE_LIGHT, PLAYER_LIGHT, bubbleLife, nightLights } from '../render/night';
-import { devPanelLines, devPanelRect } from '../render/texts';
+import { devPanelLines, devPanelRect, scrollProgress } from '../render/texts';
 import { SFX } from '../audio/sfx';
 import { BUBBLE_POINTS, CUBO_CHASE_EVERY, ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
@@ -415,8 +415,61 @@ describe('Nemici e regole di gioco', () => {
     run(s, T.CLEAR);
     expect(s.levelIndex).toBe(1);
     expect(s.mode).toBe('intro');
+    // prima lo scorrimento verso il basso, poi la presentazione (SR-SCROLL)
+    expect(s.scroll).not.toBeNull();
+    run(s, T.SCROLL);
+    expect(s.scroll).toBeNull();
+    expect(s.mode).toBe('intro');
     run(s, T.INTRO);
     expect(s.mode).toBe('play');
+  });
+
+  it('SSR-SCROLL-01: fra uno schema e il successivo lo schermo scorre verso il basso: il vecchio sale, il nuovo arriva da sotto', () => {
+    const s = playing();
+    const vecchio = s.level;
+    const x0 = s.player.x;
+    const y0 = s.player.y;
+    s.enemies = [];
+    step(s, NO_INPUT);
+    run(s, T.CLEAR);
+    const sc = s.scroll!;
+    expect(sc.from).toBe(vecchio);
+    expect(sc.da[0]).toEqual({ x: x0, y: y0 });
+    expect(s.level).not.toBe(vecchio);
+    // durante lo scorrimento tutto è fermo: niente presentazione che avanza, nemici fermi
+    const intro = s.modeTimer;
+    const nemici = JSON.stringify(s.enemies.map((e) => [e.x, e.y]));
+    run(s, T.SCROLL - 1);
+    expect([s.modeTimer, JSON.stringify(s.enemies.map((e) => [e.x, e.y]))]).toEqual([intro, nemici]);
+    // avanzamento dolce, da 0 a 1
+    expect(scrollProgress(0)).toBe(0);
+    expect(scrollProgress(T.SCROLL)).toBe(1);
+    expect(scrollProgress(T.SCROLL / 2)).toBeCloseTo(0.5);
+    expect(scrollProgress(T.SCROLL / 10)).toBeLessThan(0.1);
+    // il disegno: il vecchio schema sale (y negativa crescente), il nuovo arriva dal basso
+    const campo = ROWS * 8;
+    const strati = (q: GameState): number[] => {
+      const r = registratore();
+      new Renderer(r.ctx, telaFinta()).draw(q, false);
+      return r.log.filter((l) => l.startsWith('drawImage(')).map((l) => Number(l.split(',')[2]));
+    };
+    const a = { ...s, scroll: { ...sc, t: Math.round(T.SCROLL / 4) } };
+    const b = { ...s, scroll: { ...sc, t: Math.round((3 * T.SCROLL) / 4) } };
+    const [va, na] = strati(a);
+    const [vb, nb] = strati(b);
+    expect(va).toBeLessThan(HUD_H);
+    expect(vb).toBeLessThan(va!);
+    expect(na).toBeGreaterThan(HUD_H);
+    expect(nb).toBeLessThan(na!);
+    expect(na! - va!).toBe(campo); // i due schemi sono attaccati, uno sotto l'altro
+    // finito lo scorrimento si gioca il nuovo schema dalla sua partenza
+    step(s, NO_INPUT);
+    expect(s.scroll).toBeNull();
+    // i salti di livello della modalità sviluppatore non scorrono
+    const d = playing();
+    devEnable(d, true);
+    devStepLevel(d, 1);
+    expect(d.scroll).toBeNull();
   });
 
   it('SSR-GAME-01b: una bolla con nemico ancora dentro impedisce il completamento', () => {
@@ -609,7 +662,7 @@ describe('Power-up', () => {
     s.enemies = [];
     s.mode = 'play';
     step(s, NO_INPUT);
-    run(s, T.CLEAR + T.INTRO);
+    run(s, T.CLEAR + T.SCROLL + T.INTRO);
     expect(s.levelIndex).toBe(1);
     expect(s.player.powers).toEqual({ speed: true, range: true, rapid: true, shield: true });
     sveglia(s);
@@ -898,6 +951,7 @@ describe('Schemi casuali', () => {
       s.enemies = [];
       s.bubbles = [];
       s.mode = 'play';
+      s.scroll = null; // si salta lo scorrimento dello schema precedente
       step(s, NO_INPUT);
       run(s, T.CLEAR);
       expect(s.mode).toBe('intro');
@@ -1264,6 +1318,7 @@ describe('Schemi', () => {
     expect(s.level.name).toBe(CAMPAGNA[0]!.name);
     for (let k = 1; k < CAMPAGNA.length; k++) {
       s.mode = 'play';
+      s.scroll = null; // si salta lo scorrimento dello schema precedente
       svuotaTutto(s); // tutte le stanze: uno schema multi-stanza si chiude solo così
       s.bubbles = [];
       step(s, NO_INPUT);
@@ -1272,10 +1327,12 @@ describe('Schemi', () => {
       expect(s.level.name).toBe(CAMPAGNA[k]!.name);
     }
     s.mode = 'play';
+    s.scroll = null;
     svuotaTutto(s); // tutte le stanze: uno schema multi-stanza si chiude solo così
     step(s, NO_INPUT);
     run(s, T.CLEAR);
     expect(s.mode).toBe('victory');
+    expect(s.scroll).toBeNull(); // dopo l'ultimo schema niente scorrimento
   });
 
   it('SSR-SCH-05: i nemici si muovono e restano nel campo in ogni schema', () => {

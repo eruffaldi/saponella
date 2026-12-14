@@ -5,10 +5,10 @@
  */
 import {
   COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
-  type EnemyKind, type Facing, type GameState, type ItemKind, type PowerKind,
+  type EnemyKind, type Facing, type GameState, type ItemKind, type ParsedLevel, type PowerKind,
 } from '../game/types';
 import { isOut, players, selectCount, selectLabel } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle, scrollProgress } from './texts';
 import { drawNight } from './night';
 import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
 
@@ -140,8 +140,8 @@ export class MatrixRenderer {
   // ------------------------------------------------------------ strati
 
   /** Schema disegnato a caratteri su fondo trasparente, messo in cache per livello. */
-  private levelLayer(s: GameState): HTMLCanvasElement {
-    const key = s.level.grid.join('');
+  private levelLayer(s: GameState, level: ParsedLevel = s.level): HTMLCanvasElement {
+    const key = level.grid.join('');
     const hit = this.layers.get(key);
     if (hit) return hit;
     if (this.layers.size > 8) this.layers.clear();
@@ -154,7 +154,7 @@ export class MatrixRenderer {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.font = `bold ${TILE_PX}px ${FONT}`;
-      s.level.grid.forEach((row, r) => {
+      level.grid.forEach((row, r) => {
         for (let col = 0; col < row.length; col++) {
           const t = row.charAt(col);
           const cx = col * TILE_PX + TILE_PX / 2;
@@ -476,6 +476,17 @@ export class MatrixRenderer {
     g.beginPath();
     g.rect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
     g.clip();
+    if (s.scroll) {
+      // scorrimento fra schemi (SR-SCROLL): il vecchio sale, il nuovo arriva dal basso
+      const campo = ROWS * TILE_PX;
+      const su = Math.round(scrollProgress(s.scroll.t) * campo);
+      g.drawImage(this.levelLayer(s, s.scroll.from), 0, HUD_H - su, COLS * TILE_PX, campo);
+      g.drawImage(this.levelLayer(s), 0, HUD_H + campo - su, COLS * TILE_PX, campo);
+      g.restore();
+      this.hud(s);
+      this.scanlines();
+      return;
+    }
     g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
     for (const d of s.level.doors) {
       if ((s.tick >> 4) & 1) continue;

@@ -28,8 +28,8 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 202 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (245 iniettati: 239 intercettati, 6 senza effetto osservabile).
+- **Test verificati per mutazione**: 203 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (249 iniettati: 243 intercettati, 6 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
@@ -78,6 +78,11 @@ l'elenco dei tasti in uso. Se la finestra perde il fuoco, nessun tasto resta pre
 - Tieni premuto SALTO mentre cadi su una bolla per rimbalzarci sopra invece di romperla: si possono scalare
   più bolle di fila e arrivare dove le piattaforme non portano. Basta premere poco prima del contatto.
 - Senza SALTO, toccare una bolla la fa scoppiare — anche di lato o da sotto.
+
+### Fra uno schema e l'altro
+
+Finito uno schema, lo schermo scorre verso il basso: lo schema finito sale e quello nuovo arriva da sotto,
+mentre la rana scende nella sua bolla fino alla partenza nuova. È la discesa verso lo stagno.
 
 ### Due giocatori
 

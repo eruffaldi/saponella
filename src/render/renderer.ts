@@ -1,11 +1,11 @@
 /** Rendering Canvas 2D. Legge lo stato di gioco, non lo modifica mai. */
 import {
   COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
-  type Bubble, type EnemyKind, type Facing, type GameState,
+  type Bubble, type EnemyKind, type Facing, type GameState, type ParsedLevel,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
 import { isOut, players, selectCount, selectLabel } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
 import { dripSpots, drips, type DripSpot } from './drips';
@@ -232,12 +232,12 @@ export class Renderer {
     return c;
   }
 
-  private levelLayer(s: GameState): HTMLCanvasElement {
-    const key = `${s.variant}|${s.levelIndex}|${s.level.name}|${s.level.grid.join('')}`;
+  private levelLayer(s: GameState, level: ParsedLevel = s.level): HTMLCanvasElement {
+    const key = `${s.variant}|${level.name}|${level.grid.join('')}`;
     const hit = this.levels.get(key);
     if (hit) return hit;
     if (this.levels.size > 8) this.levels.clear();
-    const theme = THEMES[s.level.theme % THEMES.length] ?? THEMES[0]!;
+    const theme = THEMES[level.theme % THEMES.length] ?? THEMES[0]!;
     const c = this.makeCanvas();
     c.width = COLS * TILE_PX * SCALE;
     c.height = ROWS * TILE_PX * SCALE;
@@ -253,12 +253,12 @@ export class Renderer {
       g.fillStyle = 'rgba(255,255,255,0.05)';
       for (let i = 0; i < 40; i++) {
         const x = (i * 97) % (COLS * TILE_PX);
-        const y = (i * 53 + s.levelIndex * 31) % (ROWS * TILE_PX);
+        const y = (i * 53 + level.name.length * 31) % (ROWS * TILE_PX);
         g.beginPath();
         g.arc(x, y, 1 + (i % 3), 0, Math.PI * 2);
         g.fill();
       }
-      s.level.grid.forEach((row, r) => {
+      level.grid.forEach((row, r) => {
         for (let col = 0; col < row.length; col++) {
           if (row.charAt(col) === ':') {
             g.globalAlpha = 0.42;
@@ -289,7 +289,7 @@ export class Renderer {
           g.fillStyle = f.hi;
           g.fillRect(x + 2, y + 2, 2, 1);
           // pietra bagnata: velo d'acqua sul lato in vista (fuori dai muri laterali)
-          const sopra = s.level.grid[r - 1]?.charAt(col);
+          const sopra = level.grid[r - 1]?.charAt(col);
           if (f.bagnato && !f.erba && r > 0 && col >= 2 && col < COLS - 2 && sopra !== '#' && sopra !== 'B') {
             g.fillStyle = ACQUA.velo;
             g.fillRect(x, y, TILE_PX, 1);
@@ -541,6 +541,10 @@ export class Renderer {
     g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, VIEW_W, VIEW_H);
+    if (s.scroll) {
+      this.scroll(s, s.scroll);
+      return;
+    }
     g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
     this.grass(s);
     this.wet(s);
@@ -730,6 +734,55 @@ export class Renderer {
       g.fillStyle = '#ffd23f';
       g.fill();
     }
+  }
+
+  /**
+   * Scorrimento fra due schemi (SR-SCROLL): lo schema finito sale e quello nuovo arriva dal basso,
+   * come una discesa; le rane, ciascuna nella sua bolla, scendono dal punto in cui erano alla partenza.
+   */
+  private scroll(s: GameState, sc: NonNullable<GameState['scroll']>): void {
+    const g = this.ctx;
+    if (!g) return;
+    const campo = ROWS * TILE_PX;
+    const k = scrollProgress(sc.t);
+    const su = Math.round(k * campo);
+    g.save();
+    g.beginPath();
+    g.rect(0, HUD_H, VIEW_W, campo);
+    g.clip();
+    g.drawImage(this.levelLayer(s, sc.from), 0, HUD_H - su, COLS * TILE_PX, campo);
+    g.drawImage(this.levelLayer(s), 0, HUD_H + campo - su, COLS * TILE_PX, campo);
+    // le decorazioni (erba, gocce, alghe) viaggiano con il loro schema
+    const prima: GameState = { ...s, level: sc.from, enemies: [] };
+    g.translate(0, -su);
+    this.grass(prima);
+    this.wet(prima);
+    this.sea(prima);
+    g.translate(0, campo);
+    this.grass(s);
+    this.wet(s);
+    this.sea(s);
+    g.translate(0, su - campo);
+    players(s).forEach((p, i) => {
+      if (isOut(p)) return;
+      const da = sc.da[i] ?? { x: p.x, y: p.y };
+      // dal punto di prima (che sale con il vecchio schema) alla partenza nuova (che sale col nuovo)
+      const x = px(da.x + (p.x - da.x) * k);
+      const y0 = px(da.y) - su;
+      const y1 = px(p.y) + campo - su;
+      const y = y0 + (y1 - y0) * k;
+      this.drawSprite('frog', bodyOf(s, p), x, y + HUD_H, 1);
+      g.beginPath();
+      g.arc(x + 8, y + HUD_H + 8, 10, 0, Math.PI * 2);
+      g.strokeStyle = 'rgba(140,235,255,0.85)';
+      g.lineWidth = 1;
+      g.stroke();
+      g.fillStyle = 'rgba(140,235,255,0.15)';
+      g.fill();
+    });
+    g.restore();
+    this.hud(s);
+    if (s.dev.enabled && s.dev.panel) this.devPanel(s);
   }
 
   /** Sipario del passaggio fra stanze: si ritira nel verso del cammino (SR-ROOMS). */

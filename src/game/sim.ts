@@ -105,7 +105,7 @@ export function createGame(seed: number): GameState {
     levelTick: 0, hurry: false, score: 0, hiScore: 0,
     player: newPlayer(level), player2: null, score2: 0, menuPlayers: 1, menuRow: 0, allow2P: false,
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
-    room: 0, rooms: [], transit: null,
+    room: 0, rooms: [], transit: null, scroll: null,
     freeze: 0, popups: [], storm: null,
     rng: seed | 0, nextId: 1,
     prevInput: { ...NO_INPUT }, prevInput2: { ...NO_INPUT }, events: [], tick: 0,
@@ -238,6 +238,7 @@ function startRooms(s: GameState, stanze: ParsedLevel[]): void {
   s.room = 0;
   loadRoom(s, 0);
   s.transit = null;
+  s.scroll = null;
   s.freeze = 0;
   s.popups = [];
   s.storm = null;
@@ -1341,6 +1342,15 @@ export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void
     s.tick += 1;
     return;
   }
+  if (s.scroll) {
+    // scorrimento verso lo schema successivo: tutto fermo finché non arriva (SR-SCROLL)
+    s.scroll.t += 1;
+    if (s.scroll.t >= T.SCROLL) s.scroll = null;
+    s.prevInput = { ...input };
+    s.prevInput2 = { ...input2 };
+    s.tick += 1;
+    return;
+  }
   if (s.transit) {
     // passaggio fra stanze: tutto fermo, cronometro compreso, finché la transizione non finisce
     s.transit.t -= 1;
@@ -1397,7 +1407,10 @@ export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void
         s.modeTimer -= 1;
         if (s.modeTimer <= 0) {
           if (s.variant === 'random' || s.levelIndex + 1 < levelSet(s.variant).length) {
+            const finito = s.level;
+            const da = players(s).map((p) => ({ x: p.x, y: p.y }));
             loadLevel(s, s.levelIndex + 1);
+            s.scroll = { from: finito, da, t: 0 };
           } else {
             s.mode = 'victory';
             s.modeTimer = 0;

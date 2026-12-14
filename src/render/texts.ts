@@ -83,6 +83,12 @@ export function introTitle(s: GameState): string {
   return `${s.variant === 'random' ? 'SCHEMA' : 'LIVELLO'} ${s.levelIndex + 1}`;
 }
 
+/** Avanzamento dello scorrimento fra due schemi, 0 → 1, che parte e arriva piano (SR-SCROLL). */
+export function scrollProgress(t: number): number {
+  const k = Math.max(0, Math.min(1, t / T.SCROLL));
+  return k * k * (3 - 2 * k);
+}
+
 /**
  * Sipario del passaggio fra stanze: frazione di schermo ancora coperta (1 → 0) e da che lato.
  * Si ritira nel verso del cammino, scoprendo la stanza nuova.
