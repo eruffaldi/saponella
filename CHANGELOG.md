@@ -1,0 +1,126 @@
+# Changelog — Saponella
+
+Le novità di ogni versione, dalla più recente. Ogni rilascio aggiorna questo file insieme a SPEC e README.
+Dalla 1.18 le voci vengono dalla storia dei commit (con la data); prima della 1.18 sono ricostruite dai
+requisiti utente della SPEC, che portano la versione in cui sono nati, e non hanno data.
+
+## Prossima versione — in raccolta, non ancora implementata
+
+Le modifiche si raccolgono qui e si sviluppano tutte insieme in una sessione unica, quando il committente
+lo decide.
+
+### Decise
+
+- **Molla più avanti**: non debutta più nel prato; il suo equivalente nell'originale (Banebou) arriva
+  molto dopo, ed è difficile da gestire perché salta qua e là. Dove debutta si decide nella sessione.
+- **Prato di soli Quadrotti**: i primi due schemi (Omaggio e Scaffali) restano come sono; dal terzo, la
+  Chiocciola, i Quadrotti aumentano di numero per tenere la difficoltà al posto di Molla e Svolazzo.
+- **Svolazzo che rispetta i blocchi**: continua a volare, ma non attraversa più blocchi e ripiani (oggi
+  li attraversa, come la balena che arriva allo scadere del tempo). Così è più gestibile, e se ne possono
+  mettere di più, soprattutto negli schemi chiusi.
+- **Mostri dosati nel tempo**: introdurli più lentamente lungo la campagna; l'ordine si decide finita la
+  rassegna dei mostri (fatti finora: Quadrotto, Molla, Svolazzo).
+
+### Da valutare
+
+- Svolazzo che, oltre a rispettare i blocchi, insegue la rana aggirandoli, sul modello di Pulpul.
+- Vite extra dai punti (proposta: a 30.000, a 100.000, poi ogni 150.000; massimo 9).
+- Oggetti speciali rari come il bastone di Bubble Bobble: effetto da definire.
+- Bolle che diventano punti: quando e a quale soglia (la condizione "multiplo di 100" va chiarita, perché
+  tutti i punti sono già multipli di 100).
+- Regole per alterare la casualità del tipo di bonus al punto bonus.
+- Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
+
+## 1.26.0 — 2026-12-14
+
+- Il **Quadrotto insegue la rana, leggero**: ogni secondo e mezzo, una volta su tre (una su due da
+  arrabbiato), si volta verso di lei e sceglie se salire o scendere per raggiungerla. In media le sta un
+  tassello più vicino.
+- Nella galleria degli schemi la scheda del Quadrotto descrive l'inseguimento.
+
+## 1.25.0 — 2026-12-13
+
+- **Un solo power-up per livello**: compare dopo 10 s, di tipo casuale, sempre nello stesso posto di quello
+  schema, il **punto bonus** (un appoggio raggiungibile, lontano almeno 8 tasselli dalla partenza). Le
+  catene di mostri non fanno più cadere power-up.
+- **10 punti** per ogni bolla rotta (anche per catena, anche con un mostro dentro) e per ogni rimbalzo su
+  una bolla; nulla per le bolle che scadono da sole.
+- Nella galleria il punto bonus è segnato col riquadro giallo ★; nuova sezione **I mostri** con immagine,
+  nome, comportamento, punti, pericolosità e debutto.
+
+## 1.24.0 — 2026-12-13
+
+- Modalità sviluppatore: il **pannello** è una fascia di cinque righe semitrasparente, in alto o in basso
+  dalla parte opposta alle rane, così il personaggio resta sempre visibile.
+- **Tasti di sviluppo** spostati su tasti che nessuno schema di gioco usa (I, E, U, Y, Q, − +): i vecchi
+  K, L, F, G, H e il punto erano diventati tasti di gioco.
+- Su telefono la barra dei comandi di sviluppo sta su una riga che scorre di lato.
+
+## 1.23.0 — 2026-12-13
+
+- Nuovo schema **Chiocciola** nel prato: guscio a spirale di blocchi e ripiani in cui si entra saltando da
+  sotto, con piede, testa e antenne. Il prato passa a sei schemi.
+
+## 1.22.0 — 2026-12-13
+
+- Corretto: in **Zigzag** la rana entrava col corpo nel gradino di sopra e poi cadeva. Ora chi sta in piedi
+  non entra mai di lato in un ripiano; sulle scale si sale saltando. In aria i ripiani si attraversano
+  ancora.
+
+## 1.21.0 — 2026-12-11
+
+- **Comandi** secondo lo skill arcade-platform-input: da soli i tasti per destrimani (frecce, Z/X) e per
+  mancini (A/D, K/L) funzionano insieme; in due le mani restano lontane; niente più Ctrl, Alt e Cmd.
+- **Gamepad**, assegnati ai giocatori in ordine di collegamento.
+- Finestra **COMANDI**: preset, rimappatura con i conflitti mostrati (scambia o annulla), pad, comandi
+  touch personalizzabili (specchio, dimensione, spostamento), area di prova, ripristini.
+- Fuori fuoco nessun tasto resta premuto e la partita va in pausa.
+
+## 1.20.0 — 2026-12-11
+
+- Tasti da soli WASD + Ctrl (ritirati nella 1.21).
+- Scritte del titolo più leggibili: contorno scuro e velo più scuro.
+- A partita in corso il browser chiede conferma prima di chiudere la scheda.
+
+## 1.19.0 — 2026-12-11
+
+- **Storia in tre atti**: il prato (con erba animata), l'acqua (riva, stagno, gocce, vesti acquatiche dei
+  mostri) e gli scogli sott'acqua.
+- Nuovo mostro **Quadrotto** e schema **Omaggio**, omaggio al primo livello del genere.
+- **Imbuto**, omaggio al livello 10: la rana parte in una grotta chiusa da una tenda d'alghe che i mostri
+  non attraversano.
+- Il Saltarello fa il salto grande solo con la rana quasi sopra.
+
+## 1.18.0 — 2026-12-09
+
+- Font a pixel in stile anni '80 per tutte le scritte.
+- Tasti comuni e rimappabili.
+- Modalità cooperativa a due giocatori sulla stessa tastiera.
+
+## Versioni precedenti
+
+Ricostruite dai requisiti utente della SPEC.
+
+- **1.17**: modalità notte per alcuni schemi, con luce attorno alla rana e alle bolle.
+- **1.16**: palestra per provare movimenti e salti; schemi a più stanze collegate da porte.
+- **1.15**: dal basso si sale attraverso qualunque ripiano; 1.15.1: pile di tasselli che si attraversano
+  saltando, con atterraggio in cima solo se c'è spazio per il corpo.
+- **1.14**: il Chicco, che resta poco nella bolla e se ne esce si raddoppia; schema con una parola scritta
+  in blocchi.
+- **1.13**: secondo stile grafico, ispirato all'ASCII art e a Matrix.
+- **1.12**: schema a forma di mostro.
+- **1.11**: schema a piramide con acqua che scende dal soffitto.
+- **1.10**: blocchi agli estremi dei ripiani del primo schema.
+- **1.9**: i camminatori accelerano col tempo; bolle d'acqua che salgono e liberano un fiotto.
+- **1.8**: schema d'apertura a quattro ripiani.
+- **1.7**: un unico elenco di schemi ordinato per difficoltà; tre schemi traguardo; fase d'ingresso a
+  inizio schema.
+- **1.6**: comandi touch nello schermo; camere raggiungibili solo con le bolle; comandi di sviluppo anche
+  da telefono.
+- **1.5**: una dozzina di schemi disegnati a mano; scelta dello schema in modalità sviluppatore.
+- **1.4**: scudo con poche cariche.
+- **1.3**: modalità sviluppatore.
+- **1.2**: altri tipi di mostri, rimbalzo sulle bolle, schemi generati a caso ispirati alle lettere.
+- **1.1**: power-up.
+- **1.0**: platform arcade a schermata singola con bolle e mostri, 4 livelli, tastiera e touch, un unico
+  file HTML offline, grafica e audio originali.

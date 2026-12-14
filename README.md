@@ -6,6 +6,8 @@
 
 ## Il progetto
 
+Le novità di ogni versione, e le modifiche in raccolta per la prossima, sono in [CHANGELOG.md](CHANGELOG.md).
+
 Saponella è un omaggio ai platform arcade a bolle degli anni '80, scritto da zero in TypeScript e
 consegnato come **un solo file HTML**: niente server, niente dipendenze a runtime, funziona anche offline
 e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del genere si riprendono le
