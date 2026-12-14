@@ -52,7 +52,7 @@ import {
 import { BUBBLE_LIGHT, PLAYER_LIGHT, bubbleLife, nightLights } from '../render/night';
 import { devPanelLines, devPanelRect } from '../render/texts';
 import { SFX } from '../audio/sfx';
-import { BUBBLE_POINTS, ENEMY_SPEC } from '../game/sim';
+import { BUBBLE_POINTS, CUBO_CHASE_EVERY, ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
 
 // ------------------------------------------------------------ helper
@@ -3872,6 +3872,53 @@ describe('Quadrotto', () => {
     expect(scavalchi).toBeGreaterThan(0);
     expect(girate).toBeGreaterThan(scavalchi);
     expect(riusciti, 'chi scavalca finisce di là dal bordino, più in basso').toBeGreaterThanOrEqual(scavalchi * 0.8);
+  });
+
+  it('SSR-CUBO-07: insegue la rana, ma leggero: a volte si volta verso di lei e sale o scende per raggiungerla', () => {
+    // un lungo ripiano: Quadrotto a sinistra che va a destra, rana in fondo a sinistra sullo stesso ripiano
+    const E = '............................';
+    const C = '############################';
+    const inner = [C, ...Array.from({ length: 24 }, () => E), C];
+    inner[20] = '.##########################.';
+    inner[23] = 'P...........................';
+    let voltati = 0;
+    let saliti = 0;
+    const PROVE = 60;
+    for (let seed = 1; seed <= PROVE; seed++) {
+      const s = playing(livello('Omaggio'));
+      s.rng = seed * 7919;
+      s.level = parseLevel({ name: 'ripiano', theme: 4, inner });
+      const e = s.enemies[0]!;
+      s.enemies = [e];
+      Object.assign(e, { asleep: 0, angry: false, x: 8 * TILE, y: 18 * TILE, vy: 0, grounded: true, facing: 1, sale: false, timer: 0, fermo: 0, balzo: false });
+      Object.assign(s.player, { x: 3 * TILE, y: 18 * TILE, vy: 0, invuln: 1e9 });
+      let voltato = false;
+      for (let t = 0; t < CUBO_CHASE_EVERY; t++) {
+        s.player.x = 3 * TILE;
+        s.player.y = 18 * TILE;
+        step(s, NO_INPUT);
+        if (e.facing === -1) voltato = true;
+      }
+      if (voltato) voltati++;
+      // rana in alto, Quadrotto sul pavimento in discesa: a volte decide di risalire
+      const f = playing(livello('Omaggio'));
+      f.rng = seed * 104729;
+      f.level = parseLevel({ name: 'ripiano', theme: 4, inner });
+      const q = f.enemies[0]!;
+      f.enemies = [q];
+      Object.assign(q, { asleep: 0, angry: false, x: 14 * TILE, y: 23 * TILE, vy: 0, grounded: true, facing: 1, sale: false, timer: 0, fermo: 0, balzo: false });
+      let salito = false;
+      for (let t = 0; t < CUBO_CHASE_EVERY; t++) {
+        Object.assign(f.player, { x: 14 * TILE, y: 2 * TILE, vy: 0, invuln: 1e9 });
+        step(f, NO_INPUT);
+        if (q.sale) salito = true;
+      }
+      if (salito) saliti++;
+    }
+    // leggero: circa una volta su tre, mai sempre, mai quasi mai
+    expect(voltati).toBeGreaterThan(PROVE * 0.15);
+    expect(voltati).toBeLessThan(PROVE * 0.6);
+    expect(saliti).toBeGreaterThan(PROVE * 0.15);
   });
 
   it('SSR-CUBO-06: al bordo aperto di un ripiano di solito si gira, a volte si lascia cadere', () => {

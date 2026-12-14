@@ -46,6 +46,9 @@ export const ENEMY_SPEC: Readonly<Record<EnemyKind, EnemySpec>> = {
   cubo: { speed: 10, angrySpeed: 18, item: 'mela', value: 500, flies: false },
 };
 
+/** Ogni quanti tick il Quadrotto valuta se inseguire la rana (SR-CUBO-CHASE). */
+export const CUBO_CHASE_EVERY = 90;
+
 /** Punti per ogni bolla rotta e per ogni rimbalzo su una bolla (SR-SCORE-10). */
 export const BUBBLE_POINTS = 10;
 
@@ -960,6 +963,14 @@ function updateEnemy(s: GameState, e: Enemy): void {
         if (piedi >= ROWS - 1) e.sale = true; // sul pavimento: si risale
         const sopra = ripianoSopra(grid, e);
         if (e.sale && sopra === null) e.sale = false; // in cima: si riscende
+        // inseguimento leggero, come il camminatore dell'originale (SR-CUBO-CHASE): ogni secondo e
+        // mezzo, a volte, si volta verso la rana e sceglie se salire o scendere per raggiungerla
+        if (alive && (s.levelTick + e.id * 17) % CUBO_CHASE_EVERY === 0 && randInt(s, e.angry ? 2 : 3) === 0) {
+          const dy = p.y - e.y;
+          if (dy < -2 * TILE && sopra !== null) e.sale = true;
+          else if (dy > 2 * TILE) e.sale = false;
+          if (Math.abs(p.x - e.x) > TILE) e.facing = towardPlayer(p, e);
+        }
         if (e.sale && sopra !== null && randInt(s, e.angry ? 12 : 30) === 0) {
           e.vy = JUMP_V;
         } else if (e.timer === 0 && edgeAhead(grid, e)) {
