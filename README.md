@@ -26,8 +26,8 @@ tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato ap
   partita si riproduce bit per bit, e le due grafiche ne sono solo viste.
 - **Requisiti tracciati**: ogni comportamento in [SPEC.md](SPEC.md) ha un ID e almeno un test che lo cita;
   rischi con RPN e registro delle decisioni, comprese quelle ribaltate.
-- **Test verificati per mutazione**: 201 test, e a ogni funzionalità si iniettano difetti apposta per
-  controllare che i test li colgano (242 iniettati: 236 intercettati, 6 senza effetto osservabile).
+- **Test verificati per mutazione**: 202 test, e a ogni funzionalità si iniettano difetti apposta per
+  controllare che i test li colgano (245 iniettati: 239 intercettati, 6 senza effetto osservabile).
 - **Livelli verificati da un modello di raggiungibilità** costruito sulla fisica del gioco: nessuno schema
   entra in campagna se ha zone da cui non si torna indietro.
 
@@ -191,7 +191,7 @@ dal più facile al più duro; gli atti vengono prima della difficoltà.
 
 | Nemico | Comportamento | Punti |
 |---|---|---|
-| Quadrotto | entra cadendo dall'alto, gira tutto lo schema scendendo e risale saltando; a caso scavalca i bordini, al bordo aperto di solito si gira. Il più mansueto | 500 |
+| Quadrotto | entra cadendo dall'alto, gira tutto lo schema scendendo e risale saltando; a caso scavalca i bordini, al bordo aperto di solito si gira. Ti insegue un po': ogni tanto si volta verso di te e sale o scende per raggiungerti. Il più mansueto | 500 |
 | Molla | giocattolo a carica che cammina e ogni tanto salta | 500 |
 | Svolazzo | vola in diagonale rimbalzando sui bordi | 700 |
 | Saltarello | salta verso di te a intervalli | 1000 |
