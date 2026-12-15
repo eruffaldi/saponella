@@ -5,6 +5,25 @@ Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **203/20
 
 Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo ripete `problems`), la guardia della finestra tasti nel gestore della pagina (la finestra ferma già l'evento in cattura), Esc in ascolto (un tasto riservato viene comunque rifiutato), il verso del cambio modalità nel titolo (con due modalità avanti e indietro coincidono).
 
+## 0. Principi di design: fun, challenging, wow
+
+Definiti dal committente (v1.27, dopo aver giocato i primi dieci schemi). Ogni schema, nuovo o rivisto, si
+valuta su tre assi; la **complessità** di uno schema non è un asse a sé ma l'effetto finale della loro
+combinazione.
+
+| Principio | Che cosa vuol dire | Come si ottiene |
+|---|---|---|
+| **Fun** (divertimento) | Quanto diverte giocarlo, perché lo schema è particolare *durante l'esecuzione*: chiede di giocare in un modo suo | Un'idea per schema: una situazione che si ricorda (uno stormo che piove dall'alto, un solo mostro diverso in mezzo agli altri, mostri in simmetria, un mostro solo nel punto più scomodo) |
+| **Challenging** (sfida) | Quanto impegna. Il committente la vuole **alta**: il pubblico a cui pensa la regge | Più mostri (l'originale ne metteva spesso sei, sette, otto), combinazioni di tipi e comportamenti, ritmo |
+| **Wow** (effetto) | Quello che colpisce *guardando* il gioco: quando lo schema comincia e mentre i mostri fanno qualcosa di particolare | Ingressi a coreografia (in formazione, a ondate, da punti diversi), comportamenti che si notano, forme dello schema che raccontano qualcosa |
+
+Valutazione dei primi dieci schemi (committente, v1.27): la difficoltà generale va bene; i primi due vanno bene
+perché vicini a schemi esistenti; dal terzo in poi gli schemi sono troppo semplici, con troppo pochi mostri, e
+poco vari per numero, tipo e comportamento dei mostri. Il layout per ora resta.
+
+Restano validi i vincoli che rendono la sfida giusta: ogni punto raggiungibile, nessuna trappola, nessuna camera
+chiusa, schemi aperti (UR-39), partenza al sicuro.
+
 ## 1. Requisiti utente (UR)
 
 | ID | Requisito |
@@ -30,6 +49,7 @@ Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo rip
 | UR-35 | Comandi da tastiera comodi su PC: uno schema predefinito fra i più diffusi, e tasti configurabili. *(v1.18; precisato da UR-44…UR-47 in v1.21)* |
 | UR-36 | Modalità a due giocatori: due rane insieme in campo, sulla stessa tastiera. *(v1.18)* |
 | UR-37 | Una storia in atti, ciascuno con un ambiente proprio: prato, acqua, scogli sott'acqua. *(v1.19; il prato ha sei schemi dalla v1.23)* |
+| UR-53 | Ogni schema si progetta e si valuta con i principi fun, challenging e wow (sezione 0); la sfida può essere alta. *(v1.27, principio di design)* |
 | UR-52 | Nel passaggio da uno schema al successivo lo schermo scorre verso il basso, come nell'originale: lo schema corrente se ne va e arriva il seguente, senza dissolvenza, per dare il senso della discesa. *(v1.27)* |
 | UR-51 | Il Quadrotto insegue la rana, in modo leggero, come il camminatore dell'originale. *(v1.26)* |
 | UR-49 | Pochi bonus: uno solo per livello, di tipo casuale, sempre nello stesso punto di quello schema (il punto bonus), diverso dalla partenza del giocatore. *(v1.25)* |
@@ -534,6 +554,7 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | DEC-108 | 10 punti a ogni bolla rotta, anche con un mostro dentro, e anche per catena | presa, da confermare | "Una bolla rotta dal giocatore" letto alla lettera: prima valevano 10 solo le vuote. Le bolle che scadono da sole non danno punti |
 | DEC-109 | Inseguimento del Quadrotto a decisioni rade e casuali | presa | "Leggera", ha chiesto il committente: una decisione ogni 1,5 s, accettata una volta su tre. Misurato su Omaggio, Scaffali, Scala doppia e Chiocciola: la distanza media dalla rana scende di circa un tassello |
 | DEC-110 | Scorrimento dopo "livello completato" e prima della presentazione | presa | Lo schema nuovo si carica alla fine di CLEAR come prima, poi scorre; la presentazione col nome resta, ma arriva a scorrimento finito. Le rane scendono in una bolla come nell'originale |
+| DEC-111 | Principi fun, challenging, wow come criterio di progetto e di revisione degli schemi | presa dal committente | Dopo dieci schemi giocati: difficoltà ok, ma poca varietà e poco effetto. La complessità è il risultato dei tre, non un obiettivo separato |
 | DEC-62 | Il criterio d'atterraggio è lo spazio per il corpo, non l'altezza della pila | presa | Richiesta iniziale formulata sulle altezze ("2 o 3 blocchi impilati"); chiarita dal committente: vale per ogni altezza e ogni tassello, e conta lo spazio in discesa. Sostituisce il controllo per colonna di DEC-61 |
 | DEC-68 | La luce della rana è costante; svanisce solo quella delle bolle | presa, da confermare | La richiesta si presta a due letture. Con la luce della rana che si consuma lo schema diventerebbe ingiocabile col passare del tempo; così le bolle diventano lampade da tenere accese sparando |
 | DEC-69 | La notte è solo presentazione, non un parametro della simulazione | presa | Separazione `game/` → `render/` già in essere: la notte cambia cosa vedi, non cosa succede. Verificato da SSR-NIGHT-03 |

@@ -21,6 +21,11 @@ lo decide.
 - **Mostri dosati nel tempo**: introdurli più lentamente lungo la campagna; l'ordine si decide finita la
   rassegna dei mostri (fatti finora: Quadrotto, Molla, Svolazzo).
 
+- **Schemi dal 3 al 10 rivisti con fun, challenging e wow** (principi di design nella SPEC, sezione 0):
+  il layout resta, cambiano mostri e situazioni. Leve: più mostri (verso i sei, sette, otto
+  dell'originale), un'idea riconoscibile per ogni schema, ingressi dei mostri a coreografia. Per ogni schema
+  si prepara una scheda con l'idea, il numero e il tipo di mostri. Omaggio e Scaffali restano come sono.
+
 ### Da valutare
 
 - Svolazzo che, oltre a rispettare i blocchi, insegue la rana aggirandoli, sul modello di Pulpul.

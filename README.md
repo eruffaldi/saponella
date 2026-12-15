@@ -8,6 +8,10 @@
 
 Le novità di ogni versione, e le modifiche in raccolta per la prossima, sono in [CHANGELOG.md](CHANGELOG.md).
 
+Gli schemi si progettano con tre principi, descritti nella SPEC (sezione 0): **fun** (diverte mentre lo giochi,
+perché chiede di giocare in un modo suo), **challenging** (impegna, anche molto) e **wow** (colpisce a vederlo,
+all'inizio e quando i mostri fanno qualcosa di particolare). La complessità è il risultato dei tre.
+
 Saponella è un omaggio ai platform arcade a bolle degli anni '80, scritto da zero in TypeScript e
 consegnato come **un solo file HTML**: niente server, niente dipendenze a runtime, funziona anche offline
 e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del genere si riprendono le
