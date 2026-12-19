@@ -36,9 +36,10 @@ lo decide.
 - Regole per alterare la casualità del tipo di bonus al punto bonus.
 - Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
 
-### Modalità speciali — proposta da discutere
+### Modalità speciali — definite, per ora non si inseriscono
 
-Cinque eventi che cambiano lo schema per un po'. Bozze illustrate nella pagina "Schemi di Saponella — in
+Il committente ha deciso di non inserirle per ora: restano qui come idee definite, fuori dalla prossima
+sessione di sviluppo finché non lo dice lui. Cinque eventi che cambiano lo schema per un po'. Bozze illustrate nella pagina "Schemi di Saponella — in
 sviluppo". Proposta di attivazione: i primi tre li dichiara lo schema (come oggi l'acqua), gli ultimi due
 sono premi rari al punto bonus.
 
@@ -49,12 +50,12 @@ sono premi rari al punto bonus.
   altrimenti lo schema perde il suo disegno.
 - **Bolla fulmine**: bolle gialle con la saetta, che entrano dai varchi come le bolle d'acqua. Rompendone
   una, una saetta corre orizzontale verso dove guarda la rana, attraversa blocchi e mostri e li elimina
-  tutti sulla sua riga, con punti che raddoppiano (1.000, 2.000, 4.000…). Non ferisce la rana. Si gioca di
+  tutti sulla sua riga, con punti che raddoppiano (1.000, 2.000, 4.000…). La rana non perde la vita ma resta
+  stordita per un attimo. Si gioca di
   mira: mettersi alla riga giusta e girarsi dalla parte giusta.
-- **Temporale** (fulmine): ogni tanto una colonna viene segnata da un tratteggio giallo e, un secondo dopo,
-  la saetta la colpisce dall'alto fino in fondo. I mostri colpiti muoiono; la rana colpita resta stordita
-  per un attimo, senza perdere la vita. L'avviso è sempre visibile e non cade mai sulla partenza. Si gioca
-  attirando i mostri sotto la colonna segnata.
+- **Temporale** (fulmine): a ogni passaggio del temporale una saetta scende dal cielo su un mostro e lo
+  trasforma in un diamante, da raccogliere. Al massimo cinque passaggi per schema. Nessun effetto sulla
+  rana.
 - **Fuoco** (la rana sputa fuoco): premio raro a tempo (circa 10 secondi). Al posto delle bolle la rana
   sputa palle di fuoco: volano dritte per la gittata, eliminano il primo mostro che toccano e, dove cadono,
   lasciano fiammelle per un paio di secondi. Senza bolle niente rimbalzi né catene: si scambia la mobilità
@@ -65,8 +66,8 @@ sono premi rari al punto bonus.
   scende allo schema successivo. Le posizioni vengono dal modello di raggiungibilità, quindi si possono
   prendere tutti.
 
-Da decidere: "fulmine" è il temporale o la rana che spara fulmini? Il temporale stordisce o toglie la
-vita? Dove debutta ciascuna modalità, e con che frequenza.
+Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
+con che frequenza escono i premi rari.
 
 ## 1.27.0 — 2026-12-14
 
