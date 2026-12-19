@@ -36,6 +36,38 @@ lo decide.
 - Regole per alterare la casualità del tipo di bonus al punto bonus.
 - Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
 
+### Modalità speciali — proposta da discutere
+
+Cinque eventi che cambiano lo schema per un po'. Bozze illustrate nella pagina "Schemi di Saponella — in
+sviluppo". Proposta di attivazione: i primi tre li dichiara lo schema (come oggi l'acqua), gli ultimi due
+sono premi rari al punto bonus.
+
+- **Allagamento** (lo schema si riempie d'acqua): a un certo momento l'acqua sale dal fondo fino al
+  livello che lo schema dichiara, resta per un po' e poi scende. Sott'acqua la rana nuota (cade piano, e il
+  salto si ripete come una bracciata più corta), le bolle salgono dritte e più lente, i mostri di terra
+  rallentano e i pesci accelerano. Niente annegamento. Da tarare: la bracciata non deve portare ovunque,
+  altrimenti lo schema perde il suo disegno.
+- **Bolla fulmine**: bolle gialle con la saetta, che entrano dai varchi come le bolle d'acqua. Rompendone
+  una, una saetta corre orizzontale verso dove guarda la rana, attraversa blocchi e mostri e li elimina
+  tutti sulla sua riga, con punti che raddoppiano (1.000, 2.000, 4.000…). Non ferisce la rana. Si gioca di
+  mira: mettersi alla riga giusta e girarsi dalla parte giusta.
+- **Temporale** (fulmine): ogni tanto una colonna viene segnata da un tratteggio giallo e, un secondo dopo,
+  la saetta la colpisce dall'alto fino in fondo. I mostri colpiti muoiono; la rana colpita resta stordita
+  per un attimo, senza perdere la vita. L'avviso è sempre visibile e non cade mai sulla partenza. Si gioca
+  attirando i mostri sotto la colonna segnata.
+- **Fuoco** (la rana sputa fuoco): premio raro a tempo (circa 10 secondi). Al posto delle bolle la rana
+  sputa palle di fuoco: volano dritte per la gittata, eliminano il primo mostro che toccano e, dove cadono,
+  lasciano fiammelle per un paio di secondi. Senza bolle niente rimbalzi né catene: si scambia la mobilità
+  con la potenza.
+- **Raccolta punti** (lo schema diventa raccolta punti): premio raro, una pozione. I mostri spariscono in
+  uno sbuffo e lo schema si riempie di frutta su tutti gli appoggi raggiungibili (in Omaggio sono 49
+  oggetti). Ci sono 15 secondi per prenderne il più possibile; prenderli tutti dà un premio pieno. Poi si
+  scende allo schema successivo. Le posizioni vengono dal modello di raggiungibilità, quindi si possono
+  prendere tutti.
+
+Da decidere: "fulmine" è il temporale o la rana che spara fulmini? Il temporale stordisce o toglie la
+vita? Dove debutta ciascuna modalità, e con che frequenza.
+
 ## 1.27.0 — 2026-12-14
 
 - **Scorrimento fra gli schemi**, come nell'originale: finito uno schema lo schermo scorre verso il basso,
