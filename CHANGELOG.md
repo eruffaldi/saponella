@@ -56,6 +56,10 @@ lo decide.
   (tanta altezza, pezzi corti, verticali, figura riconoscibile). **Trampolini diventa un unico grande
   fiore** (deciso) che riempie lo schermo: i singoli petali, pezzi corti a tante altezze, sono i
   trampolini.
+  Mostri: **tanti Quadrotti e un paio di api**. Le api sono lo Svolazzo, che qui debutta vestito da ape,
+  nella versione che vola ma non attraversa i blocchi: ronza tra i petali e ci si incastra. È l'unica
+  eccezione alla regola dei soli Quadrotti nel prato. I Quadrotti saltano di petalo in petalo, come sui
+  trampolini.
 - **Primo tuffo diventa la riva dello stagno** (deciso): trampolino in alto, ninfee e increspature d'acqua
   in basso, ultimo schema del prato. **La rana parte in alto** e scende verso il basso.
   Sul fondo uno **strato d'acqua vera**, fisso: dentro l'acqua la rana salta più basso e i mostri si
