@@ -39,6 +39,12 @@ lo decide.
 ### Storia e struttura della campagna — decisa a voce (20 dicembre)
 
 - **Una trentina di schemi, ben fatti**, non cento: meno schemi, ognuno con forma, idea e colore propri.
+- **Ripartizione decisa**: 5 schemi nel prato, 6 nell'acqua, 6 nella cava, 9 nel palazzo sotterraneo,
+  4 nella base finale (30 in tutto).
+- **Scelta veloce dello schema per sviluppo e test**: niente elenco di tutti e 30. Si sceglie prima la
+  parte della discesa (prato, acqua, cava, palazzo, base), poi lo schema dentro quella parte; resta
+  possibile andare dritti a un singolo schema. Serve allo sviluppatore e al tester per arrivare subito dove
+  gli serve.
 - **La discesa come filo conduttore**, dall'alto verso il basso: la rana parte all'aperto (prato), entra
   nello stagno e scende nell'acqua; poi entra in una **cava scavata nella roccia**, dove l'acqua è poca o
   manca, che si scopre essere la **tana di un gruppo di creature**; dopo l'ingresso grezzo cominciano
