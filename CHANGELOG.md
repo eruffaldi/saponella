@@ -54,8 +54,11 @@ lo decide.
 - **Prato a cinque schemi**: la **Scala doppia** esce dalla campagna e va nella **palestra** (gli schemi di
   prova della modalità sviluppatore). Omaggio e Scaffali restano come sono; la Chiocciola è il modello
   (tanta altezza, pezzi corti, verticali, figura riconoscibile). In discussione: Trampolini rifatto come
-  un grande fiore coi petali come trampolini; Primo tuffo rifatto come riva dello stagno con trampolino,
-  ninfee e increspature, spostato in fondo al prato.
+  un grande fiore coi petali come trampolini.
+- **Primo tuffo diventa la riva dello stagno** (deciso): trampolino in alto, ninfee e increspature d'acqua
+  in basso, ultimo schema del prato. **La rana parte in alto** e scende verso il basso.
+- **Partenza della rana libera per schema**: non per forza in basso, ogni schema può farla partire dove
+  serve alla sua idea (resta il vincolo che il punto bonus sia lontano dalla partenza).
 - **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
   da una parte all'altra, rimbalzando sui muri, e si va a incastrare nelle sagome. Oggi non c'è un mostro
   che si muova così. Ha l'aspetto di un **pipistrello**, con il comportamento della balena dell'originale:
