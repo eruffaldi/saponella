@@ -47,7 +47,7 @@ lo decide.
 - **Mais** resta, col suo gioco, ma si sposta più avanti: diventa la **cucina del palazzo** dei mostri.
 - **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
   da una parte all'altra, rimbalzando sui muri, e si va a incastrare nelle sagome. Oggi non c'è un mostro
-  che si muova così. Serve per il gioco di Mais.
+  che si muova così. È una **balena** (non un pipistrello): va in Mais e anche in altri schemi.
 
 ### Modalità speciali — definite, per ora non si inseriscono
 
