@@ -36,6 +36,19 @@ lo decide.
 - Regole per alterare la casualità del tipo di bonus al punto bonus.
 - Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
 
+### Storia e struttura della campagna — decisa a voce (20 dicembre)
+
+- **Una trentina di schemi, ben fatti**, non cento: meno schemi, ognuno con forma, idea e colore propri.
+- **La discesa come filo conduttore**, dall'alto verso il basso: la rana parte all'aperto (prato), entra
+  nello stagno e scende nell'acqua; poi entra in una **cava scavata nella roccia**, dove l'acqua è poca o
+  manca, che si scopre essere la **tana di un gruppo di creature**; dopo l'ingresso grezzo cominciano
+  **stanze decorate di un palazzo sotterraneo**, colorate e curiose; in fondo la **base del mostro finale**.
+  Riferimento: Dungeon Meshi, dove si entra dall'alto in un dungeon e più sotto si trova il castello.
+- **Mais** resta, col suo gioco, ma si sposta più avanti: diventa la **cucina del palazzo** dei mostri.
+- **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
+  da una parte all'altra, rimbalzando sui muri, e si va a incastrare nelle sagome. Oggi non c'è un mostro
+  che si muova così. Serve per il gioco di Mais.
+
 ### Modalità speciali — definite, per ora non si inseriscono
 
 Il committente ha deciso di non inserirle per ora: restano qui come idee definite, fuori dalla prossima
