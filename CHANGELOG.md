@@ -53,8 +53,9 @@ lo decide.
 - **Mais** resta, col suo gioco, ma si sposta più avanti: diventa la **cucina del palazzo** dei mostri.
 - **Prato a cinque schemi**: la **Scala doppia** esce dalla campagna e va nella **palestra** (gli schemi di
   prova della modalità sviluppatore). Omaggio e Scaffali restano come sono; la Chiocciola è il modello
-  (tanta altezza, pezzi corti, verticali, figura riconoscibile). In discussione: Trampolini rifatto come
-  un grande fiore coi petali come trampolini.
+  (tanta altezza, pezzi corti, verticali, figura riconoscibile). **Trampolini diventa un unico grande
+  fiore** (deciso) che riempie lo schermo: i singoli petali, pezzi corti a tante altezze, sono i
+  trampolini.
 - **Primo tuffo diventa la riva dello stagno** (deciso): trampolino in alto, ninfee e increspature d'acqua
   in basso, ultimo schema del prato. **La rana parte in alto** e scende verso il basso.
   Sul fondo uno **strato d'acqua vera**, fisso: dentro l'acqua la rana salta più basso e i mostri si
