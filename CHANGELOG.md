@@ -65,6 +65,11 @@ lo decide.
   Sul fondo uno **strato d'acqua vera**, fisso: dentro l'acqua la rana salta più basso e i mostri si
   invischiano (rallentano). Sono le stesse regole dell'acqua dell'Allagamento, ma ferme e senza
   l'evento: costo contenuto, e si possono riusare quando l'Allagamento verrà inserito.
+  Mostri della riva: **Quadrotti sulle ninfee e un paio di pesci nell'acqua del fondo**, come anticipo
+  dell'atto dell'acqua.
+- **Nuovo mostro: un pesce vero** (nome proposto: Guizzo), diverso dal Saltarello vestito da pesce. Vive
+  nell'acqua vera: dentro l'acqua non sente la gravità, nuota avanti e indietro e sale e scende; ogni
+  tanto guizza fuori con un salto e ricade in acqua. L'acqua non lo rallenta.
 - **Partenza della rana libera per schema**: non per forza in basso, ogni schema può farla partire dove
   serve alla sua idea (resta il vincolo che il punto bonus sia lontano dalla partenza).
 - **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
