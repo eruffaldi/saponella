@@ -51,6 +51,11 @@ lo decide.
   **stanze decorate di un palazzo sotterraneo**, colorate e curiose; in fondo la **base del mostro finale**.
   Riferimento: Dungeon Meshi, dove si entra dall'alto in un dungeon e più sotto si trova il castello.
 - **Mais** resta, col suo gioco, ma si sposta più avanti: diventa la **cucina del palazzo** dei mostri.
+- **Prato a cinque schemi**: la **Scala doppia** esce dalla campagna e va nella **palestra** (gli schemi di
+  prova della modalità sviluppatore). Omaggio e Scaffali restano come sono; la Chiocciola è il modello
+  (tanta altezza, pezzi corti, verticali, figura riconoscibile). In discussione: Trampolini rifatto come
+  un grande fiore coi petali come trampolini; Primo tuffo rifatto come riva dello stagno con trampolino,
+  ninfee e increspature, spostato in fondo al prato.
 - **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
   da una parte all'altra, rimbalzando sui muri, e si va a incastrare nelle sagome. Oggi non c'è un mostro
   che si muova così. Ha l'aspetto di un **pipistrello**, con il comportamento della balena dell'originale:
