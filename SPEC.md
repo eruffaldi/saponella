@@ -600,3 +600,65 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | DEC-26 | Potenziamento come power-up persistente, non come seconda risorsa | presa | Coerente con scarpette/caramelle: si perde con la vita, e lo stato è leggibile dal colore delle cariche |
 | DEC-27 | La spinta sospende l'IA invece di sommarsi ad essa | presa | Con l'IA attiva il nemico correggeva subito la rotta e la respinta era invisibile |
 | DEC-23 | Salvataggio/ripristino dello stato di gioco da console | parcheggiata | Utile per riprodurre un bug esatto; per ora bastano seme e livello |
+
+## 6. Requisiti pianificati (in raccolta, non ancora implementati)
+
+Decisioni prese col committente e raccolte nel CHANGELOG ("Prossima versione"). Non sono ancora requisiti
+in vigore: non hanno test né tracciabilità. Nella sessione di sviluppo ciascuno diventa UR, SR e SSR con
+gli ID regolari, i test e le voci di rischio e di decisione. Formulazione come requisito, per non perdere
+l'intento.
+
+### Campagna e storia
+
+| ID | Requisito pianificato | Stato |
+|---|---|---|
+| PIAN-01 | La campagna shall contare circa 30 schemi, divisi per parti della discesa: prato 5, acqua 6, cava 6, palazzo sotterraneo 9, base finale 4. | deciso |
+| PIAN-02 | La discesa shall seguire questo filo: prato all'aperto, stagno e acqua, cava scavata nella roccia (poca o niente acqua) che si rivela la tana di un gruppo di creature, stanze decorate di un palazzo sotterraneo, base del mostro finale. | deciso |
+| PIAN-03 | In modalità sviluppatore la scelta dello schema shall procedere per parte della discesa e poi per schema, e shall permettere anche di andare dritti a un singolo schema. | deciso |
+| PIAN-04 | Ogni schema shall poter dichiarare la partenza della rana in un punto qualsiasi, non solo in basso; il punto bonus resta lontano dalla partenza (SR-BONUS). | deciso |
+| PIAN-05 | Ogni schema shall avere forma, idea e colore propri, dentro la famiglia di colori della sua parte della discesa. | in discussione (colore) |
+
+### Prato
+
+| ID | Requisito pianificato | Stato |
+|---|---|---|
+| PIAN-10 | Il prato shall essere: Omaggio, Scaffali, Chiocciola, Fiore, Riva. La Scala doppia shall uscire dalla campagna ed essere disponibile come schema della palestra. | deciso |
+| PIAN-11 | Nel prato shall comparire solo Quadrotti, con l'unica eccezione delle api del Fiore; dalla Chiocciola in poi i Quadrotti aumentano. La Chiocciola ha sei Quadrotti, uno per giro della spirale. | deciso |
+| PIAN-12 | Il Fiore (ex Trampolini) shall essere un unico grande fiore che riempie lo schermo, con i petali come ripiani corti a tante altezze; mostri: molti Quadrotti e due api. | deciso |
+| PIAN-13 | La Riva (ex Primo tuffo) shall essere l'ultimo schema del prato: trampolino in alto, ninfee e increspature in basso, partenza della rana in alto, strato d'acqua vera sul fondo; mostri: Quadrotti sulle ninfee e due pesci nell'acqua. | deciso |
+| PIAN-14 | Dopo l'arrivo, i mostri shall restare inerti per un secondo nei primi due schemi (Omaggio, Scaffali) e shall partire appena posati dal terzo schema in poi. | deciso |
+| PIAN-15 | La forma di Scaffali shall restare simile allo schema dell'originale a cui si ispira. | deciso (scartati gli scaffali sfalsati) |
+
+### Acqua vera
+
+| ID | Requisito pianificato | Stato |
+|---|---|---|
+| PIAN-20 | Uno schema shall poter dichiarare uno strato d'acqua vera fisso sul fondo. Dentro l'acqua la rana shall saltare più basso e i mostri di terra shall rallentare. | deciso |
+| PIAN-21 | Le bolle shall catturare solo fuori dall'acqua. Una bolla sparata nell'acqua shall non catturare, salire in superficie e restare a galla sul bordo dell'acqua, senza arrivare al soffitto. | deciso |
+
+### Mostri
+
+| ID | Requisito pianificato | Stato |
+|---|---|---|
+| PIAN-30 | La Molla shall debuttare dopo il prato. | deciso |
+| PIAN-31 | Lo Svolazzo shall volare senza attraversare blocchi e ripiani; nel Fiore debutta con la veste di ape. | deciso |
+| PIAN-32 | I tipi di mostro shall essere introdotti gradualmente lungo la campagna, con più mostri per schema invece di più tipi. | deciso |
+| PIAN-33 | Nuovo mostro pesce, Guizzo, distinto dal Saltarello: nell'acqua vera shall nuotare senza gravità avanti, indietro, su e giù, shall uscire ogni tanto con un guizzo e ricadere; l'acqua non lo rallenta. | deciso |
+| PIAN-34 | Nuovo mostro pipistrello con il comportamento della balena dell'originale: shall partire lento e piatto, poi impazzire e volare in diagonale rimbalzando sui muri, incastrandosi nelle sagome; va in Mais e in altri schemi. | deciso |
+| PIAN-35 | Mais shall spostarsi nel palazzo sotterraneo come cucina, mantenendo il suo gioco e il pipistrello. | deciso |
+
+### Punti
+
+| ID | Requisito pianificato | Stato |
+|---|---|---|
+| PIAN-40 | Alla morte dell'ultimo mostro, le bolle ancora in giro shall trasformarsi in oggetti da raccogliere che danno punti, uno per bolla (comprese quelle a galla sull'acqua, che possono essere tante), quando vale una condizione comprensibile per il giocatore. | deciso; condizione da chiarire (ogni 5 schemi, regola del punteggio dell'originale, o entrambe) |
+
+### Modalità speciali (definite, da non inserire finché il committente non lo dice)
+
+| ID | Requisito pianificato | Stato |
+|---|---|---|
+| PIAN-50 | Allagamento: l'acqua sale fino al livello dichiarato dallo schema, resta e poi scende; regole di PIAN-20 e PIAN-21. | sospeso |
+| PIAN-51 | Bolla fulmine: rompendola, una saetta orizzontale elimina i mostri della sua riga con punti che raddoppiano; la rana resta stordita per un attimo. | sospeso |
+| PIAN-52 | Temporale: a ogni passaggio una saetta trasforma un mostro in diamante, al massimo cinque passaggi per schema; nessun effetto sulla rana. | sospeso |
+| PIAN-53 | Fuoco: premio raro a tempo; palle di fuoco al posto delle bolle, che eliminano il primo mostro colpito e lasciano fiammelle. | sospeso |
+| PIAN-54 | Raccolta punti: premio raro; i mostri spariscono e lo schema si riempie di frutta sugli appoggi raggiungibili, 15 secondi per raccoglierla. | sospeso |

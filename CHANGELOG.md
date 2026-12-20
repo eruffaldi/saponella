@@ -31,8 +31,6 @@ lo decide.
 - Svolazzo che, oltre a rispettare i blocchi, insegue la rana aggirandoli, sul modello di Pulpul.
 - Vite extra dai punti (proposta: a 30.000, a 100.000, poi ogni 150.000; massimo 9).
 - Oggetti speciali rari come il bastone di Bubble Bobble: effetto da definire.
-- Bolle che diventano punti: quando e a quale soglia (la condizione "multiplo di 100" va chiarita, perché
-  tutti i punti sono già multipli di 100).
 - Regole per alterare la casualità del tipo di bonus al punto bonus.
 - Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
 
@@ -67,7 +65,7 @@ lo decide.
   l'evento: costo contenuto, e si possono riusare quando l'Allagamento verrà inserito.
   Mostri della riva: **Quadrotti sulle ninfee e un paio di pesci nell'acqua del fondo**, come anticipo
   dell'atto dell'acqua.
-- **Nuovo mostro: un pesce vero** (nome proposto: Guizzo), diverso dal Saltarello vestito da pesce. Vive
+- **Nuovo mostro: un pesce vero** (nome deciso: Guizzo), diverso dal Saltarello vestito da pesce. Vive
   nell'acqua vera: dentro l'acqua non sente la gravità, nuota avanti e indietro e sale e scende; ogni
   tanto guizza fuori con un salto e ricade in acqua. L'acqua non lo rallenta.
 - **Prato approvato nel suo insieme** (Omaggio, Scaffali, Chiocciola, Fiore, Riva); il wow della riva
@@ -78,14 +76,27 @@ lo decide.
   sono tutti allineati e attraversabili da sotto, quindi saltando dritto si sale come in ascensore.
   **Deciso**: la fase in cui i mostri restano inerti scende a **un secondo** nei primi due schemi
   (Omaggio e Scaffali): lì il trucco riesce ancora, ma solo a chi è veloce. Dal terzo schema i mostri
-  partono appena si sono posati. Ancora in proposta: scaffali sfalsati a destra e a sinistra, con
-  montanti più alti, così per salire si fa lo zigzag.
+  partono appena si sono posati. La forma di Scaffali resta simile allo schema dell'originale (scartata
+  l'idea degli scaffali sfalsati).
 - **Partenza della rana libera per schema**: non per forza in basso, ogni schema può farla partire dove
   serve alla sua idea (resta il vincolo che il punto bonus sia lontano dalla partenza).
 - **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
   da una parte all'altra, rimbalzando sui muri, e si va a incastrare nelle sagome. Oggi non c'è un mostro
   che si muova così. Ha l'aspetto di un **pipistrello**, con il comportamento della balena dell'originale:
   va in Mais e anche in altri schemi.
+
+- **Bolle che diventano oggetti a fine schema** (deciso, come in Bubble Bobble): quando muore l'ultimo
+  mostro, le bolle ancora in giro si trasformano in oggetti da prendere che danno punti (per esempio
+  pannocchie); più bolle ci sono, più oggetti arrivano. La condizione deve essere comprensibile per il
+  giocatore. Da chiarire quale: ogni 5 schemi, oppure la regola dell'originale sul punteggio (cifra delle
+  decine uguale a quella delle centinaia, che si "allinea" rompendo bolle da 10 punti), o entrambe.
+  Sostituisce la voce "Bolle che diventano punti" fra quelle da valutare.
+- **Bolle e acqua**: si imbolla solo fuori dall'acqua. Una bolla sparata nell'acqua non cattura niente:
+  sale in superficie e resta a galla sul bordo dell'acqua, senza arrivare al soffitto. Ingombra e fa
+  confusione, ma in compenso, se a fine schema le bolle diventano oggetti, quelle a galla danno tantissimi
+  oggetti.
+- **Tutte queste decisioni vanno anche nella SPEC** (sezione 6, requisiti pianificati), e diventano
+  requisiti tracciati quando si sviluppano.
 
 ### Modalità speciali — definite, per ora non si inseriscono
 
