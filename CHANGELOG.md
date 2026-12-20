@@ -76,9 +76,10 @@ lo decide.
   sale in un attimo e li imbolla tutti. Può succedere nel primo schema, non dal secondo. Due cause:
   i mostri restano inerti per circa due secondi e mezzo dopo l'arrivo (fase d'ingresso), e gli scaffali
   sono tutti allineati e attraversabili da sotto, quindi saltando dritto si sale come in ascensore.
-  Proposte: dal secondo schema i mostri si svegliano quasi subito dopo essersi posati; gli scaffali
-  sfalsati a destra e a sinistra, con montanti più alti, così per salire si fa lo zigzag e si incontrano
-  i mostri che vengono incontro.
+  **Deciso**: la fase in cui i mostri restano inerti scende a **un secondo** nei primi due schemi
+  (Omaggio e Scaffali): lì il trucco riesce ancora, ma solo a chi è veloce. Dal terzo schema i mostri
+  partono appena si sono posati. Ancora in proposta: scaffali sfalsati a destra e a sinistra, con
+  montanti più alti, così per salire si fa lo zigzag.
 - **Partenza della rana libera per schema**: non per forza in basso, ogni schema può farla partire dove
   serve alla sua idea (resta il vincolo che il punto bonus sia lontano dalla partenza).
 - **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
