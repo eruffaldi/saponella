@@ -57,6 +57,9 @@ lo decide.
   un grande fiore coi petali come trampolini.
 - **Primo tuffo diventa la riva dello stagno** (deciso): trampolino in alto, ninfee e increspature d'acqua
   in basso, ultimo schema del prato. **La rana parte in alto** e scende verso il basso.
+  Sul fondo uno **strato d'acqua vera**, fisso: dentro l'acqua la rana salta più basso e i mostri si
+  invischiano (rallentano). Sono le stesse regole dell'acqua dell'Allagamento, ma ferme e senza
+  l'evento: costo contenuto, e si possono riusare quando l'Allagamento verrà inserito.
 - **Partenza della rana libera per schema**: non per forza in basso, ogni schema può farla partire dove
   serve alla sua idea (resta il vincolo che il punto bonus sia lontano dalla partenza).
 - **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
