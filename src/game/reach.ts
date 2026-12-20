@@ -11,13 +11,13 @@
  * Le piattaforme sono attraversabili dal basso. I rimbalzi sulle bolle non sono considerati.
  * La portata è verificata contro la simulazione reale nei test (SSR-REACH-02).
  */
-import { COLS, GRAVITY, JUMP_V, MAX_FALL, ROWS, TILE, WALK, type ParsedLevel, type Spawn } from './types';
+import { COLS, GRAVITY, JUMP_V, JUMP_V_ACQUA, MAX_FALL, ROWS, TILE, WALK, type ParsedLevel, type Spawn } from './types';
 import { blockAt, freeBox, standableSpots, supported } from './levels';
 
 /** Traiettoria del salto: altezza dei piedi (sub) a ogni tick, finché si è 8 righe sotto il via. */
-function trajectory(): number[] {
+function trajectory(v0: number = JUMP_V): number[] {
   const rise: number[] = [];
-  let vy = JUMP_V;
+  let vy = v0;
   let h = 0;
   while (h > -8 * TILE) {
     vy = Math.min(vy + GRAVITY, MAX_FALL);
@@ -28,23 +28,31 @@ function trajectory(): number[] {
 }
 const TRAJ = trajectory();
 const MAX_RISE = Math.max(...TRAJ);
+/** Il salto più basso dall'acqua vera (SR-ACQUA): si stacca con JUMP_V_ACQUA, poi gravità normale. */
+const TRAJ_ACQUA = trajectory(JUMP_V_ACQUA);
+const MAX_RISE_ACQUA = Math.max(...TRAJ_ACQUA);
 
 /** Massimo dislivello superabile (righe): i piedi devono superare strettamente il bordo. */
 export const JUMP_ROWS = Math.floor((MAX_RISE - 1) / TILE);
+/** Lo stesso, saltando da dentro l'acqua vera. */
+export const JUMP_ROWS_ACQUA = Math.floor((MAX_RISE_ACQUA - 1) / TILE);
 /** Righe sopra la partenza raggiunte dall'angolo alto dell'entità all'apice. */
 const APEX_ROWS = Math.floor(MAX_RISE / TILE);
+const APEX_ROWS_ACQUA = Math.floor(MAX_RISE_ACQUA / TILE);
 
 /**
  * Colonne di portata orizzontale per atterrare dr righe più in alto (dr ≤ 0: stessa quota o sotto).
  * -1 se impossibile. Tempo di volo fino a quando, in discesa, i piedi ripassano la quota d'arrivo.
  */
-export function jumpReach(dr: number): number {
-  if (dr > JUMP_ROWS) return -1;
+export function jumpReach(dr: number, acqua = false): number {
+  const traj = acqua ? TRAJ_ACQUA : TRAJ;
+  const max = acqua ? MAX_RISE_ACQUA : MAX_RISE;
+  if (dr > (acqua ? JUMP_ROWS_ACQUA : JUMP_ROWS)) return -1;
   const target = dr * TILE;
   let apex = false;
-  for (let t = 0; t < TRAJ.length; t++) {
-    const h = TRAJ[t] ?? 0;
-    if (h === MAX_RISE) apex = true;
+  for (let t = 0; t < traj.length; t++) {
+    const h = traj[t] ?? 0;
+    if (h === max) apex = true;
     if (apex && h <= target) return Math.min(8, Math.floor(((t + 1) * WALK) / TILE) - 1);
   }
   return -1;
@@ -124,14 +132,16 @@ export function graph(level: ParsedLevel): { spots: Spawn[]; edges: Map<number, 
         if (top) add(top);
       }
     }
+    // dall'acqua vera si salta più basso (SR-ACQUA): il centro del corpo è sotto il pelo
+    const bagnato = level.acqua !== null && row + 1 > level.acqua;
     for (const t of spots) {
       if (t.col === col && t.row === row) continue;
       const dr = row - t.row;
-      const reach = jumpReach(dr);
+      const reach = jumpReach(dr, bagnato);
       if (reach < 0 || Math.abs(t.col - col) > reach) continue;
       // una superficie fra l'apice e l'obiettivo, sulla colonna d'arrivo, fermerebbe prima la discesa
       let caught = false;
-      for (let rr = row - APEX_ROWS; rr < t.row && !caught; rr++) {
+      for (let rr = row - (bagnato ? APEX_ROWS_ACQUA : APEX_ROWS); rr < t.row && !caught; rr++) {
         if (rr >= 0 && supported(grid, t.col, rr) && freeBox(grid, t.col, rr)) caught = true;
       }
       if (!caught && !blockedCorridor(grid, col, row, t.col, t.row)) add(t);

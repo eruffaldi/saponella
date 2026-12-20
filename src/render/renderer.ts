@@ -4,7 +4,7 @@ import {
   type Bubble, type EnemyKind, type Facing, type GameState, type ParsedLevel,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
-import { isOut, players, selectCount, selectLabel } from '../game/sim';
+import { isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
 import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
@@ -32,6 +32,8 @@ export interface Theme {
   acquatico?: boolean;
   /** Sott'acqua (SR-SCOGLI): alghe rade sugli scogli e bollicine che salgono dal fondo. */
   sottacqua?: boolean;
+  /** Vesti proprie del tema: stesso mostro, altro aspetto (l'ape del Fiore, SR-FIORE). */
+  vesti?: Partial<Record<EnemyKind, readonly [SpriteName, SpriteName]>>;
 }
 
 interface Fascia {
@@ -82,7 +84,28 @@ const THEMES: readonly Theme[] = [
     bg1: '#0a3050', bg2: '#04101f', block: '#4c5466', hi: '#8590a6', lo: '#232838',
     erba: ['#2fbf8a', '#1f8a66'], acquatico: true, sottacqua: true,
   },
+  // 8: il Fiore (SR-FIORE): prato in fiore, petali rosa e cuore giallo; lo Svolazzo veste da ape
+  {
+    bg1: '#3a6a3a', bg2: '#1c3a2a', block: '#ff8fc8', hi: '#ffd0e8', lo: '#b04a86',
+    vesti: { flier: ['ape', 'ape2'] },
+    // dalla riga 17 in giù lo stelo e le foglie sono verdi
+    fasce: [
+      { fino: 16, block: '#ff8fc8', hi: '#ffd0e8', lo: '#b04a86' },
+      { fino: 99, block: '#4fae3a', hi: '#9fe07a', lo: '#2a6a24' },
+    ],
+  },
+  // 9: la riva dello stagno (SR-RIVA2): erba in alto, ninfee sull'acqua vera in basso
+  {
+    bg1: '#2c5a36', bg2: '#0d3a4a', ...SUOLO, erba: ERBA,
+    fasce: [
+      { fino: 15, ...SUOLO, erba: ERBA },
+      { fino: 99, block: '#3fa35a', hi: '#8fe07a', lo: '#1f6a3a' },
+    ],
+  },
 ];
+
+/** Colori dell'acqua vera (SR-ACQUA). */
+export const ACQUA_VERA = { velo: 'rgba(40,130,215,0.42)', pelo: '#d8f6ff', riflesso: '#7fcff2' } as const;
 
 /** Tenda d'alghe (SR-TENDA). */
 const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
@@ -104,7 +127,7 @@ export function temaDi(i: number): Theme {
 
 export function spriteOf(kind: EnemyKind, themeIndex: number): readonly [SpriteName, SpriteName] {
   const t = THEMES[themeIndex % THEMES.length];
-  return (t?.acquatico ? SPRITE_ACQUA[kind] : undefined) ?? SPRITE_OF[kind];
+  return t?.vesti?.[kind] ?? (t?.acquatico ? SPRITE_ACQUA[kind] : undefined) ?? SPRITE_OF[kind];
 }
 
 const SPRITE_OF: Readonly<Record<EnemyKind, readonly [SpriteName, SpriteName]>> = {
@@ -116,6 +139,8 @@ const SPRITE_OF: Readonly<Record<EnemyKind, readonly [SpriteName, SpriteName]>> 
   ghost: ['ghost', 'ghost'],
   popper: ['popper', 'popper'],
   cubo: ['cubo', 'cubo2'],
+  guizzo: ['guizzo', 'guizzo'],
+  pipistrello: ['pipistrello', 'pipistrello2'],
 };
 
 const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
@@ -127,6 +152,8 @@ const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
   ghost: '230,240,255',
   popper: '255,240,170',
   cubo: '127,200,255',
+  guizzo: '110,190,255',
+  pipistrello: '180,130,230',
 };
 
 /** Un testo disegnato: riquadro occupato, per i test di impaginazione (SSR-FONT). */
@@ -595,6 +622,7 @@ export class Renderer {
         this.player(p, bodyOf(s, p));
         this.shieldAura(p);
       }
+      this.acquaVera(s.level, s.tick, HUD_H);
       if (s.storm) {
         const wob = Math.round(Math.sin(s.tick / 6));
         this.drawSprite('storm', frozen ? FROZEN_BODY : BODY.storm, px(s.storm.x) + (frozen ? 0 : wob), px(s.storm.y) + HUD_H, 0);
@@ -658,6 +686,29 @@ export class Renderer {
     g.strokeStyle = potenziato ? '#ffd23f' : '#8fe8ff';
     g.stroke();
     g.restore();
+  }
+
+  /**
+   * Acqua vera (SR-ACQUA): velo azzurro dal pelo dell'acqua al pavimento, sopra a tutto quello che c'è
+   * dentro, così chi è immerso si vede sotto la superficie; il pelo ondeggia.
+   */
+  private acquaVera(level: ParsedLevel, tick: number, top: number): void {
+    const g = this.ctx;
+    if (!g || level.acqua === null) return;
+    const x0 = 2 * TILE_PX;
+    const x1 = (COLS - 2) * TILE_PX;
+    // il pelo si disegna 2 px sotto il bordo della riga, così le ninfee sul pelo restano a galla
+    const y0 = top + level.acqua * TILE_PX + 2;
+    const y1 = top + (ROWS - 1) * TILE_PX;
+    g.fillStyle = ACQUA_VERA.velo;
+    g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    for (let x = x0; x < x1; x++) {
+      const o = Math.round(Math.sin((x + tick * 0.6) / 5) * 1.2);
+      g.fillStyle = ACQUA_VERA.pelo;
+      g.fillRect(x, y0 + o - 1, 1, 1);
+      g.fillStyle = ACQUA_VERA.riflesso;
+      g.fillRect(x, y0 + o, 1, 1);
+    }
   }
 
   /** Bolle d'acqua che salgono e fiotto che scorre. */
@@ -758,10 +809,12 @@ export class Renderer {
     this.grass(prima);
     this.wet(prima);
     this.sea(prima);
+    this.acquaVera(sc.from, s.tick, HUD_H);
     g.translate(0, campo);
     this.grass(s);
     this.wet(s);
     this.sea(s);
+    this.acquaVera(s.level, s.tick, HUD_H);
     g.translate(0, su - campo);
     players(s).forEach((p, i) => {
       if (isOut(p)) return;
@@ -856,7 +909,7 @@ export class Renderer {
     g.strokeStyle = '#8ad63a';
     g.lineWidth = 1;
     g.strokeRect(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
-    this.text('SCEGLI IL LIVELLO', 128, HUD_H + 14, 1, '#8ad63a');
+    this.text(selectTitle(s), 128, HUD_H + 14, 1, '#8ad63a');
     const n = selectCount(s);
     const cols = 2;
     for (let i = 0; i < n; i++) {
@@ -869,7 +922,7 @@ export class Renderer {
         g.fillStyle = 'rgba(138,214,58,0.25)';
         g.fillRect(x - 3, y - 5, 114, Math.min(11, passo - 1));
       }
-      this.text(fitText(`${String(i + 1).padStart(2, ' ')} ${selectLabel(s, i)}`, 110, 1), x, y, 1, on ? '#ffd23f' : '#cfe0ff', 'left');
+      this.text(fitText(selectLabel(s, i), 110, 1), x, y, 1, on ? '#ffd23f' : '#cfe0ff', 'left');
     }
     this.text('< > SCEGLI   SALTO/SCUDO SALTA DI 4', 128, VIEW_H - 22, 1, '#cfe0ff');
     this.text('BOLLA CONFERMA   F2 CHIUDE', 128, VIEW_H - 12, 1, '#8ad63a');

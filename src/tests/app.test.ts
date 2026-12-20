@@ -7,17 +7,17 @@ import { resolve } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { LEVELS, LevelError, blockAt, gridMostri, parseLevel, parseRooms, solidAt, type LevelDef } from '../game/levels';
 import { SCHEMI } from '../game/schemi';
-import { PALESTRA } from '../game/palestra';
+import { PALESTRA, PALESTRE, SCALA_DOPPIA } from '../game/palestra';
 import type { ParsedLevel } from '../game/types';
-import { CAMPAGNA, CAMPAGNA_ENTRIES, DANGER, NIGHT_DIFFICULTY, SENZA_ATTO, difficulty, difficultyOf } from '../game/campaign';
+import { CAMPAGNA, CAMPAGNA_ENTRIES, DANGER, NIGHT_DIFFICULTY, ACQUA_DIFFICULTY, DA_ASSEGNARE, PARTI_CAMPAGNA, parteDi, rangoAtto, difficulty, difficultyOf } from '../game/campaign';
 import { BONUS_MIN_DIST, bonusPoint, graph, pockets } from '../game/reach';
-import { JUMP_ROWS, jumpReach, unreachable } from '../game/reach';
+import { JUMP_ROWS, JUMP_ROWS_ACQUA, jumpReach, unreachable } from '../game/reach';
 import { ALPHABET, FAMILIES, LETTERS, UNLOCK, enemyCount, generate } from '../game/generator';
 import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
-  NO_INPUT, POWER_SPEC, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
+  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
   CENTER_X, COLS, ENT, TOP_Y, GRAVITY, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
@@ -58,6 +58,37 @@ import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scrip
 // ------------------------------------------------------------ helper
 
 
+
+/**
+ * Banco di prova della fisica: il vecchio primo schema (fino alla 1.27), con pavimento a 23 righe e
+ * varchi allineati. I test di fisica lo caricano direttamente: non dipendono dalla campagna.
+ */
+const BANCO: LevelDef = {
+  name: 'Banco',
+  theme: 4,
+  inner: [
+      '############....############', '............................', '............................',
+      '........a.........a.........',
+      '............................',
+      '....####################....',
+      '............................',
+      '..a.....................a...',
+      '............................',
+      '######................######',
+      '............................',
+      '.............a..............',
+      '............................',
+      '....####################....',
+      '............................', '............................', '............................',
+      '######................######',
+      '............................', '............................', '............................',
+      '....####################....',
+      '............................',
+      '....P.......................',
+      '............................',
+      '############....############',
+    ],
+};
 
 const inp = (p: Partial<Input> = {}): Input => ({ ...NO_INPUT, ...p });
 
@@ -115,9 +146,18 @@ function livello(nome: string): number {
   return i;
 }
 
+/** Partita sul banco di prova, in modalità 'play'. */
+function banco(seed = 1): GameState {
+  const s = playing(0, seed);
+  caricaSchema(s, BANCO);
+  s.mode = 'play';
+  s.player.invuln = 0;
+  return s;
+}
+
 /** Stanza vuota: niente nemici, fisica attiva, nessun cambio livello. */
-function sandbox(idx = livello('Primo tuffo')): GameState {
-  const s = playing(idx);
+function sandbox(idx?: number): GameState {
+  const s = idx === undefined ? banco() : playing(idx);
   s.enemies = [];
   s.mode = 'clear';
   s.modeTimer = 1e9;
@@ -158,7 +198,9 @@ describe('Livelli', () => {
       for (let c = 0; c < COLS; c++) {
         if (lv.grid[ROWS - 1]!.charAt(c) === '.') expect(lv.grid[0]!.charAt(c), `colonna ${c}`).toBe('.');
       }
-      expect(lv.grid[0]).toContain('....');
+      // il soffitto è aperto, salvo negli schemi chiusi sopra e sotto (Primo tuffo, SR-RIVA2)
+      const chiuso = !lv.grid[ROWS - 1]!.slice(2, -2).includes('.');
+      if (!chiuso) expect(lv.grid[0]).toContain('....');
     }
   });
 
@@ -865,7 +907,7 @@ describe('Raggiungibilità', () => {
     const roofed = ledge.slice();
     put(roofed, 21, 17, 22); // tetto 3 righe sopra: fra l'apice del salto e la sporgenza
     const blocked = (grid: string[]): boolean =>
-      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false, waterEvery: 540 })
+      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false, acqua: null, waterEvery: 540 })
         .some((sp) => sp.row === 22 && sp.col === 19);
     expect(blocked(ledge)).toBe(false); // senza tetto ci si arriva con un salto
     expect(blocked(roofed)).toBe(true); // con il tetto la discesa si fermerebbe sul tetto
@@ -1192,9 +1234,10 @@ describe('Salto sulle bolle', () => {
 // ------------------------------------------------------------ schemi disegnati a mano
 
 describe('Schemi', () => {
-  it('SSR-SCH-01: ventisette schemi con nomi distinti e struttura valida', () => {
-    expect(SCHEMI).toHaveLength(27);
-    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(27);
+  it('SSR-SCH-01: ventisei schemi con nomi distinti e struttura valida', () => {
+    // dalla 1.28 la Scala doppia è nella palestra (SR-GYM)
+    expect(SCHEMI).toHaveLength(26);
+    expect(new Set(SCHEMI.map((d) => d.name)).size).toBe(26);
     for (const def of SCHEMI) {
       const lv = parseLevel(def);
       expect(lv.grid).toHaveLength(ROWS);
@@ -1219,7 +1262,9 @@ describe('Schemi', () => {
         for (const [dc, dr] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
           expect(solidAt(lv.grid, sp.col + dc, sp.row + dr), `${def.name} @${sp.col},${sp.row}`).toBe(false);
         }
-        expect(solidAt(lv.grid, sp.col, sp.row + 2) || solidAt(lv.grid, sp.col + 1, sp.row + 2)).toBe(true);
+        // i volanti (api, pipistrelli, Guizzi nell'acqua) non hanno bisogno di appoggio
+        const vola = 'kind' in sp && ENEMY_SPEC[(sp as { kind: EnemyKind }).kind].flies;
+        if (!vola) expect(solidAt(lv.grid, sp.col, sp.row + 2) || solidAt(lv.grid, sp.col + 1, sp.row + 2), `${def.name} @${sp.col},${sp.row}`).toBe(true);
       }
       for (const e of lv.enemies) {
         const d = Math.abs(e.col - lv.player.col) + Math.abs(e.row - lv.player.row) * 2;
@@ -1258,21 +1303,11 @@ describe('Schemi', () => {
     expect(colonnaB(14, 7, 18), 'parete esterna sinistra').toBe(true);
     expect(colonnaB(17, 10, 15), 'secondo giro').toBe(true);
     expect(g[3]!.slice(14, 29)).toMatch(/^#+$/);
-    // la Molla nel giro più basso del guscio non ne esce (pareti di blocchi, nessuna uscita a piedi);
-    // quella nel giro più alto invece può uscire dalla bocca della spirale e cadere sul prato
-    const s = playing(livello('Chiocciola'));
-    const molle = s.enemies.filter((e) => e.kind === 'walker').sort((a, b) => b.y - a.y);
-    expect(molle.length).toBe(2);
-    const bassa = molle[0]!;
-    const y0 = bassa.y;
-    let uscita = false;
-    for (let t = 0; t < 20 * 60; t++) {
-      s.player.invuln = 5;
-      step(s, NO_INPUT);
-      if (s.enemies.includes(bassa) && bassa.asleep === 0 && (bassa.x < 15 * TILE || bassa.x > 28 * TILE - ENT + TILE)) uscita = true;
-    }
-    expect(uscita).toBe(false);
-    if (s.enemies.includes(bassa)) expect(Math.abs(bassa.y - y0)).toBeLessThan(3 * TILE);
+    // dalla 1.28 sei Quadrotti, uno per giro della spirale e uno sul piede (PIAN-11): nel prato
+    // solo Quadrotti, niente Molle
+    expect(lv.enemies.map((e) => e.kind)).toEqual(Array(6).fill('cubo'));
+    const righe = new Set(lv.enemies.map((e) => e.row));
+    expect(righe.size, 'uno per giro, a quote diverse').toBeGreaterThanOrEqual(5);
   });
 
   it('SSR-REACH-04: il modello riconosce una camera senza uscita', () => {
@@ -1983,7 +2018,7 @@ describe('Blocchi', () => {
 
 describe('Acqua', () => {
   it("SSR-WAT-01: ogni tanto una bolla d'acqua entra da un varco del pavimento e sale", () => {
-    const s = playing(livello('Primo tuffo'));
+    const s = banco();
     s.player.invuln = 1e9;
     s.levelTick = WATER_EVERY - 1;
     run(s, 2); // il cronometro avanza a fine tick: la bolla arriva al passaggio successivo
@@ -2171,14 +2206,16 @@ describe('Campagna', () => {
 
   it('SSR-CAMP-02: è ordinata per atto della storia e, dentro l\'atto, per difficoltà crescente', () => {
     const punteggi = CAMPAGNA_ENTRIES.map((e) => e.score);
-    const atto = (i: number): number => CAMPAGNA[i]!.atto ?? SENZA_ATTO;
+    const atto = (i: number): number => rangoAtto(CAMPAGNA[i]!.atto);
     for (let i = 1; i < punteggi.length; i++) {
       const dove = `${CAMPAGNA[i]!.name} dopo ${CAMPAGNA[i - 1]!.name}`;
       expect(atto(i), dove).toBeGreaterThanOrEqual(atto(i - 1));
       if (atto(i) === atto(i - 1)) expect(punteggi[i]!, dove).toBeGreaterThanOrEqual(punteggi[i - 1]!);
     }
-    // i primi tre atti, cinque schemi ciascuno, aprono la campagna
-    expect(CAMPAGNA.slice(0, 16).map((d) => d.atto)).toEqual([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3]);
+    // il prato (5) e l'acqua (5 + 5) aprono la campagna; gli schemi da assegnare vengono prima del
+    // palazzo, dove Mais fa da cucina (SR-PARTI)
+    expect(CAMPAGNA.slice(0, 15).map((d) => d.atto)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3]);
+    expect(CAMPAGNA[CAMPAGNA.length - 1]!.name).toBe('Mais');
     // e la difficoltà misura davvero qualcosa: l'ultimo è ben più duro del primo
     expect(punteggi[punteggi.length - 1]!).toBeGreaterThan(punteggi[0]! * 2);
   });
@@ -2199,26 +2236,53 @@ describe('Campagna', () => {
     expect(difficulty(menoAppigli)).toBeGreaterThan(difficulty(base));
   });
 
-  it("SSR-SETTLE-01: a inizio livello i nemici scendono in posizione e restano inerti", () => {
-    const s = playing(3);
-    const e = s.enemies[0]!;
-    expect(e.asleep).toBeGreaterThan(0);
+  it("SSR-SETTLE-01: nei primi due schemi i nemici scendono in posizione e restano inerti un secondo", () => {
+    const s = playing(1);
+    const e = s.enemies.find((q) => !ENEMY_SPEC[q.kind].flies)!;
+    expect(e.asleep).toBe(T.SETTLE);
     // entrano dall'alto rispetto al punto in cui si fermeranno
-    const spawn = s.level.enemies[0]!;
+    const spawn = s.level.enemies[s.enemies.indexOf(e)]!;
     expect(e.y).toBeLessThan(spawn.row * TILE);
-    // durante la fase non inseguono: niente moto orizzontale
+    // il secondo d'attesa parte dall'arrivo sul ripiano: durante la caduta non cala
+    let t0 = 0;
+    while (!e.grounded && t0 < 200) {
+      step(s, NO_INPUT);
+      t0 += 1;
+    }
+    expect(e.asleep).toBe(T.SETTLE - 1); // il tick dell'arrivo conta già
     const x0 = e.x;
-    run(s, T.SETTLE - 10);
+    run(s, T.SETTLE - 2);
     expect(e.x).toBe(x0);
-    expect(e.grounded || e.kind === 'flier' || e.kind === 'ghost').toBe(true);
-    run(s, 20);
-    expect(s.enemies[0]!.asleep).toBe(0);
+    expect(e.asleep).toBe(1);
+    run(s, 1);
+    expect(e.asleep).toBe(0);
     run(s, 60);
-    expect(s.enemies[0]!.x !== x0 || s.enemies[0]!.vy !== 0).toBe(true);
+    expect(e.x !== x0 || e.vy !== 0).toBe(true);
+  });
+
+  it('SSR-SETTLE-03: dal terzo schema chi cammina parte appena posato, chi vola dopo mezzo secondo', () => {
+    const s = playing(livello('Fiore'));
+    const camm = s.enemies.filter((q) => !ENEMY_SPEC[q.kind].flies);
+    const volo = s.enemies.filter((q) => ENEMY_SPEC[q.kind].flies);
+    expect(camm.length).toBeGreaterThan(0);
+    expect(volo.length).toBeGreaterThan(0);
+    s.player.invuln = 1e9;
+    for (let t0 = 0; t0 < 40; t0++) {
+      step(s, NO_INPUT);
+      for (const e of camm) if (e.grounded) expect(e.asleep, 'posato: già in moto').toBe(0);
+    }
+    for (const e of camm) expect(e.asleep).toBe(0);
+    for (const e of volo) expect(e.asleep).toBe(0);
+    // già dal terzo schema, la Chiocciola
+    const c = playing(2);
+    expect(c.enemies.every((e) => e.sveglia === true && e.asleep === 1)).toBe(true);
+    const v = playing(livello('Fiore'));
+    run(v, T.SETTLE_VOLO - 1);
+    for (const e of v.enemies.filter((q) => ENEMY_SPEC[q.kind].flies)) expect(e.asleep).toBe(1);
   });
 
   it('SSR-SETTLE-02: durante la fase non feriscono, ma si possono già imbottigliare', () => {
-    const s = playing(3);
+    const s = playing(1);
     const e = s.enemies[0]!;
     e.x = s.player.x;
     e.y = s.player.y;
@@ -2240,7 +2304,7 @@ describe('Campagna', () => {
 // ------------------------------------------------------------ selettore di livello (debug)
 
 describe('Selettore di livello', () => {
-  it('SSR-SEL-01: si apre solo con i comandi attivi e parte dal livello in corso', () => {
+  it('SSR-SEL-01: si apre solo con i comandi attivi, sulla parte e sullo schema in corso', () => {
     const s = playing();
     devToggleSelect(s);
     expect(s.dev.select).toBe(false);
@@ -2248,7 +2312,10 @@ describe('Selettore di livello', () => {
     devGoToLevel(s, 3);
     devToggleSelect(s);
     expect(s.dev.select).toBe(true);
-    expect(s.dev.cursor).toBe(3);
+    // Fiore è il quarto schema del prato: parte 0, voce 4 (la voce 0 torna alle parti)
+    expect(s.dev.parte).toBe(0);
+    expect(s.dev.cursor).toBe(4);
+    expect(selectLabel(s, s.dev.cursor)).toBe(`4 ${CAMPAGNA[3]!.name}`);
   });
 
   it('SSR-SEL-02: col selettore aperto il gioco resta fermo', () => {
@@ -2261,30 +2328,41 @@ describe('Selettore di livello', () => {
     expect(snap()).toBe(before);
   });
 
-  it('SSR-SEL-03: < > scorrono in tondo e BOLLA carica lo schema scelto', () => {
+  it('SSR-SEL-03: prima la parte, poi lo schema; BOLLA conferma, la prima voce torna alle parti', () => {
     const s = createGame(9);
     startGame(s, 'classic');
     devEnable(s, true);
     devToggleSelect(s);
-    expect(selectCount(s)).toBe(CAMPAGNA.length);
+    expect(s.dev.parte).toBe(0); // si apre sul prato, dove si è
+    expect(s.dev.cursor).toBe(1); // su Omaggio
+    devMoveCursor(s, -1);
+    devConfirmSelect(s); // voce 0: torna alle parti
+    expect(s.dev.parte).toBeNull();
+    expect(selectTitle(s)).toBe('SCEGLI LA PARTE');
+    expect(selectCount(s)).toBe(PARTI_CAMPAGNA.length + 1); // le parti e la palestra
     const tap = (i: Input): void => {
       step(s, i);
       step(s, NO_INPUT); // rilascio: serve un nuovo fronte di pressione
     };
-    tap(inp({ right: true }));
-    tap(inp({ left: true }));
-    tap(inp({ left: true }));
-    expect(s.dev.cursor).toBe(CAMPAGNA.length - 1); // scorre in tondo
+    tap(inp({ right: true })); // acqua
+    expect(selectLabel(s, s.dev.cursor)).toBe('ACQUA (10)');
+    tap(inp({ fire: true }));
+    expect(s.dev.parte).toBe(1);
+    expect(s.dev.cursor).toBe(1);
+    expect(selectTitle(s)).toBe('ACQUA: SCEGLI LO SCHEMA');
+    tap(inp({ left: true })); // < PARTI
+    tap(inp({ left: true })); // in tondo: l'ultimo schema dell'acqua
+    const acqua = PARTI_CAMPAGNA[1]!.indici;
+    expect(s.dev.cursor).toBe(acqua.length);
     step(s, inp({ fire: true }));
     expect(s.dev.select).toBe(false);
-    expect(s.levelIndex).toBe(CAMPAGNA.length - 1);
-    expect(s.level.name).toBe(CAMPAGNA[CAMPAGNA.length - 1]!.name);
+    expect(s.levelIndex).toBe(acqua[acqua.length - 1]);
     expect(s.dev.used).toBe(true);
   });
 
   it('SSR-SEL-04: SALTO e SCUDO saltano di quattro voci', () => {
     const s = createGame(9);
-    startGame(s, 'classic');
+    startGame(s, 'random');
     devEnable(s, true);
     devToggleSelect(s);
     step(s, inp({ shield: true }));
@@ -2293,16 +2371,27 @@ describe('Selettore di livello', () => {
     expect(s.dev.cursor).toBe(0);
   });
 
-  it('SSR-SEL-05: le etichette descrivono le voci di ogni variante', () => {
+  it('SSR-SEL-05: le etichette descrivono le voci di ogni variante; la palestra è l\'ultima parte', () => {
     const s = createGame(9);
     startGame(s, 'classic');
-    expect(selectLabel(s, 0)).toBe(CAMPAGNA[0]!.name);
-    startGame(s, 'classic');
-    expect(selectCount(s)).toBe(CAMPAGNA.length);
-    expect(selectLabel(s, 1)).toBe(CAMPAGNA[1]!.name);
+    devEnable(s, true);
+    devToggleSelect(s);
+    devMoveCursor(s, -1);
+    devConfirmSelect(s);
+    expect(PARTI_CAMPAGNA.map((p) => selectLabel(s, PARTI_CAMPAGNA.indexOf(p)))).toEqual(
+      PARTI_CAMPAGNA.map((p) => `${p.nome} (${p.indici.length})`));
+    expect(selectLabel(s, PARTI_CAMPAGNA.length)).toBe(`PALESTRA (${PALESTRE.length})`);
+    // la palestra: dentro, Palestra e Scala doppia; si caricano senza toccare la campagna
+    devMoveCursor(s, PARTI_CAMPAGNA.length);
+    devConfirmSelect(s);
+    expect(selectLabel(s, 2)).toBe('Scala doppia');
+    devMoveCursor(s, 1);
+    devConfirmSelect(s);
+    expect(s.level.name).toBe('Scala doppia');
+    expect(s.level.palestra).toBe(true);
     startGame(s, 'random');
     expect(selectCount(s)).toBe(24);
-    expect(selectLabel(s, 5)).toBe('SCHEMA 6');
+    expect(selectLabel(s, 5)).toBe('6 SCHEMA 6');
   });
 });
 
@@ -3843,7 +3932,7 @@ describe('Quadrotto', () => {
     for (const e of s.enemies) expect(e.y).toBe(TOP_Y);
     s.mode = 'play';
     s.player.invuln = 1e9;
-    run(s, 100);
+    run(s, 60);
     const alto = Math.min(...s.enemies.map(appoggio));
     for (const e of s.enemies) expect(appoggio(e)).toBe(alto);
     expect(s.enemies.every((e) => e.asleep > 0)).toBe(true); // ancora inerti...
@@ -3856,7 +3945,7 @@ describe('Quadrotto', () => {
     step(t, NO_INPUT);
     expect(t.bubbles.some((b) => b.trapped?.kind === 'cubo')).toBe(true);
     // negli schemi normali si scende di tre righe soltanto
-    const n = playing(livello('Primo tuffo'));
+    const n = playing(livello('Chiocciola'));
     expect(n.level.dallAlto).toBe(false);
   });
 
@@ -4062,7 +4151,9 @@ describe('Erba', () => {
   const pieno = (g: readonly string[], c: number, r: number): boolean => ['#', 'B'].includes(g[r]?.charAt(c) ?? '');
 
   it('SSR-ERBA-01: i primi sei schemi (atto del prato) sono a tema erba; i fili crescono solo sulle superfici calpestabili', () => {
-    for (const def of CAMPAGNA.slice(0, 6)) expect([def.atto, def.theme], def.name).toEqual([1, 4]);
+    // il prato ha cinque schemi (SR-PARTI): erba, il Fiore (tema proprio) e la riva con l'acqua vera
+    expect(CAMPAGNA.slice(0, 5).map((d) => [d.name, d.atto, d.theme])).toEqual([
+      ['Omaggio', 1, 4], ['Scaffali', 1, 4], ['Chiocciola', 1, 4], ['Fiore', 1, 8], ['Primo tuffo', 1, 9]]);
     // Scaffali: i bordini sono alti due caselle, e su quella di sotto l'erba non cresce
     const lv = parseLevel(CAMPAGNA.find((d) => d.name === 'Scaffali')!);
     const fili = grassBlades(lv.grid, 0, []);
@@ -4793,3 +4884,369 @@ describe('Packaging single-file', () => {
   });
 });
 
+
+// ------------------------------------------------------------ novità 1.28
+
+/** Il corpo 16x16 (con 2 px di margine) tocca un tassello pieno, come lo vedono i mostri? */
+function nelMuro(s: GameState, e: { x: number; y: number }): boolean {
+  const g = gridMostri(s.level.grid);
+  const c0 = Math.floor((e.x + 2 * SUB) / TILE);
+  const c1 = Math.floor((e.x + ENT - 2 * SUB - 1) / TILE);
+  const r0 = Math.floor((e.y + 2 * SUB) / TILE);
+  const r1 = Math.floor((e.y + ENT - 2 * SUB - 1) / TILE);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (solidAt(g, c, r)) return true;
+  return false;
+}
+
+/** Primo tuffo senza mostri, in una partita che non finisce. */
+function riva(): GameState {
+  const s = playing(livello('Primo tuffo'));
+  s.enemies = [];
+  s.mode = 'clear';
+  s.modeTimer = 1e9;
+  return s;
+}
+
+function nemico(s: GameState, kind: EnemyKind, x: number, y: number): Enemy {
+  const e: Enemy = {
+    id: s.nextId++, kind, x, y, vx: 0, vy: 0, grounded: false, facing: 1, angry: false, timer: 0,
+    phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 0,
+  };
+  s.enemies.push(e);
+  return e;
+}
+
+describe('Acqua vera (SR-ACQUA)', () => {
+  it('SSR-ACQUA-01: dentro l\'acqua la rana salta più basso; il modello di raggiungibilità ne tiene conto', () => {
+    const s = riva();
+    const pelo = s.level.acqua! * TILE;
+    s.player.x = 5 * TILE;
+    s.player.y = 23 * TILE;
+    run(s, 10);
+    expect(s.player.grounded).toBe(true);
+    expect(inAcqua(s.level, s.player)).toBe(true);
+    const y0 = s.player.y;
+    let minAcqua = y0;
+    step(s, inp({ jump: true }));
+    for (let t0 = 0; t0 < 60; t0++) {
+      step(s, NO_INPUT);
+      minAcqua = Math.min(minAcqua, s.player.y);
+    }
+    const b = sandbox();
+    const y1 = b.player.y;
+    let minAsciutto = y1;
+    step(b, inp({ jump: true }));
+    for (let t0 = 0; t0 < 60; t0++) {
+      step(b, NO_INPUT);
+      minAsciutto = Math.min(minAsciutto, b.player.y);
+    }
+    expect(y0 - minAcqua).toBeLessThan(y1 - minAsciutto);
+    expect(y0 - minAcqua).toBeGreaterThan(JUMP_ROWS_ACQUA * TILE);
+    expect(y0 - minAcqua).toBeLessThan((JUMP_ROWS_ACQUA + 1) * TILE);
+    expect(JUMP_ROWS_ACQUA).toBeLessThan(JUMP_ROWS);
+    expect(pelo).toBeGreaterThan(0);
+    // la portata del salto dall'acqua è più corta anche di lato
+    for (let dr = 0; dr <= JUMP_ROWS_ACQUA; dr++) expect(jumpReach(dr, true)).toBeLessThanOrEqual(jumpReach(dr));
+    expect(jumpReach(JUMP_ROWS_ACQUA + 1, true)).toBe(-1);
+  });
+
+  it('SSR-ACQUA-02: nell\'acqua i mostri di terra vanno a metà velocità; i volanti e il Guizzo no', () => {
+    const s = riva();
+    const dentro = nemico(s, 'cubo', 5 * TILE, 23 * TILE);
+    const fuori = nemico(s, 'cubo', 5 * TILE, 2 * TILE);
+    s.mode = 'play';
+    s.player.invuln = 1e9;
+    run(s, 6);
+    const passo = (e: Enemy): number => {
+      const x0 = e.x;
+      step(s, NO_INPUT);
+      return Math.abs(e.x - x0);
+    };
+    expect(inAcqua(s.level, dentro)).toBe(true);
+    expect(passo(dentro)).toBe(ENEMY_SPEC.cubo.speed >> 1);
+    expect(inAcqua(s.level, fuori)).toBe(false);
+    expect(passo(fuori)).toBe(ENEMY_SPEC.cubo.speed);
+    // il Guizzo nuota a velocità piena
+    s.enemies = [];
+    const g = nemico(s, 'guizzo', 12 * TILE, 23 * TILE);
+    g.timer = 999;
+    g.quota = g.y;
+    expect(passo(g)).toBe(ENEMY_SPEC.guizzo.speed);
+  });
+
+  it('SSR-ACQUA-03: si imbolla solo fuori dall\'acqua; la bolla nell\'acqua sale e resta a galla sul pelo', () => {
+    const s = riva();
+    const pelo = s.level.acqua! * TILE;
+    const e = nemico(s, 'cubo', 5 * TILE, 23 * TILE);
+    e.timer = 999;
+    s.bubbles.push({ id: s.nextId++, x: e.x, y: e.y, vx: 0, phase: 'shot', age: 0, trapped: null, squash: 0 });
+    step(s, NO_INPUT);
+    expect(s.bubbles[0]!.trapped).toBeNull();
+    expect(s.enemies).toContain(e);
+    s.enemies = [];
+    run(s, 300);
+    const b = s.bubbles[0]!;
+    expect(b.y).toBe(pelo - ENT / 2); // a galla, mezza fuori
+    run(s, 100);
+    expect(b.y).toBe(pelo - ENT / 2); // e non va al soffitto
+    // basta che uno dei due sia nell'acqua: mostro appena sopra il pelo e bolla appena sotto, o il
+    // contrario, e non si cattura
+    s.bubbles = [];
+    s.enemies = [];
+    const sopra = nemico(s, 'cubo', 14 * TILE, pelo - ENT / 2 - SUB);
+    sopra.timer = 999;
+    s.bubbles.push({ id: s.nextId++, x: sopra.x, y: pelo - ENT / 2 + 2 * SUB, vx: 0, phase: 'shot', age: 0, trapped: null, squash: 0 });
+    expect(inAcqua(s.level, sopra)).toBe(false);
+    expect(inAcqua(s.level, s.bubbles[0]!)).toBe(true);
+    step(s, NO_INPUT);
+    expect(s.bubbles[0]!.trapped).toBeNull();
+    s.bubbles = [];
+    s.enemies = [];
+    const sotto = nemico(s, 'cubo', 14 * TILE, pelo - ENT / 2 + 2 * SUB);
+    sotto.timer = 999;
+    sotto.grounded = true;
+    s.bubbles.push({ id: s.nextId++, x: sotto.x, y: pelo - ENT / 2 - SUB, vx: 0, phase: 'shot', age: 0, trapped: null, squash: 0 });
+    expect(inAcqua(s.level, sotto)).toBe(true);
+    expect(inAcqua(s.level, s.bubbles[0]!)).toBe(false);
+    step(s, NO_INPUT);
+    expect(s.bubbles[0]!.trapped).toBeNull();
+    s.bubbles = [];
+    s.enemies = [];
+    // fuori dall'acqua la bolla cattura come sempre
+    const f = nemico(s, 'cubo', 5 * TILE, 2 * TILE);
+    s.bubbles.push({ id: s.nextId++, x: f.x, y: f.y, vx: 0, phase: 'shot', age: 0, trapped: null, squash: 0 });
+    step(s, NO_INPUT);
+    expect(s.bubbles.some((q) => q.trapped?.kind === 'cubo')).toBe(true);
+  });
+
+  it('SSR-ACQUA-04: il parser rifiuta un pelo fuori quota; l\'acqua pesa nella difficoltà', () => {
+    expect(() => parseLevel({ ...BANCO, acqua: 2 })).toThrow(LevelError);
+    expect(() => parseLevel({ ...BANCO, acqua: ROWS - 1 })).toThrow(LevelError);
+    expect(parseLevel({ ...BANCO, acqua: 20 }).acqua).toBe(20);
+    expect(parseLevel(BANCO).acqua).toBeNull();
+    expect(difficultyOf({ ...BANCO, acqua: 20 }) - difficultyOf(BANCO)).toBeCloseTo(ACQUA_DIFFICULTY);
+    // il modello di raggiungibilità: un ripiano 5 righe sopra il pavimento si raggiunge all'asciutto,
+    // non dall'acqua
+    const E = '............................';
+    const prova: LevelDef = {
+      name: 'prova', theme: 0,
+      inner: ['#'.repeat(28), ...Array<string>(19).fill(E), '##########..........########', E, E, 'P' + E.slice(1), E, '#'.repeat(28)],
+    };
+    expect(unreachable(parseLevel(prova))).toEqual([]);
+    expect(unreachable(parseLevel({ ...prova, acqua: 22 })).length).toBeGreaterThan(0);
+  });
+});
+
+describe('Mostri nuovi (SR-GUIZZO, SR-PIPI, SR-VOLO)', () => {
+  it('SSR-GUIZZO-01: nuota nell\'acqua senza gravità, guizza fuori e ricade', () => {
+    const s = riva();
+    const pelo = s.level.acqua! * TILE;
+    const g = nemico(s, 'guizzo', 6 * TILE, 23 * TILE);
+    g.timer = 120;
+    s.mode = 'play';
+    s.player.invuln = 1e9;
+    let fuori = false;
+    let rientrato = false;
+    for (let t0 = 0; t0 < 600; t0++) {
+      step(s, NO_INPUT);
+      if (!s.enemies.includes(g)) break;
+      // nuotando non entra nei tasselli (in aria, come tutti, passa i ripiani da sotto)
+      if (inAcqua(s.level, g) && g.vy === 0) expect(nelMuro(s, g), `tick ${t0}`).toBe(false);
+      if (g.y + ENT < pelo) fuori = true;
+      if (fuori && inAcqua(s.level, g)) rientrato = true;
+      if (inAcqua(s.level, g) && g.vy === 0) expect(g.y).toBeGreaterThanOrEqual(pelo - ENT / 2);
+    }
+    expect(fuori, 'è saltato fuori dall\'acqua').toBe(true);
+    expect(rientrato, 'è ricaduto in acqua').toBe(true);
+  });
+
+  it('SSR-GUIZZO-02: nell\'acqua non si cattura; fuori, mentre guizza, sì', () => {
+    const s = riva();
+    const g = nemico(s, 'guizzo', 6 * TILE, 23 * TILE);
+    g.timer = 999;
+    s.bubbles.push({ id: s.nextId++, x: g.x, y: g.y, vx: 0, phase: 'shot', age: 0, trapped: null, squash: 0 });
+    step(s, NO_INPUT);
+    expect(s.enemies).toContain(g);
+    s.bubbles = [];
+    g.y = 10 * TILE;
+    g.vy = -20;
+    s.bubbles.push({ id: s.nextId++, x: g.x, y: g.y, vx: 0, phase: 'shot', age: 0, trapped: null, squash: 0 });
+    step(s, NO_INPUT);
+    expect(s.bubbles.some((q) => q.trapped?.kind === 'guizzo')).toBe(true);
+  });
+
+  it('SSR-PIPI-01: il pipistrello vola piatto e lento, poi impazzisce in diagonale; non entra nei tasselli', () => {
+    const s = playing(livello('Mais'));
+    svuotaTutto(s);
+    const p = nemico(s, 'pipistrello', 10 * TILE, 10 * TILE);
+    p.timer = T.PIPI_CALMO;
+    s.player.invuln = 1e9;
+    for (let t0 = 0; t0 < T.PIPI_CALMO - 1; t0++) {
+      const x0 = p.x;
+      step(s, NO_INPUT);
+      expect(p.vy).toBe(0);
+      expect(Math.abs(p.x - x0)).toBeLessThanOrEqual(Math.max(4, ENEMY_SPEC.pipistrello.speed >> 2) + 1);
+    }
+    run(s, 2);
+    expect(p.vy).not.toBe(0);
+    const ys = new Set<number>();
+    for (let t0 = 0; t0 < 900; t0++) {
+      step(s, NO_INPUT);
+      expect(nelMuro(s, p), `tick ${t0}`).toBe(false);
+      ys.add(p.y);
+    }
+    expect(ys.size).toBeGreaterThan(20); // si muove anche in verticale
+    // a fine calma parte verso la rana: se la rana è sopra, sale
+    const q = nemico(s, 'pipistrello', 10 * TILE, 10 * TILE);
+    q.timer = 3;
+    s.player.y = 3 * TILE;
+    s.player.dead = 0;
+    s.enemies = [q];
+    run(s, 3);
+    expect(q.vy).toBeLessThan(0);
+  });
+
+  it('SSR-VOLO-01: lo Svolazzo vola in diagonale ma non attraversa ripiani né blocchi', () => {
+    for (const nome of ['Fiore', 'Pozzo']) {
+      const s = playing(livello(nome));
+      sveglia(s);
+      s.player.invuln = 1e9;
+      const volanti = s.enemies.filter((e) => e.kind === 'flier');
+      expect(volanti.length, nome).toBeGreaterThan(0);
+      const pos = new Set<string>();
+      for (let t0 = 0; t0 < 1200; t0++) {
+        s.player.invuln = 5;
+        step(s, NO_INPUT);
+        for (const e of volanti) {
+          if (!s.enemies.includes(e)) continue;
+          expect(nelMuro(s, e), `${nome} tick ${t0}`).toBe(false);
+          pos.add(`${e.x},${e.y}`);
+        }
+      }
+      expect(pos.size, nome).toBeGreaterThan(100);
+    }
+  });
+});
+
+describe('Raccolto a fine schema (SR-RACCOLTO)', () => {
+  it('SSR-RACCOLTO-01: decine e centinaia uguali, oppure ogni quinto schema', () => {
+    expect(decineCentinaia(32110)).toBe(true);
+    expect(decineCentinaia(106770)).toBe(true);
+    expect(decineCentinaia(32120)).toBe(false);
+    expect(decineCentinaia(990)).toBe(true);
+    const s = playing(4);
+    expect(raccoltoAttivo(s)).toBe('quinto');
+    const t = playing(1);
+    t.score = 32120;
+    expect(raccoltoAttivo(t)).toBeNull();
+    t.score = 32110;
+    expect(raccoltoAttivo(t)).toBe('punti');
+  });
+
+  it('SSR-RACCOLTO-02: con la regola attiva ogni bolla rimasta diventa una pannocchia, con più tempo per prenderle', () => {
+    const s = playing(1);
+    s.score = 32110;
+    svuotaTutto(s);
+    for (let i = 0; i < 4; i++) bubble(s, (6 + i * 3) * TILE, 4 * TILE);
+    s.player.invuln = 1e9;
+    step(s, NO_INPUT);
+    expect(s.mode).toBe('clear');
+    expect(s.modeTimer).toBe(T.CLEAR_RACCOLTO);
+    expect(s.bubbles).toEqual([]);
+    expect(s.items.filter((it) => it.kind === 'pannocchia')).toHaveLength(4);
+    expect(s.items.every((it) => it.value === PANNOCCHIA_VALUE)).toBe(true);
+    expect(s.popups.map((p) => p.text)).toEqual(expect.arrayContaining(['RACCOLTO!', 'DECINE = CENTINAIA']));
+    // senza la regola le bolle restano bolle
+    const t = playing(1);
+    t.score = 32120;
+    svuotaTutto(t);
+    bubble(t, 6 * TILE, 4 * TILE);
+    step(t, NO_INPUT);
+    expect(t.mode).toBe('clear');
+    expect(t.modeTimer).toBe(T.CLEAR);
+    expect(t.items).toEqual([]);
+    expect(t.bubbles).toHaveLength(1);
+  });
+});
+
+describe('Prato e parti della discesa (SR-PARTI, SR-FIORE, SR-RIVA2)', () => {
+  it('SSR-PARTI-01: la campagna va per parti; gli schemi da assegnare precedono il palazzo', () => {
+    expect([1, 2, 3, 4, 5, 6, undefined].map(parteDi)).toEqual(['PRATO', 'ACQUA', 'ACQUA', 'CAVA', 'PALAZZO', 'BASE', DA_ASSEGNARE]);
+    expect(rangoAtto(undefined)).toBeGreaterThan(rangoAtto(4));
+    expect(rangoAtto(undefined)).toBeLessThan(rangoAtto(5));
+    expect(PARTI_CAMPAGNA.map((p) => p.nome)).toEqual(['PRATO', 'ACQUA', DA_ASSEGNARE, 'PALAZZO']);
+    expect(PARTI_CAMPAGNA[0]!.indici).toHaveLength(5);
+    expect(PARTI_CAMPAGNA[1]!.indici).toHaveLength(10);
+    expect(PARTI_CAMPAGNA[3]!.indici.map((i) => CAMPAGNA[i]!.name)).toEqual(['Mais']);
+    // ogni schema in una sola parte, in ordine
+    expect(PARTI_CAMPAGNA.flatMap((p) => p.indici)).toEqual(CAMPAGNA.map((_, i) => i));
+  });
+
+  it('SSR-PRATO-01: nel prato solo Quadrotti, salvo le api del Fiore; la Molla debutta nella Torre', () => {
+    for (const def of CAMPAGNA.filter((d) => d.atto === 1)) {
+      const tipi = new Set(parseLevel(def).enemies.map((e) => e.kind));
+      if (def.name === 'Fiore') expect([...tipi].sort()).toEqual(['cubo', 'flier']);
+      else if (def.name === 'Primo tuffo') expect([...tipi].sort()).toEqual(['cubo', 'guizzo']);
+      else expect([...tipi]).toEqual(['cubo']);
+    }
+    const primaMolla = CAMPAGNA.find((d) => parseLevel(d).enemies.some((e) => e.kind === 'walker'));
+    expect(primaMolla?.name).toBe('Torre');
+    expect(CAMPAGNA.some((d) => d.name === 'Scala doppia')).toBe(false);
+  });
+
+  it('SSR-FIORE-01: un grande fiore di petali corti a tante altezze, con lo stelo di blocchi; lo Svolazzo veste da ape', () => {
+    const def = CAMPAGNA.find((d) => d.name === 'Fiore')!;
+    const lv = parseLevel(def);
+    const petali = new Set<number>();
+    lv.grid.forEach((r, i) => {
+      if (i > 0 && i < ROWS - 1 && /[^#]###[^#]|[^#]####[^#]/.test(r.slice(2, -2).padStart(29, '.').padEnd(30, '.'))) petali.add(i);
+    });
+    expect(petali.size).toBeGreaterThanOrEqual(5);
+    const stelo = lv.grid.slice(13, 21).every((r) => r[15] === 'B' && r[16] === 'B');
+    expect(stelo).toBe(true);
+    const tipi = lv.enemies.map((e) => e.kind);
+    expect(tipi.filter((k) => k === 'flier')).toHaveLength(2);
+    expect(tipi.filter((k) => k === 'cubo').length).toBeGreaterThanOrEqual(6);
+    expect(unreachable(lv)).toEqual([]);
+    expect(pockets(lv).trapped).toEqual([]);
+    expect(spriteOf('flier', def.theme)).toEqual(['ape', 'ape2']);
+    expect(spriteOf('flier', 4)).toEqual(['flier', 'flier2']);
+  });
+
+  it('SSR-RIVA2-01: Primo tuffo chiude il prato: la rana parte in alto, acqua vera sul fondo con ninfee e Guizzi', () => {
+    const prato = CAMPAGNA.filter((d) => d.atto === 1);
+    const def = prato[prato.length - 1]!;
+    expect(def.name).toBe('Primo tuffo');
+    const lv = parseLevel(def);
+    expect(lv.acqua).not.toBeNull();
+    expect(lv.player.row).toBeLessThanOrEqual(4);
+    expect(lv.grid[0]).toBe('#'.repeat(COLS));
+    expect(lv.grid[ROWS - 1]).toBe('#'.repeat(COLS));
+    expect(lv.waterEvery).toBe(0);
+    // le ninfee stanno sul pelo dell'acqua
+    expect(lv.grid[lv.acqua!]!.slice(2, -2)).toMatch(/#/);
+    const guizzi = lv.enemies.filter((e) => e.kind === 'guizzo');
+    expect(guizzi).toHaveLength(2);
+    for (const gz of guizzi) expect(gz.row + 1).toBeGreaterThan(lv.acqua!);
+    expect(unreachable(lv)).toEqual([]);
+    expect(pockets(lv).trapped).toEqual([]);
+  });
+
+  it('SSR-GYM-03: la Scala doppia è uno schema della palestra', () => {
+    expect(PALESTRE.map((d) => d.name)).toEqual(['Palestra', 'Scala doppia']);
+    expect(SCALA_DOPPIA.palestra).toBe(true);
+    const s = playing();
+    devEnable(s, true);
+    devGoToGym(s, 1);
+    expect(s.level.name).toBe('Scala doppia');
+    expect(s.level.palestra).toBe(true);
+    devRestart(s);
+    expect(s.level.name).toBe('Scala doppia');
+  });
+
+  it('SSR-MAIS-01: Mais è la cucina del palazzo, con i pipistrelli fra le lettere', () => {
+    const def = CAMPAGNA.find((d) => d.name === 'Mais')!;
+    expect(parteDi(def.atto)).toBe('PALAZZO');
+    expect(parseLevel(def).enemies.filter((e) => e.kind === 'pipistrello')).toHaveLength(2);
+  });
+});

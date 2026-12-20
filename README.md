@@ -18,10 +18,10 @@ e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del 
 meccaniche, non i contenuti.
 
 Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, poi falle scoppiare (anche a
-catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **33 schemi** disegnati a
-mano — i primi sedici raccontano una discesa in tre atti, dal prato alla riva fino agli scogli sott'acqua;
-poi alcuni a più stanze collegate da porte, alcuni al buio — otto tipi di
-nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
+catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **32 schemi** disegnati a
+mano lungo una discesa — il prato, la riva e lo stagno, gli scogli sott'acqua, e più giù, verso il palazzo
+sotterraneo dei mostri; alcuni a più stanze collegate da porte, alcuni al buio, uno con l'acqua vera — dieci
+tipi di nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
 comoda. In più una modalità **CASUALE** con schemi infiniti, alcuni a forma di lettera dell'alfabeto, una
 seconda grafica a caratteri ispirata a Matrix e, su PC, la **cooperativa a due giocatori** sulla stessa
 tastiera. Tutte le scritte usano un font a pixel in stile anni '80, disegnato apposta per il gioco.
@@ -124,9 +124,18 @@ Le cariche rimaste sono i pallini nell'HUD: azzurri se normale, dorati se potenz
 - Ogni bolla rotta e ogni rimbalzo su una bolla valgono 10 punti in più.
 ### Fase d'ingresso
 
-All'inizio di ogni schema i nemici **entrano dall'alto, si posano e restano fermi per due secondi e
-mezzo**: non inseguono e non fanno male, ma si possono già imbottigliare. È la finestra per studiare lo
-schema, piazzarsi e aprire con una cattura — come nell'originale.
+All'inizio di ogni schema i nemici **entrano dall'alto e si posano**: finché sono fermi non inseguono e
+non fanno male, ma si possono già imbottigliare. Nei primi due schemi restano fermi **un secondo** dopo
+essere arrivati, e chi è svelto può approfittarne; dal terzo partono appena posati (chi vola dopo mezzo
+secondo).
+
+### Raccolto
+
+Come nell'originale, quando muore l'ultimo mostro le bolle rimaste possono diventare **pannocchie** da
+500 punti l'una, da raccogliere prima che lo schema finisca. Succede **ogni cinque schemi**, oppure quando
+il tuo punteggio ha **la cifra delle decine uguale a quella delle centinaia** (per esempio 32.110): ogni
+bolla rotta vale 10 punti, quindi puoi allinearlo sparando bolle contro un muro prima di finire l'ultimo
+mostro. Due scritte a schermo dicono quale delle due regole è scattata.
 
 ### Schemi a più stanze
 
@@ -175,22 +184,36 @@ schema può farla **scendere da aperture nel soffitto** e farla arrivare solo do
 **fiotto** che scorre sui ripiani e cade a cascata dai bordi: travolge i nemici, che lasciano un
 **diamante**, e trascina anche te. Per liberarti dalla corrente basta **saltare**.
 
+### Acqua vera
+
+In alcuni schemi il fondo è **acqua vera**. Dentro si salta più basso e i mostri di terra si invischiano e
+vanno piano. Si imbolla solo **fuori dall'acqua**: una bolla sparata nell'acqua non cattura niente, sale e
+resta a galla sul pelo. Ingombra, ma se scatta il raccolto anche quelle diventano pannocchie. Le bolle a
+galla sono anche un trampolino per uscire.
+
 Attenzione al tempo: più il livello dura, più i nemici diventano veloci (fino a +50%) e più spesso
 tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
 
-### Atti della storia
+### La discesa
 
-I primi sedici schemi sono una discesa verso l'acqua: sei nel prato, cinque nell'acqua, cinque fra gli scogli. Dentro un atto gli schemi vanno
-dal più facile al più duro; gli atti vengono prima della difficoltà.
+La campagna è una discesa in parti: **il prato**, **l'acqua** (riva e stagno, poi gli scogli), **la cava**
+scavata nella roccia che si rivela la tana dei mostri, **il palazzo sotterraneo** con le sue stanze
+decorate e, in fondo, **la base del mostro finale**. Saranno circa trenta schemi (5, 6, 6, 9, 4); oggi sono
+pronti il prato e l'acqua, e gli schemi non ancora assegnati vengono prima del palazzo, dove **Mais** fa da
+cucina. Dentro una parte gli schemi vanno dal più facile al più duro.
 
 - **Atto 1, il prato.** Ripiani d'erba con fili che ondeggiano e si piegano al passaggio. Si apre con
   **Omaggio**, tre ripiani chiusi su cui entrano dall'alto tre **Quadrotti**, e con **Scaffali**, aperto da
   una sola buca al centro del pavimento e del soffitto. Poi la **Chiocciola**: un guscio a spirale di
-  blocchi e ripiani in cui si entra saltando da sotto, un giro alla volta, con il piede, la testa e le antenne.
+  blocchi e ripiani in cui si entra saltando da sotto, un giro alla volta, con un Quadrotto per giro. Poi il
+  **Fiore**, un unico grande fiore coi petali come trampolini e due api che ronzano fra i petali. Chiude
+  **Primo tuffo**, la riva dello stagno: si parte dal trampolino in alto e si scende verso l'acqua vera,
+  con le ninfee sul pelo e due Guizzi che saltano fuori. Nel prato ci sono solo Quadrotti, salvo le api e
+  i Guizzi.
 - **Atto 2, l'acqua.** **Scale della riva** scende dall'erba al muschio fino alla pietra bagnata, senza
   bolle d'acqua; dal secondo schema le bolle d'acqua arrivano il doppio delle volte, e dai ripiani
   bagnati cadono gocce. I mostri cambiano veste (il Saltarello diventa un pesce, lo Svolazzo una
-  libellula), non comportamento. Chiude **Torri di sapone**: tre vasche di pesciolini, che escono solo
+  libellula), non comportamento. Nella **Torre** debutta la Molla. Chiude **Torri di sapone**: tre vasche di pesciolini, che escono solo
   se stai quasi sopra di loro, e il debutto dello Spruzzo.
 - **Atto 3, gli scogli.** Sott'acqua, fra ammassi di roccia con poche alghe e bollicine che salgono: i
   mostri cadono lungo gli scogli e si raggiungono a fatica. Debuttano il **Gommolo** e il **Chicco**.
@@ -204,7 +227,9 @@ dal più facile al più duro; gli atti vengono prima della difficoltà.
 |---|---|---|
 | Quadrotto | entra cadendo dall'alto, gira tutto lo schema scendendo e risale saltando; a caso scavalca i bordini, al bordo aperto di solito si gira. Ti insegue un po': ogni tanto si volta verso di te e sale o scende per raggiungerti. Il più mansueto | 500 |
 | Molla | giocattolo a carica che cammina e ogni tanto salta | 500 |
-| Svolazzo | vola in diagonale rimbalzando sui bordi | 700 |
+| Svolazzo | vola in diagonale rimbalzando su muri, ripiani e blocchi, senza attraversarli; nel Fiore è un'ape | 700 |
+| Guizzo | pesce dell'acqua vera: nuota avanti e indietro senza gravità e ogni tanto salta fuori verso di te; nell'acqua non si cattura, bisogna prenderlo mentre guizza | 1000 |
+| Pipistrello | come la balena dell'originale: vola calmo e piatto, poi impazzisce e corre in diagonale rimbalzando ovunque, e si incastra nelle sagome | 1200 |
 | Saltarello | salta verso di te a intervalli | 1000 |
 | Spruzzo | si ferma e sputa un seme quando sei allineato davanti a lui; una bolla ferma il seme | 800 |
 | Gommolo | palla di gomma che rimbalza senza sosta e ti punta | 1200 |
@@ -213,16 +238,17 @@ dal più facile al più duro; gli atti vengono prima della difficoltà.
 
 ### Modalità
 
-- **CAMPAGNA**: 33 schemi disegnati a mano in un unico elenco: prima i tre atti della storia, poi gli
-  altri **dal più facile al più duro**, poi un giro nuovo con tutti i nemici arrabbiati. L'ordine non è
+- **CAMPAGNA**: 32 schemi disegnati a mano in un unico elenco: le parti della discesa nell'ordine (gli
+  schemi non ancora assegnati prima del palazzo), dentro ogni parte **dal più facile al più duro**, poi un giro nuovo con tutti i nemici arrabbiati. L'ordine non è
   scritto a mano: viene dall'atto e da una metrica (pericolosità dei nemici presenti + quanto lo schema è
   stretto), e un test verifica che l'elenco sia ordinato, così aggiungere uno schema lo colloca da sé.
-  Dopo gli atti si chiude con **Cattedrale** (undici nemici); in mezzo gli altri due schemi più ampi,
-  **Anello** e **Corona**.
+  Fra gli schemi da assegnare il più duro è **Cattedrale** (undici nemici); in mezzo gli altri due più
+  ampi, **Anello** e **Corona**. Chiude, per ora, **Mais**, la cucina del palazzo.
   Sono tutti originali: l'impianto del genere, non il ricalco dei livelli di un gioco esistente.
   La **Piramide** ha i mostri sui gradoni, trattenuti da blocchi finché non li scavalcano.
   In **Mais** la parola è scritta in blocchi, sotto c'è una fila di pioli e in basso una vasca piena di
-  Chicchi: vanno scoppiati in fretta. Nella vasca si entra solo dall'alto, dopo aver scalato i gradini.
+  Chicchi: vanno scoppiati in fretta, mentre due pipistrelli impazziti sbattono fra le lettere. Nella vasca
+  si entra solo dall'alto, dopo aver scalato i gradini.
   La **Statua** è la sagoma dello Spettro scolpita in blocchi al centro dello schermo: è troppo alta per
   attraversarla saltando, quindi si scala dai ripiani sui fianchi.
   Qualche schema ha una **camera** che i soli salti non raggiungono: ci si entra guadagnando quota
@@ -277,15 +303,18 @@ rana, così il personaggio resta sempre visibile.
 Su telefono compare una barra di pulsanti con gli stessi comandi, **SCEGLI** e **GYM** compresi, su una sola
 riga che scorre di lato.
 
-La **palestra** (`0` o GYM) è uno schema di prova di due stanze fuori dalla campagna: non finisce mai e non
+La **palestra** (`0` o GYM) raccoglie gli schemi di prova fuori dalla campagna: la Palestra e la **Scala
+doppia**, uscita dalla campagna nella 1.28. La Palestra ha due stanze, non finisce mai e non
 mette fretta. Nella prima stanza ci sono ripiani a 2, 3, 4, 5 e 6 righe dal pavimento (fino a 5 si sale, a 6
 no), un ripiano largo da attraversare dal basso, una pila di blocchi con spazio sopra e una di ripiani senza,
 e il varco del wrap; nella seconda, oltre la porta, fossi di 2, 3, 4 e 5 colonne e un recinto con due
 camminatori per provare bolle e scudo.
 
-Il selettore (`F2`) mostra l'elenco con i nomi: ← → scorrono, SALTO e SCUDO saltano di quattro voci,
-BOLLA conferma. Mentre è aperto il gioco resta fermo. Elenca i 12 schemi, i 6 livelli classici o i
-primi 24 schemi casuali, a seconda della modalità.
+Il selettore (`F2`) va per parti: prima mostra le parti della discesa (col numero di schemi) e la
+palestra; scelta una parte, la prima voce torna alle parti e le altre sono gli schemi, col loro numero di
+campagna. Si apre già sulla parte e sullo schema in corso. ← → scorrono, SALTO e SCUDO saltano di quattro
+voci, BOLLA conferma; per passare a uno schema vicino restano − e +. Mentre è aperto il gioco resta fermo.
+Nella modalità casuale elenca i primi 24 schemi.
 
 Una partita in cui è stato usato un comando **non aggiorna il record** e lo dichiara nel pannello; il badge
 DEV nell'HUD è verde se la partita è ancora valida, rosso se è stata toccata. Con la modalità spenta la

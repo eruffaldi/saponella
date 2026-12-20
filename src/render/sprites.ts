@@ -8,7 +8,8 @@ import type { PowerKind } from '../game/types';
 export const SPRITE_NAMES = [
   'frog', 'frog2', 'walker', 'walker2', 'flier', 'flier2', 'hopper', 'storm',
   'spitter', 'bouncer', 'ghost', 'seme', 'popper', 'cubo', 'cubo2', 'pesce', 'libellula', 'libellula2', 'goccia',
-  'mela', 'stella', 'diamante',
+  'guizzo', 'pipistrello', 'pipistrello2', 'ape', 'ape2',
+  'mela', 'stella', 'diamante', 'pannocchia',
   'scarpe', 'caramella', 'clessidra', 'bomba', 'cuore', 'scudo',
 ] as const;
 export type SpriteName = (typeof SPRITE_NAMES)[number];
@@ -114,6 +115,29 @@ export const SPRITES: Readonly<Record<SpriteName, readonly string[]>> = {
     '.kkkkkgg', 'kcccckgg', '.kkkk.kg', '......kg', '......kg', '......kg', '......kk', B,
   ],
   goccia: [B, B, B, B, B, '.......k', '......kc', '.....kcw', '.....kcc', '.....kcc', '......kk', B, B, B, B, B],
+  // Guizzo (SR-GUIZZO): pesce tondo visto di fronte, pinne azzurre ai lati e coda
+  guizzo: [
+    B, '......kk', '....kkgg', '...kgggg', 'k.kgwwgg', 'kkkgwwgg', 'kckggggg', 'kckggggg',
+    'kkkgggrr', 'k.kggggg', '...kgggg', '....kkgg', '.....kcc', '....kccc', '....kkkk', B,
+  ],
+  // Pipistrello (SR-PIPI): ali scure spiegate, occhi rossi, due dentini
+  pipistrello: [
+    B, '.....k..', '.....kk.', '.....kgg', 'k...kggg', 'kk..kgrg', 'kdk.kggg', 'kddkkggg',
+    'kdddkggw', 'kddddkgg', '.kdddkgg', '..kddkkg', '...kdk.k', '....k...', B, B,
+  ],
+  pipistrello2: [
+    B, '.....k..', '.....kk.', 'k....kgg', 'kdk.kggg', 'kddkkgrg', 'kdddkggg', 'kddddggg',
+    '.kdddkgw', '..kddkgg', '...kdkgg', '....kkkg', '......kk', B, B, B,
+  ],
+  // ape del Fiore (SR-FIORE): lo Svolazzo in veste d'ape, a righe, con le ali
+  ape: [
+    B, '......kk', '.....kgg', 'kkk.kggg', 'kwwkkgwg', 'kwwwkggg', '.kkkkkkk', '....kggg',
+    '....kkkk', '....kggg', '....kkkk', '.....kgg', '......kk', '.......k', B, B,
+  ],
+  ape2: [
+    B, '......kk', '.....kgg', '....kggg', 'kkk.kgwg', 'kwwkkggg', 'kwwkkkkk', '.kk.kggg',
+    '....kkkk', '....kggg', '....kkkk', '.....kgg', '......kk', '.......k', B, B,
+  ],
   cubo2: [...CUBO_TOP, '....k.k.', '...kk.kk', B],
   flier: [
     B, '......kk', 'k....kgg', 'kk..kggg', 'kwwkgggg', 'kwwkgwwg', 'kwwkgwwg', '.kwkgggg',
@@ -140,6 +164,11 @@ export const SPRITES: Readonly<Record<SpriteName, readonly string[]>> = {
     '...kyyyy', '...kyyyy', '..kyyykk', '..kykk..', '..kk....', B, B,
   ],
   ...POWER_SPRITES,
+  // pannocchia (SR-RACCOLTO): nasce dalle bolle a fine schema
+  pannocchia: [
+    B, B, '......kk', '.....kyy', '....kywy', '....kyyy', '...kgkyy', '...kgkyw', '...kgkyy',
+    '..kggkyy', '..kgggky', '...kggkk', '....kkg.', '.....kk.', B, B,
+  ],
   diamante: [
     B, B, B, '...kkkkk', '..kcwccc', '.kcccccc', 'kkkkkkkk', '.kcccccc', '..kccccc', '...kcccc',
     '....kccc', '.....kcc', '......kc', '.......k', B, B,
@@ -155,6 +184,8 @@ export const BODY: Readonly<Record<SpriteName, string>> = {
   walker: '#ff8c2b', walker2: '#ff8c2b',
   cubo: '#7fc8ff', cubo2: '#7fc8ff',
   pesce: '#ff8f3a', libellula: '#2fd0b0', libellula2: '#2fd0b0', goccia: '#6fe6ff',
+  guizzo: '#4f8cff', pipistrello: '#9a6ad0', pipistrello2: '#9a6ad0', ape: '#ffd23f', ape2: '#ffd23f',
+  pannocchia: '#5fbf3a',
   flier: '#b67cff', flier2: '#b67cff',
   hopper: '#3fa7ff',
   storm: '#454a6e',
@@ -202,6 +233,7 @@ export const EYES: Readonly<Partial<Record<SpriteName, Eyes>>> = {
   spitter: { y: 4, w: 1, h: 2, right: [4, 12], left: [3, 11] },
   bouncer: { y: 5, w: 1, h: 2, right: [5, 11], left: [4, 10] },
   popper: { y: 5, w: 1, h: 2, right: [5, 11], left: [4, 10] },
+  guizzo: { y: 4, w: 1, h: 2, right: [5, 11], left: [4, 10] },
 };
 
 /** Espande la metà sinistra in righe complete da 16 caratteri. */

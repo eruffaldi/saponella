@@ -48,6 +48,9 @@ export const UNLOCK: Readonly<Record<EnemyKind, number>> = {
   walker: 0, flier: 0, hopper: 1, spitter: 2, bouncer: 3, ghost: 4, popper: 5,
   // il Quadrotto è dell'omaggio d'apertura della campagna: nella casuale non compare
   cubo: 99,
+  // il Guizzo vive nell'acqua vera, che gli schemi casuali non hanno
+  guizzo: 99,
+  pipistrello: 6,
 };
 
 export function enemyCount(n: number): number {

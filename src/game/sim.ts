@@ -5,7 +5,7 @@
 import {
   BUBBLE_DECEL, BUBBLE_V0, BUBBLE_V0_LONG, CENTER_X, COLS, ENT, FIELD_H, FLOAT_V, FLY_MAX_Y,
   GRAVITY, ROWS,
-  HOP_V, JUMP_V, MAX_BUBBLES, MAX_FALL, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, BOUNCER_V, SEED_V,
+  HOP_V, HOP_V_ACQUA, JUMP_V, JUMP_V_ACQUA, MAX_BUBBLES, MAX_FALL, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, BOUNCER_V, SEED_V,
   JUMP_BUFFER, KNOCK_TICKS, KNOCK_VX, KNOCK_VY, MAX_ENEMIES, SHIELD_MAX, SHIELD_RADIUS, SHIELD_START,
   RAMP_MAX, RAMP_STEP, SHIELD_TICKS, START_LIVES, STORM_V, STUN_TICKS, SUB, T, TILE, TOP_Y,
   WATER_DROPS, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
@@ -17,8 +17,8 @@ import {
 } from './types';
 import { FAMILIES, generate, generateLevel, type Family } from './generator';
 import { LEVELS, blockAt, parseLevel, parseRooms, solidAt, standableSpots, type LevelDef, gridMostri } from './levels';
-import { PALESTRA } from './palestra';
-import { CAMPAGNA } from './campaign';
+import { PALESTRE } from './palestra';
+import { CAMPAGNA, PARTI_CAMPAGNA } from './campaign';
 import { randInt } from './rng';
 import { bonusPoint } from './reach';
 
@@ -44,7 +44,19 @@ export const ENEMY_SPEC: Readonly<Record<EnemyKind, EnemySpec>> = {
   popper: { speed: 12, angrySpeed: 20, item: 'stella', value: 900, flies: false },
   // il Quadrotto è il mostro dell'omaggio d'apertura: lento, non salta mai (SR-CUBO)
   cubo: { speed: 10, angrySpeed: 18, item: 'mela', value: 500, flies: false },
+  // nuota nell'acqua vera senza gravità e ogni tanto guizza fuori (SR-GUIZZO)
+  guizzo: { speed: 14, angrySpeed: 22, item: 'diamante', value: 1000, flies: true },
+  // la balena dell'originale, vestita da pipistrello: calmo e piatto, poi impazzisce (SR-PIPI)
+  pipistrello: { speed: 16, angrySpeed: 22, item: 'stella', value: 1200, flies: true },
 };
+
+/** Valore di una pannocchia nata da una bolla a fine schema (SR-RACCOLTO). */
+export const PANNOCCHIA_VALUE = 500;
+
+/** Vero se il centro del corpo è sotto il pelo dell'acqua vera dello schema (SR-ACQUA). */
+export function inAcqua(level: ParsedLevel, b: { y: number }): boolean {
+  return level.acqua !== null && b.y + ENT / 2 > level.acqua * TILE;
+}
 
 /** Ogni quanti tick il Quadrotto valuta se inseguire la rana (SR-CUBO-CHASE). */
 export const CUBO_CHASE_EVERY = 90;
@@ -109,7 +121,7 @@ export function createGame(seed: number): GameState {
     freeze: 0, popups: [], storm: null,
     rng: seed | 0, nextId: 1,
     prevInput: { ...NO_INPUT }, prevInput2: { ...NO_INPUT }, events: [], tick: 0,
-    dev: { enabled: false, panel: false, godMode: false, used: false, forced: null, select: false, cursor: 0 },
+    dev: { enabled: false, panel: false, godMode: false, used: false, forced: null, select: false, cursor: 0, parte: null },
   };
 }
 
@@ -172,7 +184,9 @@ function makeEnemy(s: GameState, kind: EnemyKind, x: number, y: number, angry: b
   const facing: Facing = randInt(s, 2) === 0 ? 1 : -1;
   const timer = kind === 'hopper' ? 30 + randInt(s, 30)
     : kind === 'spitter' ? 60 + randInt(s, 60)
-      : kind === 'ghost' ? T.GHOST_ON + randInt(s, 60) : 0;
+      : kind === 'ghost' ? T.GHOST_ON + randInt(s, 60)
+        : kind === 'guizzo' ? T.GUIZZO_SALTO + randInt(s, 90)
+          : kind === 'pipistrello' ? T.PIPI_CALMO : 0;
   return {
     id: s.nextId++, kind, x, y, facing, angry,
     vx: facing * spd, vy: kind === 'flier' ? spd : 0,
@@ -221,9 +235,20 @@ function spawnEnemies(s: GameState, level: ParsedLevel): Enemy[] {
     // di solito si scende di tre righe; negli schemi 'dall'alto' si cade dal soffitto
     e.y = level.dallAlto ? TOP_Y : Math.max(TOP_Y, e.y - 3 * TILE);
     e.vy = 0;
-    e.asleep = T.SETTLE;
+    // fase d'ingresso (SR-SETTLE): un secondo nei primi due schemi, poi si parte appena posati
+    if (s.levelIndex < 2 || level.palestra) e.asleep = T.SETTLE;
+    else if (ENEMY_SPEC[e.kind].flies) e.asleep = T.SETTLE_VOLO;
+    else {
+      e.asleep = 1; // finisce appena posato
+      e.sveglia = true;
+    }
     return e;
   });
+}
+
+/** Carica uno schema qualsiasi, anche fuori campagna, con tutte le sue stanze (banchi di prova, test). */
+export function caricaSchema(s: GameState, def: LevelDef): void {
+  startRooms(s, parseRooms(def));
 }
 
 /**
@@ -520,7 +545,7 @@ function updatePlayer(s: GameState, p: Player, input: Input, pressedJump: boolea
   if (p.vx > 0) p.facing = 1;
   else if (p.vx < 0) p.facing = -1;
   if (p.jumpBuf > 0 && p.grounded) {
-    p.vy = JUMP_V;
+    p.vy = inAcqua(s.level, p) ? JUMP_V_ACQUA : JUMP_V; // nell'acqua vera si salta più basso (SR-ACQUA)
     p.jumpBuf = 0;
     emit(s, 'jump');
   }
@@ -560,8 +585,9 @@ function updateBubbles(s: GameState): void {
         b.vx = 0;
       }
       b.vx = b.vx > 0 ? Math.max(0, b.vx - BUBBLE_DECEL) : Math.min(0, b.vx + BUBBLE_DECEL);
-      if (b.trapped === null) {
-        const idx = s.enemies.findIndex((e) => !e.phased && overlap(e, b, 2 * SUB));
+      // si imbolla solo fuori dall'acqua: la bolla sparata nell'acqua non cattura (SR-ACQUA)
+      if (b.trapped === null && !inAcqua(s.level, b)) {
+        const idx = s.enemies.findIndex((e) => !e.phased && !inAcqua(s.level, e) && overlap(e, b, 2 * SUB));
         const e = s.enemies[idx];
         if (e) {
           s.enemies.splice(idx, 1);
@@ -574,6 +600,10 @@ function updateBubbles(s: GameState): void {
         }
       }
       if (Math.abs(b.vx) <= 8) b.phase = 'float';
+    } else if (s.level.acqua !== null && b.y >= s.level.acqua * TILE - ENT / 2) {
+      // nell'acqua la bolla risale fino al pelo e lì resta a galla, senza andare al soffitto (SR-ACQUA)
+      b.y = Math.max(s.level.acqua * TILE - ENT / 2, b.y - FLOAT_V);
+      b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
     } else if (b.y > TOP_Y) {
       b.y = Math.max(TOP_Y, b.y - FLOAT_V);
       b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
@@ -853,6 +883,41 @@ function shieldSweep(s: GameState, p: Player): void {
 /** Distanza orizzontale entro cui il Saltarello considera il giocatore "sopra di sé". */
 const SOPRA_DX = 2 * TILE;
 
+/** Il corpo di un volante in (x,y) tocca un tassello pieno? Margine di 2 px per lato (SR-VOLO). */
+function voloUrta(grid: readonly string[], x: number, y: number): boolean {
+  const c0 = Math.floor((x + 2 * SUB) / TILE);
+  const c1 = Math.floor((x + ENT - 2 * SUB - 1) / TILE);
+  const r0 = Math.floor((y + 2 * SUB) / TILE);
+  const r1 = Math.floor((y + ENT - 2 * SUB - 1) / TILE);
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) if (solidAt(grid, c, r)) return true;
+  }
+  return false;
+}
+
+/**
+ * Volo con rimbalzo (SR-VOLO): un asse alla volta, chi urta un tassello pieno, un muro o il bordo del
+ * campo inverte quel verso. Chi è già dentro un tassello (nato lì o spinto dallo scudo) passa finché
+ * non ne esce, così non resta mai murato.
+ */
+function voloRimbalzo(grid: readonly string[], e: Enemy, vx: number, vy: number): void {
+  const libero = voloUrta(grid, e.x, e.y);
+  const nx = e.x + e.facing * vx;
+  if (nx <= WALL_L || nx >= WALL_R || (!libero && voloUrta(grid, nx, e.y))) e.facing = flip(e.facing);
+  else e.x = nx;
+  if (vy > 0) {
+    const dir = e.vy >= 0 ? 1 : -1;
+    const ny = e.y + dir * vy;
+    if (ny <= TOP_Y || ny >= FLY_MAX_Y || (!libero && voloUrta(grid, e.x, ny))) e.vy = -dir * vy;
+    else {
+      e.y = ny;
+      e.vy = dir * vy;
+    }
+  }
+  e.vx = e.facing * vx;
+  e.grounded = false;
+}
+
 function towardPlayer(p: Player, e: Enemy): Facing {
   return p.x >= e.x ? 1 : -1;
 }
@@ -897,7 +962,7 @@ function updateKnocked(s: GameState, e: Enemy): void {
     return;
   }
   e.knock -= 1;
-  if (e.kind === 'flier' || e.kind === 'ghost') {
+  if (ENEMY_SPEC[e.kind].flies) {
     e.x = clampX(e.x + e.knockVx);
     e.y = Math.max(TOP_Y, Math.min(FLY_MAX_Y, e.y + e.knockVy));
   } else {
@@ -912,10 +977,16 @@ function updateKnocked(s: GameState, e: Enemy): void {
 function updateEnemy(s: GameState, e: Enemy): void {
   if (e.asleep > 0) {
     // fase d'ingresso: scende in posizione e aspetta, senza inseguire e senza ferire (SR-SETTLE)
-    e.asleep -= 1;
+    // i volanti contano subito; chi cammina conta solo da posato: il secondo d'attesa dei primi due
+    // schemi parte dall'arrivo sul ripiano, e dal terzo schema posarsi basta per partire
     e.vx = 0;
-    if (e.kind === 'flier' || e.kind === 'ghost') e.grounded = false;
-    else moveBody(e, gridMostri(s.level.grid), AGGANCIO);
+    if (ENEMY_SPEC[e.kind].flies) {
+      e.asleep -= 1;
+      e.grounded = false;
+    } else {
+      moveBody(e, gridMostri(s.level.grid), AGGANCIO);
+      if (e.grounded) e.asleep = e.sveglia ? 0 : e.asleep - 1;
+    }
     return;
   }
   if (e.stun > 0 || e.knock > 0) {
@@ -925,7 +996,12 @@ function updateEnemy(s: GameState, e: Enemy): void {
   const spec = ENEMY_SPEC[e.kind];
   // più il livello dura, più i nemici sono svelti: +10% ogni RAMP_STEP, fino a +50% (SR-RAMP)
   const base = e.angry ? spec.angrySpeed : spec.speed;
-  const spd = Math.floor((base * (10 + rampStep(s))) / 10);
+  const veloce = Math.floor((base * (10 + rampStep(s))) / 10);
+  // nell'acqua vera i mostri di terra si invischiano: metà velocità, salti più bassi (SR-ACQUA)
+  const bagnato = !spec.flies && inAcqua(s.level, e);
+  const spd = bagnato ? Math.max(1, veloce >> 1) : veloce;
+  const salto = bagnato ? JUMP_V_ACQUA : JUMP_V;
+  const saltello = bagnato ? HOP_V_ACQUA : HOP_V;
   // in due, ciascun nemico punta il giocatore in gioco più vicino (SR-2P)
   const p = bersaglio(s, e);
   // i mostri non passano la tenda d'alghe (SR-TENDA)
@@ -940,7 +1016,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
         if (alive && randInt(s, 120) === 0) e.facing = towardPlayer(p, e);
         const voglia = Math.max(8, (e.angry ? 20 : 40) - rampStep(s) * 5);
         if (alive && p.y + 8 * SUB < e.y && Math.abs(p.x - e.x) < 64 * SUB && randInt(s, voglia) === 0) {
-          e.vy = JUMP_V;
+          e.vy = salto;
         } else if (e.timer === 0 && edgeAhead(grid, e)) {
           if (randInt(s, 2) === 0) e.facing = flip(e.facing);
           else e.timer = 24;
@@ -973,14 +1049,14 @@ function updateEnemy(s: GameState, e: Enemy): void {
           if (Math.abs(p.x - e.x) > TILE) e.facing = towardPlayer(p, e);
         }
         if (e.sale && sopra !== null && randInt(s, e.angry ? 12 : 30) === 0) {
-          e.vy = JUMP_V;
+          e.vy = salto;
         } else if (e.timer === 0 && edgeAhead(grid, e)) {
           // bordo aperto: di solito si gira; scendendo, ogni tanto si lascia cadere
           if (e.sale || randInt(s, e.angry ? 2 : 4) !== 0) e.facing = flip(e.facing);
           e.timer = 12;
         }
         if ((e.fermo ?? 0) >= 20) {
-          e.vy = JUMP_V; // incastrato: salta
+          e.vy = salto; // incastrato: salta
           e.fermo = 0;
         }
       }
@@ -991,7 +1067,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
         // contro un bordino: di solito si gira, a volte lo scavalca saltando in avanti; contro il muro
         // dello schema si gira e basta, perché di là non c'è nulla
         if (g0 && !e.sale && bordinoDavanti(grid, e) && randInt(s, e.angry ? 2 : 4) === 0) {
-          e.vy = JUMP_V;
+          e.vy = salto;
           e.balzo = true;
         } else {
           e.facing = flip(e.facing);
@@ -1010,7 +1086,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
           // col giocatore più in alto e quasi sopra di lui, ogni tanto (non sempre) tenta il salto
           // grande: nelle vasche di Torri di sapone così i pesciolini quasi non escono (SR-RIVA)
           const sopra = alive && p.y < e.y - 16 * SUB && Math.abs(p.x - e.x) <= SOPRA_DX;
-          e.vy = sopra && randInt(s, e.angry ? 2 : 3) === 0 ? JUMP_V : HOP_V;
+          e.vy = sopra && randInt(s, e.angry ? 2 : 3) === 0 ? salto : saltello;
           e.vx = e.facing * spd;
           e.timer = e.angry ? 20 : 45;
         }
@@ -1022,25 +1098,49 @@ function updateEnemy(s: GameState, e: Enemy): void {
       break;
     }
     case 'flier': {
-      e.vx = e.facing * spd;
-      e.vy = (e.vy >= 0 ? 1 : -1) * spd;
-      e.x += e.vx;
-      e.y += e.vy;
-      if (e.x <= WALL_L) {
-        e.x = WALL_L;
-        e.facing = 1;
-      } else if (e.x >= WALL_R) {
-        e.x = WALL_R;
-        e.facing = -1;
+      // vola in diagonale e rimbalza su muri, ripiani e blocchi: non li attraversa più (SR-VOLO)
+      voloRimbalzo(grid, e, spd, spd);
+      break;
+    }
+    case 'pipistrello': {
+      // la balena dell'originale (SR-PIPI): all'inizio vola piatto e lento, poi impazzisce e corre in
+      // diagonale rimbalzando ovunque; nelle sagome strette resta a sbattere avanti e indietro
+      if (e.timer > 0 && !e.angry) {
+        e.timer -= 1;
+        if (e.timer === 0) e.vy = (alive && p.y < e.y ? -1 : 1) * spd;
+        voloRimbalzo(grid, e, Math.max(4, spd >> 2), 0);
+      } else {
+        if (e.vy === 0) e.vy = spd;
+        voloRimbalzo(grid, e, spd, spd);
       }
-      if (e.y <= TOP_Y) {
-        e.y = TOP_Y;
-        e.vy = spd;
-      } else if (e.y >= FLY_MAX_Y) {
-        e.y = FLY_MAX_Y;
-        e.vy = -spd;
+      break;
+    }
+    case 'guizzo': {
+      // pesce dell'acqua vera (SR-GUIZZO): sott'acqua nuota senza gravità avanti e indietro e cambia
+      // quota; ogni tanto guizza fuori con un salto e ricade. Fuori dall'acqua cade, e se resta a
+      // secco saltella finché non ci torna
+      const pelo = s.level.acqua !== null ? s.level.acqua * TILE : null;
+      const fondo = FIELD_H - TILE - ENT;
+      if (pelo !== null && inAcqua(s.level, e) && e.vy >= 0) {
+        e.vy = 0;
+        e.grounded = false;
+        if (e.timer > 0) e.timer -= 1;
+        if (e.quota === undefined || Math.abs(e.quota - e.y) < 4) {
+          e.quota = pelo - ENT / 2 + 2 * SUB + randInt(s, Math.max(1, fondo - pelo + ENT / 2 - 2 * SUB));
+        }
+        const dy = Math.sign(e.quota - e.y) * Math.min(spd >> 1, Math.abs(e.quota - e.y));
+        voloRimbalzo(grid, e, spd, 0);
+        if (!voloUrta(grid, e.x, e.y + dy)) e.y += dy;
+        if (e.timer === 0) {
+          if (alive) e.facing = towardPlayer(p, e);
+          e.vy = JUMP_V;
+          e.timer = (e.angry ? T.GUIZZO_SALTO >> 1 : T.GUIZZO_SALTO) + randInt(s, 60);
+        }
+      } else {
+        e.vx = e.facing * spd;
+        if (moveBody(e, grid, AGGANCIO)) e.facing = flip(e.facing);
+        if (e.grounded) e.vy = HOP_V; // a secco: saltella
       }
-      e.grounded = false;
       break;
     }
     case 'spitter': {
@@ -1066,7 +1166,7 @@ function updateEnemy(s: GameState, e: Enemy): void {
     case 'bouncer': {
       // rimbalza senza sosta come una palla di gomma
       if (e.grounded) {
-        e.vy = e.angry ? BOUNCER_V - 6 : BOUNCER_V;
+        e.vy = bagnato ? saltello : e.angry ? BOUNCER_V - 6 : BOUNCER_V;
         if (alive && randInt(s, 6) === 0) e.facing = towardPlayer(p, e);
       }
       e.vx = e.facing * spd;
@@ -1283,6 +1383,36 @@ function updatePowerUps(s: GameState): void {
   }
 }
 
+/** Vero se le decine e le centinaia del punteggio sono la stessa cifra, come 32110 (SR-RACCOLTO). */
+export function decineCentinaia(score: number): boolean {
+  return Math.floor(score / 10) % 10 === Math.floor(score / 100) % 10;
+}
+
+/**
+ * Perché a fine schema le bolle diventano pannocchie (SR-RACCOLTO): ogni quinto schema sempre, negli
+ * altri se il punteggio di un giocatore ha decine e centinaia uguali quando muore l'ultimo mostro
+ * (la regola dell'originale: lo si allinea rompendo bolle da 10 punti). null = niente raccolto.
+ */
+export function raccoltoAttivo(s: GameState): 'quinto' | 'punti' | null {
+  if ((s.levelIndex + 1) % 5 === 0) return 'quinto';
+  const punti = [s.score, ...(s.player2 ? [s.score2] : [])];
+  return punti.some(decineCentinaia) ? 'punti' : null;
+}
+
+/** Ogni bolla rimasta, comprese quelle a galla sull'acqua, diventa una pannocchia da raccogliere. */
+function bolleInPannocchie(s: GameState): void {
+  const motivo = raccoltoAttivo(s);
+  for (const b of s.bubbles) {
+    s.items.push({
+      id: s.nextId++, kind: 'pannocchia', value: PANNOCCHIA_VALUE, age: 0,
+      x: b.x, y: b.y, vx: (randInt(s, 2) === 0 ? -1 : 1) * randInt(s, 12), vy: -24, grounded: false,
+    });
+  }
+  s.bubbles = [];
+  popup(s, CENTER_X - 16 * SUB, 80 * SUB, 'RACCOLTO!');
+  popup(s, CENTER_X - 28 * SUB, 92 * SUB, motivo === 'quinto' ? 'OGNI 5 SCHEMI' : 'DECINE = CENTINAIA');
+}
+
 function makeAllAngry(s: GameState): void {
   for (const e of s.enemies) e.angry = true;
   for (const b of s.bubbles) if (b.trapped) b.trapped.angry = true;
@@ -1302,8 +1432,10 @@ function levelRules(s: GameState): void {
     s.storm = { x: CENTER_X, y: -ENT };
   }
   if (!s.level.palestra && tuttoVuoto(s)) {
+    const raccolto = raccoltoAttivo(s) !== null && s.bubbles.length > 0;
+    if (raccolto) bolleInPannocchie(s);
     s.mode = 'clear';
-    s.modeTimer = T.CLEAR;
+    s.modeTimer = raccolto ? T.CLEAR_RACCOLTO : T.CLEAR;
     s.storm = null;
     s.seeds = [];
     emit(s, 'clear');
@@ -1517,35 +1649,104 @@ export function devCycleFamily(s: GameState): void {
   devForce(s, next ? { family: next } : null);
 }
 
-/** Apre/chiude il selettore di livello (SSR-SEL). Il cursore parte dal livello in corso. */
+/** Nome della voce del selettore per la palestra (SR-SEL-PARTI). */
+export const PALESTRA_VOCE = 'PALESTRA';
+
+/** Le voci di primo livello del selettore: le parti della campagna, poi la palestra. */
+function vociParti(): { nome: string; n: number }[] {
+  return [...PARTI_CAMPAGNA.map((p) => ({ nome: p.nome, n: p.indici.length })), { nome: PALESTRA_VOCE, n: PALESTRE.length }];
+}
+
+/** Gli schemi della parte aperta nel selettore: indici di campagna, o di palestra per l'ultima voce. */
+function schemiParte(parte: number): number[] {
+  return PARTI_CAMPAGNA[parte]?.indici ?? PALESTRE.map((_, i) => i);
+}
+
+function inPalestra(parte: number): boolean {
+  return parte >= PARTI_CAMPAGNA.length;
+}
+
+/**
+ * Apre/chiude il selettore di livello (SSR-SEL, SR-SEL-PARTI). Nella classica si sceglie prima la
+ * parte della discesa, poi lo schema; il selettore si apre già sulla parte e sullo schema in corso.
+ */
 export function devToggleSelect(s: GameState): void {
   if (!s.dev.enabled) return;
   s.dev.select = !s.dev.select;
-  if (s.dev.select) s.dev.cursor = Math.min(s.levelIndex, selectCount(s) - 1);
+  if (!s.dev.select) return;
+  if (s.variant === 'random') {
+    s.dev.parte = null;
+    s.dev.cursor = Math.min(s.levelIndex, selectCount(s) - 1);
+    return;
+  }
+  if (s.level.palestra) {
+    s.dev.parte = PARTI_CAMPAGNA.length;
+    s.dev.cursor = 1 + Math.max(0, PALESTRE.findIndex((d) => d.name === s.level.name));
+    return;
+  }
+  const parte = PARTI_CAMPAGNA.findIndex((p) => p.indici.includes(s.levelIndex));
+  s.dev.parte = parte >= 0 ? parte : null;
+  s.dev.cursor = parte >= 0 ? 1 + (PARTI_CAMPAGNA[parte]?.indici.indexOf(s.levelIndex) ?? 0) : 0;
 }
 
-/** Quante voci mostra il selettore: i livelli della variante, o i primi 24 schemi casuali. */
+/**
+ * Quante voci mostra il selettore: nella casuale i primi 24 schemi; nella classica le parti (più la
+ * palestra), oppure, a parte aperta, la voce per tornare alle parti seguita dagli schemi della parte.
+ */
 export function selectCount(s: GameState): number {
-  return s.variant === 'random' ? 24 : levelSet(s.variant).length;
+  if (s.variant === 'random') return 24;
+  return s.dev.parte === null ? vociParti().length : 1 + schemiParte(s.dev.parte).length;
 }
 
 export function devMoveCursor(s: GameState, delta: number): void {
   if (!s.dev.enabled || !s.dev.select) return;
   const n = selectCount(s);
-  s.dev.cursor = (s.dev.cursor + delta + n) % n;
+  s.dev.cursor = (((s.dev.cursor + delta) % n) + n) % n;
 }
 
-/** Conferma la voce evidenziata: carica quel livello e chiude il selettore. */
+/** Conferma la voce evidenziata: apre la parte, torna alle parti, o carica lo schema e chiude. */
 export function devConfirmSelect(s: GameState): void {
   if (!s.dev.enabled || !s.dev.select) return;
+  if (s.variant === 'random') {
+    s.dev.select = false;
+    devGoToLevel(s, s.dev.cursor);
+    return;
+  }
+  const parte = s.dev.parte;
+  if (parte === null) {
+    s.dev.parte = s.dev.cursor;
+    s.dev.cursor = 1;
+    return;
+  }
+  if (s.dev.cursor === 0) {
+    s.dev.parte = null;
+    s.dev.cursor = parte;
+    return;
+  }
+  const idx = schemiParte(parte)[s.dev.cursor - 1] ?? 0;
   s.dev.select = false;
-  devGoToLevel(s, s.dev.cursor);
+  if (inPalestra(parte)) devGoToGym(s, idx);
+  else devGoToLevel(s, idx);
 }
 
-/** Nome della voce del selettore, per il rendering. */
+/** Titolo del selettore, per il rendering. */
+export function selectTitle(s: GameState): string {
+  if (s.variant === 'random') return 'SCEGLI IL LIVELLO';
+  if (s.dev.parte === null) return 'SCEGLI LA PARTE';
+  return `${vociParti()[s.dev.parte]?.nome ?? ''}: SCEGLI LO SCHEMA`;
+}
+
+/** Testo della voce del selettore, per il rendering. */
 export function selectLabel(s: GameState, idx: number): string {
-  if (s.variant === 'random') return `SCHEMA ${idx + 1}`;
-  return levelSet(s.variant)[idx]?.name ?? '?';
+  if (s.variant === 'random') return `${idx + 1} SCHEMA ${idx + 1}`;
+  if (s.dev.parte === null) {
+    const v = vociParti()[idx];
+    return v ? `${v.nome} (${v.n})` : '?';
+  }
+  if (idx === 0) return '< PARTI';
+  const i = schemiParte(s.dev.parte)[idx - 1] ?? 0;
+  if (inPalestra(s.dev.parte)) return PALESTRE[i]?.name ?? '?';
+  return `${i + 1} ${levelSet(s.variant)[i]?.name ?? '?'}`;
 }
 
 export function devToggleGod(s: GameState): void {
@@ -1569,13 +1770,13 @@ export function devClearEnemies(s: GameState): void {
   s.seeds = [];
 }
 
-/** Apre la palestra (SR-GYM): schema di prova fuori campagna, solo coi comandi di sviluppo. */
-export function devGoToGym(s: GameState): void {
+/** Apre uno schema della palestra (SR-GYM): prove fuori campagna, solo coi comandi di sviluppo. */
+export function devGoToGym(s: GameState, i = 0): void {
   if (!s.dev.enabled) return;
   if (s.mode === 'title') startGame(s, 'classic');
   devTouch(s);
   s.dev.select = false;
-  startRooms(s, parseRooms(PALESTRA));
+  startRooms(s, parseRooms(PALESTRE[i] ?? PALESTRE[0]!));
 }
 
 /** Accende o spegne la notte sullo schema corrente, tutte le stanze (solo presentazione). */
@@ -1590,7 +1791,7 @@ export function devToggleNight(s: GameState): void {
 export function devRestart(s: GameState): void {
   if (!s.dev.enabled) return;
   devTouch(s);
-  if (s.level.palestra) startRooms(s, parseRooms(PALESTRA));
+  if (s.level.palestra) startRooms(s, parseRooms(PALESTRE.find((d) => d.name === s.level.name) ?? PALESTRE[0]!));
   else loadLevel(s, s.levelIndex);
 }
 

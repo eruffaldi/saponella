@@ -11,6 +11,7 @@ import { COLS, ROWS, type Door, type EnemyKind, type ParsedLevel, type Spawn, ty
  *   'a' Molla (camminatore)   'b' Svolazzo (volante)   'c' Saltarello (saltatore)
  *   'd' Spruzzo (sputa semi)  'e' Gommolo (rimbalza)   'f' Spettro (a tratti incorporeo)
  *   'g' Chicco (si raddoppia) 'h' Quadrotto (cammina e basta, non salta)
+ *   'i' Guizzo (pesce dell'acqua vera) 'j' Pipistrello (calmo, poi impazzisce in diagonale)
  * Vincoli verificati dai test (SSR-LVL-01..03): 26 righe, 28 caratteri, varchi di soffitto e
  * pavimento allineati per il wrap verticale, un solo 'P', spawn su celle libere.
  */
@@ -36,6 +37,8 @@ export interface LevelDef {
   readonly notte?: boolean;
   /** I nemici entrano cadendo dal soffitto sopra il loro posto (SR-CUBO). */
   readonly dallAlto?: boolean;
+  /** Acqua vera (SR-ACQUA): riga del pelo dell'acqua; da lì al pavimento c'è acqua. */
+  readonly acqua?: number;
 }
 
 /** Stanza aggiuntiva di uno schema multi-stanza. */
@@ -49,30 +52,41 @@ const CEIL = '############....############';
 
 export const LEVELS: readonly LevelDef[] = [
   {
+    // Primo tuffo (SR-RIVA2, v1.28): la riva dello stagno, ultimo schema del prato. La rana parte dal
+    // trampolino in alto e scende; sotto c'è l'acqua vera con le ninfee sul pelo. Quadrotti sulle
+    // ninfee e sulle rive, due Guizzi nell'acqua. Schema chiuso sopra e sotto.
     name: 'Primo tuffo',
     atto: 1,
-    theme: 4,
+    theme: 9,
+    acqua: 22,
+    waterEvery: 0,
     inner: [
-      CEIL, E, E,
-      '........a.........a.........',
-      E,
-      '....####################....',
-      E,
-      '..a.....................a...',
-      E,
-      '######................######',
-      E,
-      '.............a..............',
-      E,
-      '....####################....',
-      E, E, E,
-      '######................######',
-      E, E, E,
-      '....####################....',
-      E,
-      '....P.......................',
-      E,
-      CEIL,
+      '############################',
+      '............................',
+      '.P..........................',
+      '............................',
+      '########....................',
+      '.........................h..',
+      '..........###...............',
+      '###..............###....####',
+      '.....................h......',
+      '............................',
+      '....###.............###.....',
+      '............................',
+      '............................',
+      '##..........###.........####',
+      '.....h......................',
+      '............................',
+      '.....###............###.....',
+      '............................',
+      '............................',
+      '##.......##......##.......##',
+      '.h.......h.......h......h...',
+      '............................',
+      '.###....####....####....###.',
+      '.....i...............i......',
+      '............................',
+      '############################',
     ],
   },
   {
@@ -86,7 +100,7 @@ export const LEVELS: readonly LevelDef[] = [
       '##########........##########',
       '............................',
       '............................',
-      '..c.....................c...',
+      'h.....c...................h.',
       '............................',
       '#######..............#######',
       '............................',
@@ -96,12 +110,12 @@ export const LEVELS: readonly LevelDef[] = [
       '...######..........######...',
       '............................',
       '............................',
-      '.......h...........h........',
+      '.....c...............c......',
       '............................',
       '......######....######......',
       '............................',
       '............................',
-      '.............c..............',
+      '............................',
       '............................',
       '.........##########.........',
       '............................',
@@ -135,7 +149,7 @@ export const LEVELS: readonly LevelDef[] = [
       '##B....B###B....B###B....B##',
       '..B....BBBBB....BBBBB....B..',
       '..B....BBBBB....BBBBB....B..',
-      '..Bc...BBBBBc.c.BBBBB.c..B..',
+      '..Bc.c.BBBBBc.c.BBBBBc.c.B..',
       '..B....BBBBB....BBBBB....B..',
       '..########################..',
       '............................',
@@ -240,6 +254,7 @@ export const LEVELS: readonly LevelDef[] = [
 /** Carattere di spawn per ogni tipo di nemico (esaustivo). */
 export const KIND_MARK: Readonly<Record<EnemyKind, string>> = {
   walker: 'a', flier: 'b', hopper: 'c', spitter: 'd', bouncer: 'e', ghost: 'f', popper: 'g', cubo: 'h',
+  guizzo: 'i', pipistrello: 'j',
 };
 const MARKS: Readonly<Record<string, EnemyKind>> = Object.fromEntries(
   Object.entries(KIND_MARK).map(([k, m]) => [m, k as EnemyKind]),
@@ -280,6 +295,9 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     grid.push(clean);
   });
   if (!player) throw new LevelError(`${def.name}: manca 'P'`);
+  if (def.acqua !== undefined && (def.acqua < 4 || def.acqua > ROWS - 2)) {
+    throw new LevelError(`${def.name}: pelo dell'acqua fuori quota (riga ${def.acqua})`);
+  }
   // porte: aprono il muro laterale per tre righe a partire da door.row (SR-ROOMS)
   const doors = (def.doors ?? []).map((d) => ({ ...d }));
   for (const d of doors) {
@@ -300,6 +318,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     palestra: def.palestra ?? false,
     notte: def.notte ?? false,
     dallAlto: def.dallAlto ?? false,
+    acqua: def.acqua ?? null,
   };
 }
 

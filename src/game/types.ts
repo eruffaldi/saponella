@@ -23,6 +23,9 @@ export const GRAVITY = 3;
 export const MAX_FALL = 32;
 export const JUMP_V = -68;
 export const HOP_V = -56;
+/** Nell'acqua vera (SR-ACQUA) si salta più basso: la rana e i mostri di terra sono invischiati. */
+export const JUMP_V_ACQUA = -52;
+export const HOP_V_ACQUA = -42;
 export const BOUNCER_V = -56;
 export const SEED_V = 32;
 /** Tick in cui una pressione di SALTO resta "prenotata" (per terra e per le bolle). */
@@ -105,14 +108,22 @@ export const T = {
   POWER_SPAWN: 600,
   POWER_LIFE: 600,
   FREEZE: 360,
-  /** Durata della fase d'ingresso a inizio livello (~2,5 s). */
-  SETTLE: 150,
+  /** Fase d'ingresso nei primi due schemi della campagna: un secondo (SR-SETTLE, v1.28). */
+  SETTLE: 60,
+  /** I volanti, che non si posano, restano inerti per mezzo secondo. */
+  SETTLE_VOLO: 30,
+  /** Pipistrello (SR-PIPI): tick di volo calmo e piatto prima di impazzire. */
+  PIPI_CALMO: 180,
+  /** Guizzo (SR-GUIZZO): pausa media fra due salti fuori dall'acqua. */
+  GUIZZO_SALTO: 150,
+  /** Fine schema con le bolle in pannocchie: più tempo per raccoglierle (SR-RACCOLTO). */
+  CLEAR_RACCOLTO: 330,
 } as const;
 
-export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper', 'cubo'] as const;
+export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper', 'cubo', 'guizzo', 'pipistrello'] as const;
 export type EnemyKind = (typeof ENEMY_KINDS)[number];
 
-export const ITEM_KINDS = ['mela', 'stella', 'diamante'] as const;
+export const ITEM_KINDS = ['mela', 'stella', 'diamante', 'pannocchia'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /** Power-up: i primi tre sono persistenti fino alla vita persa, gli altri immediati o a tempo. */
@@ -195,6 +206,10 @@ export interface Enemy extends Body {
   fermo?: number;
   /** Quadrotto: sta saltando in avanti per scavalcare un bordino; in volo non si gira. */
   balzo?: boolean;
+  /** Guizzo: quota a cui sta nuotando (sub-pixel). */
+  quota?: number;
+  /** Fase d'ingresso che finisce appena il mostro si posa (dal terzo schema, SR-SETTLE). */
+  sveglia?: boolean;
 }
 
 export interface Trapped {
@@ -290,6 +305,8 @@ export interface ParsedLevel {
   notte: boolean;
   /** I nemici entrano cadendo dal soffitto sopra il loro posto, come nel primo quadro del genere. */
   dallAlto: boolean;
+  /** Riga del pelo dell'acqua vera (SR-ACQUA): da lì al pavimento c'è acqua. null = niente acqua. */
+  acqua: number | null;
   /** ROWS stringhe di COLS caratteri: '#' pieno, '.' vuoto. */
   grid: string[];
   player: Spawn;
@@ -318,6 +335,8 @@ export interface Dev {
   select: boolean;
   /** Voce evidenziata nel selettore. */
   cursor: number;
+  /** Parte della discesa aperta nel selettore (SR-SEL-PARTI); null = si sceglie la parte. */
+  parte: number | null;
 }
 
 /** Classica: i livelli fatti a mano. Casuale: schemi generati all'infinito. */

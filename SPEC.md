@@ -1,7 +1,7 @@
-# SPEC — Saponella v1.27.0
+# SPEC — Saponella v1.28.0
 
 Specifica dei requisiti, tracciabilità verso i test e analisi dei rischi.
-Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **203/203 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 249 difetti iniettati in totale, 243 intercettati e 6 equivalenti, cioè senza effetto osservabile (vedi v1.18 e v1.19 sotto). Nelle versioni precedenti 2 sopravvissuti al primo giro hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06; in v1.18 ne sono sopravvissuti 6, che hanno portato a rinforzare SSR-FONT-01, SSR-FONT-04, SSR-2P-03, SSR-2P-04, SSR-2P-05 e SSR-2P-10. In v1.19 49 difetti su Quadrotto, erba, riva, gocce, atti, scogli e tenda: 48 intercettati e 1 equivalente (la guardia iniziale della funzione erba: il filtro per fascia scarta già gli stessi fili, è solo una scorciatoia). 3 sopravvissuti al primo giro (alghe non diradate, filtro per fascia tolto, renderer che ignora il filtro) hanno portato a rinforzare SSR-SCOGLI-02 e SSR-RIVA-02, e a estrarre il filtro in una funzione pura (`filiDelTema`). In v1.20 9 difetti su tasti, conferma d'uscita e scritte del titolo, tutti intercettati; 2 sopravvissuti al primo giro (contorno mai attivato, renderer che non lo passa) hanno portato a rinforzare SSR-TITOLO-01. In v1.21 25 difetti sul sistema dei comandi: 24 intercettati e 1 equivalente (il limite applicato durante il trascinamento: `apply` lo riapplica comunque); 2 sopravvissuti al primo giro (touch salvato fuori limite, Start del pad ignorato dalla pagina) hanno portato a rinforzare SSR-INPUT-03 e SSR-INPUT-11. In v1.22 3 difetti sulla regola 4: tutti intercettati; quello che fermava i ripiani anche in aria è sopravvissuto al primo giro e ha portato a SSR-ONE-06. In v1.24 7 difetti sul pannello e sui tasti di sviluppo: tutti intercettati. In v1.25 7 difetti su punto bonus e 10 punti: tutti intercettati; 3 sopravvissuti al primo giro (distanza minima, zona irraggiungibile, scelta per impronta) hanno portato a rinforzare SSR-BONUS-01. In v1.26 3 difetti sull'inseguimento del Quadrotto: tutti intercettati. In v1.27 4 difetti sullo scorrimento fra schemi: tutti intercettati.
+Suite: `src/tests/app.test.ts` (ogni test cita l'ID nel titolo). Stato: **220/220 superati** (tsc + vitest, Node 22). I test delle funzionalità nuove sono validati per mutazione: 282 difetti iniettati in totale, 276 intercettati e 6 equivalenti, cioè senza effetto osservabile (vedi v1.18 e v1.19 sotto). Nelle versioni precedenti 2 sopravvissuti al primo giro hanno portato a riscrivere SSR-BUB-08 e SSR-PHY-06; in v1.18 ne sono sopravvissuti 6, che hanno portato a rinforzare SSR-FONT-01, SSR-FONT-04, SSR-2P-03, SSR-2P-04, SSR-2P-05 e SSR-2P-10. In v1.19 49 difetti su Quadrotto, erba, riva, gocce, atti, scogli e tenda: 48 intercettati e 1 equivalente (la guardia iniziale della funzione erba: il filtro per fascia scarta già gli stessi fili, è solo una scorciatoia). 3 sopravvissuti al primo giro (alghe non diradate, filtro per fascia tolto, renderer che ignora il filtro) hanno portato a rinforzare SSR-SCOGLI-02 e SSR-RIVA-02, e a estrarre il filtro in una funzione pura (`filiDelTema`). In v1.20 9 difetti su tasti, conferma d'uscita e scritte del titolo, tutti intercettati; 2 sopravvissuti al primo giro (contorno mai attivato, renderer che non lo passa) hanno portato a rinforzare SSR-TITOLO-01. In v1.21 25 difetti sul sistema dei comandi: 24 intercettati e 1 equivalente (il limite applicato durante il trascinamento: `apply` lo riapplica comunque); 2 sopravvissuti al primo giro (touch salvato fuori limite, Start del pad ignorato dalla pagina) hanno portato a rinforzare SSR-INPUT-03 e SSR-INPUT-11. In v1.22 3 difetti sulla regola 4: tutti intercettati; quello che fermava i ripiani anche in aria è sopravvissuto al primo giro e ha portato a SSR-ONE-06. In v1.24 7 difetti sul pannello e sui tasti di sviluppo: tutti intercettati. In v1.25 7 difetti su punto bonus e 10 punti: tutti intercettati; 3 sopravvissuti al primo giro (distanza minima, zona irraggiungibile, scelta per impronta) hanno portato a rinforzare SSR-BONUS-01. In v1.26 3 difetti sull'inseguimento del Quadrotto: tutti intercettati. In v1.27 4 difetti sullo scorrimento fra schemi: tutti intercettati. In v1.28 33 difetti su acqua vera, ingresso, Guizzo, pipistrello, volo, raccolto, parti, selettore e palestra: tutti intercettati; 6 sopravvissuti al primo giro (rallentamento dei volanti in acqua, cattura con solo la bolla o solo il mostro in acqua, ingresso del terzo schema, verso del pipistrello a fine calma, salto ridotto nel modello di raggiungibilità) hanno portato a rinforzare SSR-ACQUA-02, SSR-ACQUA-03, SSR-ACQUA-04, SSR-SETTLE-03 e SSR-PIPI-01.
 
 Mutanti equivalenti di v1.18: il controllo dei tasti riservati in `bind` (lo ripete `problems`), la guardia della finestra tasti nel gestore della pagina (la finestra ferma già l'evento in cattura), Esc in ascolto (un tasto riservato viene comunque rifiutato), il verso del cambio modalità nel titolo (con due modalità avanti e indietro coincidono).
 
@@ -49,6 +49,13 @@ chiusa, schemi aperti (UR-39), partenza al sicuro.
 | UR-35 | Comandi da tastiera comodi su PC: uno schema predefinito fra i più diffusi, e tasti configurabili. *(v1.18; precisato da UR-44…UR-47 in v1.21)* |
 | UR-36 | Modalità a due giocatori: due rane insieme in campo, sulla stessa tastiera. *(v1.18)* |
 | UR-37 | Una storia in atti, ciascuno con un ambiente proprio: prato, acqua, scogli sott'acqua. *(v1.19; il prato ha sei schemi dalla v1.23)* |
+| UR-60 | Prato rivisto con lo studio dei livelli dell'originale: Chiocciola con un Quadrotto per giro, il Fiore (un grande fiore coi petali come trampolini, con due api), Primo tuffo come riva dello stagno con la partenza in alto e l'acqua vera; la Scala doppia esce dalla campagna e va nella palestra. Ogni schema può far partire la rana dove serve. *(v1.28)* |
+| UR-59 | Scelta veloce dello schema per sviluppatore e tester: prima la parte della discesa, poi lo schema, senza scorrere tutto l'elenco. *(v1.28)* |
+| UR-58 | All'inizio di uno schema i mostri non si possono imbollare tutti di corsa salendo veloci: è ammesso solo nei primi due schemi, e solo a chi è veloce. *(v1.28)* |
+| UR-57 | Come nell'originale, a fine schema le bolle rimaste diventano oggetti da prendere che danno punti (pannocchie), con una regola che il giocatore può capire. *(v1.28)* |
+| UR-56 | Mostri nuovi: un pesce vero che nuota nell'acqua (Guizzo) e un pipistrello col comportamento della balena dell'originale; lo Svolazzo vola ma non attraversa più i blocchi. *(v1.28)* |
+| UR-55 | Acqua vera in alcuni schemi: dentro si salta più basso e i mostri di terra si invischiano; si imbolla solo fuori dall'acqua, e le bolle nell'acqua restano a galla. *(v1.28)* |
+| UR-54 | La campagna segue la discesa: prato, acqua, cava, palazzo sotterraneo, base del mostro finale; circa trenta schemi ben fatti (5, 6, 6, 9, 4). *(v1.28; definiti il prato e l'ordine delle parti, gli schemi di cava, palazzo e base dopo la loro rassegna)* |
 | UR-53 | Ogni schema si progetta e si valuta con i principi fun, challenging e wow (sezione 0); la sfida può essere alta. *(v1.27, principio di design)* |
 | UR-52 | Nel passaggio da uno schema al successivo lo schermo scorre verso il basso, come nell'originale: lo schema corrente se ne va e arriva il seguente, senza dissolvenza, per dare il senso della discesa. *(v1.27)* |
 | UR-51 | Il Quadrotto insegue la rana, in modo leggero, come il camminatore dell'originale. *(v1.26)* |
@@ -106,7 +113,7 @@ chiusa, schemi aperti (UR-39), partenza al sicuro.
 | SR-ONEWAY | **Regola di collisione dei tasselli.** (1) *Da sotto* non collide nessun tassello, né ripiano `#` né blocco `B`: saltando si sale sempre attraverso, anche attraverso pile di qualunque altezza. (2) *Di lato* collidono solo i muri esterni e i blocchi `B`; i ripiani `#` no. (3) *Da sopra* ci si posa in cima a una pila o a un ripiano — di qualunque altezza e tipo — **solo se scendendo sopra c'è spazio per tutto il corpo**: un tassello sotto almeno un piede e nessun tassello nelle due righe sopra, su tutte le colonne occupate dal corpo. Altrimenti si continua a cadere. La regola vale per l'**atterraggio in discesa**: chi è già appoggiato su una superficie ci resta. (4) *Di lato, stando appoggiati* (v1.22): anche un ripiano `#` all'altezza del corpo ferma come un blocco, così chi sta in piedi non è mai dentro un tassello; sotto una sporgenza con meno di due righe libere ci si ferma, e la si supera saltando. In aria resta la regola 2. Vale per giocatore, mostri, bonus e power-up (stessa fisica); il modello di raggiungibilità usa la stessa definizione di posizione valida. | UR-29, UR-30 |
 | SR-ROOMS | **Schemi a più stanze.** Ogni stanza è una mappa completa con il suo punto di ripartenza. Le porte sono aperture alte tre tasselli nei muri laterali, con un davanzale sotto; ogni porta ha la sua porta di ritorno sul lato opposto della stanza collegata (verificato dal parser). Si passa stando in piedi sul davanzale e spingendo verso il muro; **solo il giocatore** attraversa (in due, entrambe le rane insieme: SR-2P), mostri, bolle e oggetti si fermano al muro. Il passaggio dura T.DOOR tick con un sipario che si ritira nel verso del cammino, e intanto il mondo è fermo. La stanza lasciata resta **congelata** esattamente com'era; il cronometro dello schema è **unico** (SBRIGATI e tempesta valgono ovunque; la tempesta ricompare nella stanza nuova). Morendo si riparte nella stanza in cui si è. Lo schema si completa solo quando **tutte** le stanze sono vuote. | UR-32 |
 | SR-NIGHT | **Notte.** Proprietà di schema, solo di presentazione: la simulazione non la vede. Buio sopra la scena (sotto l'HUD e il sipario delle porte), con fori di luce sfumati: attorno alla rana, a raggio **costante** (lieve respiro; più stretto durante la morte); attorno a ogni bolla, con raggio proporzionale alla vita rimasta, quindi la luce **svanisce** man mano che la bolla invecchia. Per le bolle con un nemico dentro la vita è il tempo alla fuga (più breve per il Chicco): lo spegnersi è anche un avviso. Notturni in campagna: Nicchie, Camere, Cattedrale; nella casuale uno schema ogni cinque; coi comandi di sviluppo il tasto N accende e spegne la notte su qualunque schema. La notte aggiunge NIGHT_DIFFICULTY alla difficoltà dello schema. Stessa resa nei due backend (velo blu nel pixel, verde nel Matrix). | UR-33 |
-| SR-GYM | **Palestra.** Schema di due stanze fuori dalla campagna, aperto solo coi comandi di sviluppo (tasto 0 o pulsante GYM). Non si completa mai e non mette fretta (niente SBRIGATI, tempesta né acqua). Stanza 1: ripiani a 2, 3, 4, 5 e 6 righe dal pavimento (il 6 è fuori portata per costruzione), ripiano largo da attraversare dal basso, pila di 2 blocchi con spazio sopra e pila di 3 ripiani senza, varco nel pavimento per il wrap, porta a destra. Stanza 2: fossi di 2, 3, 4 e 5 colonne e un recinto con due camminatori per bolle e scudo, porta a sinistra. | UR-31 |
+| SR-GYM | **Palestra.** Schemi di prova fuori dalla campagna: la Palestra (due stanze) e, dalla 1.28, la Scala doppia. La Palestra, aperto solo coi comandi di sviluppo (tasto 0 o pulsante GYM). Non si completa mai e non mette fretta (niente SBRIGATI, tempesta né acqua). Stanza 1: ripiani a 2, 3, 4, 5 e 6 righe dal pavimento (il 6 è fuori portata per costruzione), ripiano largo da attraversare dal basso, pila di 2 blocchi con spazio sopra e pila di 3 ripiani senza, varco nel pavimento per il wrap, porta a destra. Stanza 2: fossi di 2, 3, 4 e 5 colonne e un recinto con due camminatori per bolle e scudo, porta a sinistra. | UR-31 |
 | SR-POPPER | Chicco: cammina come la Molla, resta nella bolla TRAP_TIME_POPPER (3 s invece di 8) e, se sfugge, ne esce in due, arrabbiati e in direzioni opposte. Il raddoppio si ferma a MAX_ENEMIES nemici a schermo. | UR-27 |
 | SR-MAIS | Schema "Mais": la parola MAIS in blocchi col font 5×7 del gioco, una fila di pioli, una vasca con pareti di blocchi e sei Chicchi, gradini a destra. Pavimento e soffitto senza varchi: nessuna scorciatoia col wrap sotto la vasca. | UR-28 |
 | SR-GFX | Due backend grafici con la stessa interfaccia `draw(stato, pausa)`: "pixel" (sprite) e "matrix" (caratteri su pioggia di glifi). Si cambiano in partita con T o col pulsante accanto a pausa e audio, e con `#matrix` nell'indirizzo si parte già in grafica Matrix. Nessuno dei due modifica lo stato; i testi a schermo condivisi stanno in un solo modulo. | UR-26 |
@@ -117,12 +124,12 @@ chiusa, schemi aperti (UR-39), partenza al sicuro.
 | SR-RAMP | La velocità dei nemici cresce del 10% ogni RAMP_STEP fino a +50%, e con essa la frequenza dei tentativi di salto: la pressione aumenta anche prima di SBRIGATI. | UR-21 |
 | SR-WATER | Bolle d'acqua che entrano da un varco del pavimento e salgono; al contatto col giocatore si rompono in un fiotto di gocce che scorre sui ripiani, cade dai bordi, travolge i nemici (che lasciano un diamante) e trascina il giocatore finché non salta. | UR-22 |
 | SR-CAMP | Campagna unica: i 6 livelli iniziali più i 15 schemi in un solo elenco, ordinato per difficoltà crescente da una metrica esplicita (pericolosità dei nemici + quanto lo schema è stretto). Le modalità diventano CAMPAGNA e CASUALE. | UR-17, UR-18 |
-| SR-SETTLE | All'ingresso in uno schema i nemici entrano dall'alto, si posano e restano inerti per T.SETTLE: non inseguono e non feriscono, ma si possono già imbottigliare. | UR-19 |
+| SR-SETTLE | All'ingresso in uno schema i nemici entrano dall'alto e si posano; finché sono inerti non inseguono e non feriscono, ma si possono già imbottigliare. Dalla 1.28: nei primi due schemi (e in palestra) chi cammina resta inerte T.SETTLE (un secondo) contato dall'arrivo sul ripiano; dal terzo schema parte appena posato; i volanti restano inerti T.SETTLE_VOLO (mezzo secondo). | UR-19, UR-58 |
 | SR-DEV-TOUCH | Attivazione dei comandi di sviluppo da touch: pulsante DEV fra le icone di servizio (pausa, audio), che accende e spegne. | UR-16 |
 | SR-UI | Controlli touch a larghezze frazionarie, mai assolute. A sinistra la croce direzionale con frecce grandi (34–52 px); a destra le azioni **a triangolo**: SCUDO sopra, SALTO e BOLLA sotto, in una griglia a due colonne. Audio, pausa, grafica, COMANDI (dalla v1.21 anche su touch) e DEV sono icone fuori dalla fila, in una fila loro sopra lo schermo (dalla v1.18: sovrapposte al canvas coprivano l'HUD del secondo giocatore). | UR-14 |
 | SR-SCH-POCKET | Il modello distingue zona raggiungibile a salti, camere (solo con le bolle) e trappole. Le camere sono ammesse; le trappole — posizioni da cui non si torna allo spawn — no, e non ci si può far comparire giocatore o nemici. | UR-15 |
 | SR-SCH | Terza modalità SCHEMI: 12 livelli disegnati a mano, giocati in fila fino alla vittoria, selezionabili dal titolo. | UR-12 |
-| SR-SEL | Selettore di livello nei comandi di sviluppo: elenco con nomi, navigabile da tastiera e da touch, che carica la voce scelta e congela il gioco mentre è aperto. | UR-13 |
+| SR-SEL | Selettore di livello nei comandi di sviluppo: elenco con nomi, navigabile da tastiera e da touch, che carica la voce scelta e congela il gioco mentre è aperto. Nella campagna va per parti (SR-SEL-PARTI). | UR-13 |
 | SR-SHD | Scudo: terzo pulsante, cariche limitate (2 per vita, max 4, ripristinate a ogni livello), attivazione di 18 tick (300 ms) che respinge i nemici nel raggio, devia i semi e rende invulnerabili. Con il power-up Scudo respinge e stordisce per 2 s. | UR-11 |
 | SR-SHD-SAFE | Nemici respinti o storditi non feriscono: lo scudo non deve uccidere al proprio termine. | UR-11 |
 | SR-DEV | Modalità sviluppatore: spenta di default, attivabile solo esplicitamente; selezione del livello, dello schema casuale (famiglia e lettera), invulnerabilità, svuota nemici, ricarica, power-up, vita extra, avanzamento di un fotogramma. Comandi da tastiera e da barra touch. | UR-10 |
@@ -131,7 +138,7 @@ chiusa, schemi aperti (UR-39), partenza al sicuro.
 | SR-CUBO | Quadrotto, ottavo nemico: con `dallAlto` entra cadendo dal soffitto; gira lo schema scendendo ripiano per ripiano fino al pavimento, poi risale saltando; fra i bordini (`B`) va e viene e a caso li scavalca (1/4, arrabbiato 1/2); al bordo aperto si gira (3/4); salta da solo solo per scavalcare, risalire o se fermo da 20 tick. Pericolosità 0,8, il più mansueto. | UR-38 |
 | SR-CUBO-CHASE | Ogni 1,5 s (90 tick) il Quadrotto appoggiato, con probabilità 1/3 (1/2 arrabbiato), shall voltarsi verso la rana se è a più di un tassello, e scegliere di salire se lei è più in alto di 2 tasselli (e c'è un ripiano sopra) o di scendere se è più in basso. Per il resto fa il suo giro. | UR-51 |
 | SR-SCROLL | Finito uno schema, prima della presentazione del successivo, lo schermo shall scorrere per 2 s (120 tick) con avvio e arrivo morbidi: lo schema finito sale e quello nuovo arriva attaccato da sotto, con le loro decorazioni; le rane, ognuna nella sua bolla, scendono dal punto in cui erano alla partenza nuova. Durante lo scorrimento il gioco è fermo. Non scorrono la prima partita, la vittoria e i salti della modalità sviluppatore. Vale per entrambi gli stili grafici. | UR-52 |
-| SR-ATTI | `LevelDef.atto` raggruppa gli schemi della storia; la campagna ordina per atto (gli schemi senza atto in coda) e dentro l'atto per difficoltà. | UR-37 |
+| SR-ATTI | `LevelDef.atto` raggruppa gli schemi della storia; la campagna ordina per atto e dentro l'atto per difficoltà. Dalla 1.28 l'ordine degli atti è quello delle parti della discesa (SR-PARTI). | UR-37 |
 | SR-ERBA | Tema prato (atto 1): fili d'erba solo sulle superfici calpestabili, che ondeggiano col tempo e si piegano lontano da chi ci passa. Solo grafica. | UR-37 |
 | SR-RIVA | Atto 2: tema riva a fasce (erba in alto, muschio, pietra bagnata in basso) e stagno; gocce che si staccano dai ripiani bagnati e schizzano sul primo appoggio; vesti acquatiche dei mostri (pesce, libellula, goccia) solo nei temi d'acqua; `waterEvery` per schema (0 nel primo, doppio dal secondo). Niente Gommolo né Spettro; lo Spruzzo debutta nell'ultimo schema. | UR-40 |
 | SR-HOP | Il Saltarello tenta il salto grande solo se la rana è più in alto entro 2 tasselli in orizzontale, e solo con probabilità 1/3 (1/2 arrabbiato); altrimenti saltella. | UR-40 |
@@ -148,6 +155,16 @@ chiusa, schemi aperti (UR-39), partenza al sicuro.
 | SR-TITOLO | Titolo e presentazione: velo scuro (0,62 nel titolo, 0,45 nella presentazione) e scritte col contorno pieno di un pixel oltre all'ombra; voci di menu non scelte più chiare. Il contorno vale solo lì. | UR-43 |
 | SR-CHIOC | Schema "Chiocciola" (atto 1, tema prato): guscio a spirale quadrata con pareti verticali di blocchi e anelli di ripiani, corridoi alti due righe, ingresso dalla bocca in alto a sinistra e da sotto attraverso i ripiani; sotto il guscio il piede, a sinistra la testa con due antenne; aperto in alto e in basso; tutto raggiungibile. | UR-48 |
 | SR-BONUS | Ogni schema (e ogni stanza) shall avere un punto bonus calcolato dalla mappa: un appoggio raggiungibile, ad almeno 8 tasselli dalla partenza della rana (o il più lontano), scelto da un'impronta della mappa e quindi uguale a ogni partita. A 10 s di livello shall comparire lì un solo power-up, di tipo casuale pesato; le catene shall non far cadere power-up. Solo i comandi di sviluppo ne generano altri. | UR-49 |
+| SR-PARTI | La campagna shall andare per parti della discesa: atto 1 prato, atti 2 e 3 acqua, 4 cava, 5 palazzo sotterraneo, 6 base finale; gli schemi senza atto (da assegnare, in attesa della rassegna) shall stare fra la cava e il palazzo. Dentro la parte, per difficoltà. Mais shall essere nel palazzo, come cucina. | UR-54 |
+| SR-PRATO | Il prato shall avere cinque schemi: Omaggio, Scaffali, Chiocciola, Fiore, Primo tuffo. Nel prato shall comparire solo Quadrotti, salvo le api del Fiore e i Guizzi dell'acqua di Primo tuffo; la Chiocciola shall avere sei Quadrotti, uno per giro della spirale. La Molla shall debuttare dopo il prato (nella Torre). La Scala doppia shall essere solo in palestra. Ogni schema shall poter mettere la partenza della rana dove vuole. | UR-60 |
+| SR-FIORE | Il Fiore shall essere un unico grande fiore: petali di ripiani corti ad almeno cinque altezze, un cuore a coppa, uno stelo di blocchi con le foglie; molti Quadrotti e due Svolazzi, che nel suo tema vestono da ape. Tema proprio: petali rosa, stelo e foglie verdi. | UR-60 |
+| SR-RIVA2 | Primo tuffo shall essere l'ultimo schema del prato: chiuso sopra e sotto, partenza della rana sul trampolino in alto, acqua vera dalla riga 22 con le ninfee sul pelo, Quadrotti sulle ninfee e sulle rive, due Guizzi nell'acqua; niente bolle d'acqua. Tema proprio: erba in alto, ninfee verdi in basso. | UR-55, UR-60 |
+| SR-ACQUA | Uno schema shall poter dichiarare l'acqua vera (`acqua`: riga del pelo, da 4 a 24). È nell'acqua chi ha il centro del corpo sotto il pelo. Nell'acqua la rana shall saltare con JUMP_V_ACQUA (più basso); i mostri di terra shall andare a metà velocità e saltare più basso; volanti e Guizzo no. Si shall imbollare solo se bolla e mostro sono entrambi fuori dall'acqua. Una bolla nell'acqua shall risalire fino al pelo e restare a galla, mezza fuori, senza andare al soffitto. Il modello di raggiungibilità shall usare il salto ridotto per chi parte dall'acqua. L'acqua pesa 1,5 nella difficoltà. Disegno: velo azzurro sopra a chi è immerso, pelo che ondeggia 2 px sotto il bordo della riga (le ninfee restano a galla); nello stile Matrix onde `~`. | UR-55 |
+| SR-GUIZZO | Il Guizzo shall nuotare nell'acqua vera senza gravità, avanti e indietro e a quote che cambia, senza entrare nei tasselli; ogni T.GUIZZO_SALTO circa shall guizzare fuori con un salto verso la rana e ricadere; fuori dall'acqua cade, e a secco saltella. Nell'acqua non si cattura. | UR-56 |
+| SR-PIPI | Il pipistrello shall volare per T.PIPI_CALMO piatto e lento (un quarto della velocità), poi impazzire: diagonale a velocità piena, partendo verso la rana, rimbalzando su muri, ripiani e blocchi senza entrarci, così nelle sagome strette resta a sbattere. | UR-56 |
+| SR-VOLO | Lo Svolazzo shall volare in diagonale rimbalzando su muri, ripiani e blocchi, senza attraversarli (un asse alla volta; chi è già dentro un tassello passa finché non ne esce). | UR-56 |
+| SR-RACCOLTO | Quando muore l'ultimo mostro, se lo schema è un quinto (5°, 10°, …) oppure se il punteggio di un giocatore ha cifra delle decine uguale a quella delle centinaia, ogni bolla rimasta (anche a galla) shall diventare una pannocchia da 500 punti; lo schema shall restare aperto T.CLEAR_RACCOLTO (5,5 s) per raccoglierle, e due scritte shall spiegare il perché ("RACCOLTO!" e "OGNI 5 SCHEMI" o "DECINE = CENTINAIA"). | UR-57 |
+| SR-SEL-PARTI | Nella campagna il selettore shall mostrare prima le parti della discesa, col numero di schemi, e la palestra; scelta una parte, la prima voce shall tornare alle parti e le altre shall essere gli schemi col loro numero di campagna. Si apre sulla parte e sullo schema in corso. Nella casuale resta l'elenco dei primi 24. Il passo di uno schema col − e il + resta. | UR-59 |
 | SR-SCORE-10 | Ogni bolla rotta dal giocatore (anche per catena, vuota o con un mostro, oltre ai punti del mostro) e ogni rimbalzo su una bolla shall valere 10 punti a quel giocatore; le bolle che scadono da sole no. | UR-50 |
 | SR-ARC-02 | Una sola implementazione della fisica: il modello di raggiungibilità deriva la portata del salto dalle stesse costanti della simulazione, e il test la confronta con la simulazione reale. | qualità |
 
@@ -316,17 +333,18 @@ Tracciabilità ai moduli: SR-INPUT-KEYS → `src/keys.ts`, `src/input.ts`; SR-IN
 | SSR-CAMP-01 | La campagna contiene tutti i livelli iniziali e tutti gli schemi, senza doppioni | `SSR-CAMP-01` |
 | SSR-CAMP-02 | Ordinata per difficoltà crescente; l'ultimo vale più del doppio del primo | `SSR-CAMP-02` |
 | SSR-CAMP-03 | La metrica cresce con nemici più pericolosi e con meno posizioni disponibili | `SSR-CAMP-03` |
-| SSR-SETTLE-01 | I nemici entrano dall'alto, si posano e non inseguono durante la fase | `SSR-SETTLE-01` |
+| SSR-SETTLE-01 | Nei primi due schemi i nemici entrano dall'alto, si posano e restano inerti un secondo contato dall'arrivo | `SSR-SETTLE-01` |
+| SSR-SETTLE-03 | Dal terzo schema chi cammina parte appena posato, chi vola dopo mezzo secondo | `SSR-SETTLE-03` |
 | SSR-SETTLE-02 | Durante la fase non feriscono, ma si possono già catturare | `SSR-SETTLE-02` |
 | SSR-SCH-02 | Spawn liberi e appoggiati, nemici distanziati dal giocatore | `SSR-SCH-02` |
 | SSR-SCH-03 | Nessuna trappola, camere sotto un quarto delle posizioni, spawn fuori dalle camere | `SSR-SCH-03` |
 | SSR-SCH-04 | La modalità SCHEMI li gioca in fila e finisce in vittoria | `SSR-SCH-04` |
 | SSR-SCH-05 | In ogni schema i nemici si muovono e restano nel campo | `SSR-SCH-05` |
-| SSR-SEL-01 | Il selettore si apre solo con i comandi attivi, partendo dal livello in corso | `SSR-SEL-01` |
+| SSR-SEL-01 | Il selettore si apre solo con i comandi attivi, sulla parte e sullo schema in corso | `SSR-SEL-01` |
 | SSR-SEL-02 | Col selettore aperto la simulazione resta ferma | `SSR-SEL-02` |
-| SSR-SEL-03 | ← → scorrono in tondo; BOLLA carica la voce scelta e marca la partita | `SSR-SEL-03` |
+| SSR-SEL-03 | Prima la parte, poi lo schema; ← → in tondo; BOLLA conferma; la prima voce torna alle parti; la scelta marca la partita | `SSR-SEL-03` |
 | SSR-SEL-04 | SALTO e SCUDO saltano di quattro voci | `SSR-SEL-04` |
-| SSR-SEL-05 | Etichette corrette per classica, schemi e casuale | `SSR-SEL-05` |
+| SSR-SEL-05 | Etichette di parti (col numero di schemi), schemi e casuale; la palestra è l'ultima parte e ne carica gli schemi | `SSR-SEL-05` |
 | SSR-SHD-01 | Durata 300 ms, una carica per attivazione, cariche iniziali ≤ 3; tenere premuto non riattiva | `SSR-SHD-01` |
 | SSR-SHD-02 | Senza cariche non si attiva e lo segnala | `SSR-SHD-02` |
 | SSR-SHD-03 | Respinge ogni tipo di nemico nel raggio, non quelli fuori | `SSR-SHD-03` |
@@ -345,7 +363,7 @@ Tracciabilità ai moduli: SR-INPUT-KEYS → `src/keys.ts`, `src/input.ts`; SR-IN
 | SSR-DEV-08 | Spegnendo la modalità si azzerano god mode, schema forzato e pannello | `SSR-DEV-08` |
 | SSR-DEV-09 | Con i comandi spenti la simulazione è bit-identica alla versione senza dev | `SSR-DEV-09` |
 | SSR-DEV-10 | Nel file impacchettato `#dev` accende la modalità e la barra comandi funziona | `SSR-DEV-10` |
-| SSR-SCH-01 | 27 schemi in `schemi.ts` con nomi distinti; righe solo di `#`, `.`, `:`, `B`, `|`, `,` | `SSR-SCH-01` |
+| SSR-SCH-01 | 26 schemi in `schemi.ts` con nomi distinti; righe solo di `#`, `.`, `:`, `B`, `|`, `,` | `SSR-SCH-01` |
 | SSR-CAMP-02 | Campagna ordinata per atto e, dentro l'atto, per difficoltà; i primi 16 sono 6+5+5 | `SSR-CAMP-02` |
 | SSR-CUBO-01 | In Omaggio il Quadrotto entra cadendo dal soffitto, si posa sul ripiano più alto, è catturabile anche cadendo | `SSR-CUBO-01` |
 | SSR-CUBO-02 | Gira tutto lo schema: scende fino al pavimento e risale saltando | `SSR-CUBO-02` |
@@ -353,6 +371,22 @@ Tracciabilità ai moduli: SR-INPUT-KEYS → `src/keys.ts`, `src/input.ts`; SR-IN
 | SSR-CUBO-04 | Non salta mai di sua iniziativa scendendo | `SSR-CUBO-04` |
 | SSR-CUBO-05 | Arrabbiato scavalca e risale più spesso; pericolosità minima | `SSR-CUBO-05` |
 | SSR-SCROLL-01 | Allo scadere di CLEAR parte lo scorrimento col vecchio schema e le posizioni delle rane; durante lo scorrimento presentazione e nemici sono fermi; avanzamento morbido 0→1; nel disegno il vecchio schema sale e il nuovo arriva da sotto, attaccati; i salti di livello di sviluppo non scorrono; dopo l'ultimo schema niente scorrimento | `SSR-SCROLL-01`, `SSR-GAME-01`, `SSR-SCH-04` |
+| SSR-ACQUA-01 | Nell'acqua la rana salta più basso, entro JUMP_ROWS_ACQUA; portata del salto dall'acqua più corta | `SSR-ACQUA-01` |
+| SSR-ACQUA-02 | Nell'acqua i mostri di terra vanno a metà velocità, il Guizzo a velocità piena | `SSR-ACQUA-02` |
+| SSR-ACQUA-03 | Si imbolla solo con bolla e mostro fuori dall'acqua; la bolla nell'acqua resta a galla sul pelo | `SSR-ACQUA-03` |
+| SSR-ACQUA-04 | Pelo fuori quota rifiutato; l'acqua pesa nella difficoltà; il modello di raggiungibilità usa il salto ridotto | `SSR-ACQUA-04` |
+| SSR-GUIZZO-01 | Il Guizzo nuota senza entrare nei tasselli, guizza fuori e ricade | `SSR-GUIZZO-01` |
+| SSR-GUIZZO-02 | Nell'acqua non si cattura; fuori, mentre guizza, sì | `SSR-GUIZZO-02` |
+| SSR-PIPI-01 | Pipistrello piatto e lento per T.PIPI_CALMO, poi diagonale verso la rana; mai dentro un tassello | `SSR-PIPI-01` |
+| SSR-VOLO-01 | Nel Fiore e nel Pozzo lo Svolazzo non entra mai in ripiani o blocchi e si muove | `SSR-VOLO-01` |
+| SSR-RACCOLTO-01 | Regola delle decine e centinaia; ogni quinto schema | `SSR-RACCOLTO-01` |
+| SSR-RACCOLTO-02 | Con la regola attiva le bolle diventano pannocchie, più tempo e due scritte; senza, restano bolle | `SSR-RACCOLTO-02` |
+| SSR-PARTI-01 | Parti della discesa, ordine con gli schemi da assegnare prima del palazzo, Mais nel palazzo | `SSR-PARTI-01` |
+| SSR-PRATO-01 | Mostri del prato; la Molla debutta nella Torre; niente Scala doppia in campagna | `SSR-PRATO-01` |
+| SSR-FIORE-01 | Petali a cinque o più altezze, stelo di blocchi, due api e molti Quadrotti, tutto raggiungibile; veste d'ape | `SSR-FIORE-01` |
+| SSR-RIVA2-01 | Primo tuffo ultimo del prato, chiuso, partenza in alto, ninfee sul pelo, due Guizzi nell'acqua, nessuna trappola | `SSR-RIVA2-01` |
+| SSR-GYM-03 | La Scala doppia è nella palestra, si apre e si ricarica | `SSR-GYM-03` |
+| SSR-MAIS-01 | Mais nel palazzo, con due pipistrelli | `SSR-MAIS-01` |
 | SSR-CUBO-07 | Su 60 semi, in 1,5 s il Quadrotto si volta verso la rana sullo stesso ripiano fra il 15% e il 60% delle volte (prima: mai); con la rana in alto sceglie di risalire almeno nel 15% | `SSR-CUBO-07` |
 | SSR-CUBO-06 | Al bordo aperto di solito si gira, a volte cade | `SSR-CUBO-06` |
 | SSR-ERBA-01 | Primi cinque schemi a tema erba; fili solo sulle superfici calpestabili | `SSR-ERBA-01` |
@@ -480,6 +514,12 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | RISK-86 | Un pad diverso dalla mappatura standard assegna i pulsanti a caso | SR-INPUT-PAD | 2 | 3 | 3 | 18 | Rimappatura per pad nella finestra, col nome del pad; la levetta funziona comunque | aperto: da provare con pad reali |
 | RISK-87 | Un pulsante touch spostato fuori schermo o sotto un altro | SR-INPUT-TOUCH | 3 | 2 | 2 | 12 | Spostamenti limitati a metà fascia, scala 70–140%, ripristino sempre a portata (barra SPOSTA e scheda TOUCH) | 3·1·1 = 3 |
 | RISK-88 | Tasti di gioco che coincidono coi comandi di sviluppo (K, L, F, G, H, punto) | SR-DEV-PANEL | 1 | 5 | 1 | 5 | In v1.24 i comandi di sviluppo sono passati a tasti che nessuno schema usa (SSR-DEV-12); i tasti di gioco restano comunque prioritari se rimappati | 1·1·1 = 1 |
+| RISK-97 | La rana resta chiusa nell'acqua: col salto ridotto non arriva alle ninfee | SR-ACQUA | 4 | 3 | 2 | 24 | Il modello di raggiungibilità usa il salto dall'acqua (SSR-ACQUA-04) e Primo tuffo è verificato senza trappole (SSR-RIVA2-01); il rimbalzo sulle bolle a galla resta a salto pieno, una via d'uscita in più | 4·1·1 = 4 |
+| RISK-96 | Un volante resta murato in un tassello (nato lì o spinto dallo scudo) e trema sul posto | SR-VOLO, SR-PIPI | 3 | 2 | 2 | 12 | Chi è già dentro un tassello si muove libero finché non ne esce; test su Fiore, Pozzo e Mais per 15–20 s senza mai entrare (SSR-VOLO-01, SSR-PIPI-01) | 3·1·1 = 3 |
+| RISK-95 | Le bolle a galla ingombrano l'acqua e confondono | SR-ACQUA | 2 | 4 | 1 | 8 | Accettato dal committente: fa parte del gioco; in compenso a fine schema diventano tante pannocchie (SR-RACCOLTO) | 2·4·1 = 8 |
+| RISK-94 | Il giocatore non capisce perché le bolle diventano pannocchie | SR-RACCOLTO | 2 | 3 | 2 | 12 | Due scritte spiegano il motivo ("OGNI 5 SCHEMI" o "DECINE = CENTINAIA"); regola descritta nel README | 2·2·1 = 4 |
+| RISK-93 | Salto di difficoltà fra la Chiocciola e il Fiore, e calo all'inizio dell'acqua | SR-PRATO, SR-PARTI | 2 | 3 | 2 | 12 | Voluto: il committente alza la sfida e l'inizio dell'acqua fa da respiro, come nell'originale; da rivedere giocando | 2·3·1 = 6 |
+| RISK-92 | Con l'ingresso accorciato i mostri feriscono la rana appena arrivati | SR-SETTLE | 3 | 2 | 2 | 12 | Dal terzo schema partono solo da posati, e la rana parte comunque lontana (SSR-SCH-02); nei primi due schemi un secondo contato dall'arrivo | 3·1·1 = 3 |
 | RISK-91 | Il pannello di sviluppo copre la rana e gran parte del campo | SR-DEV-PANEL | 2 | 5 | 2 | 20 | Segnalato dal committente. Pannello di cinque righe semitrasparente, posizionato lontano dalle rane; barra su telefono a una riga | 2·1·1 = 2 |
 | RISK-89 | Un pad che tiene premuto un pulsante sblocca la pausa a ogni fotogramma | SR-INPUT-PAD | 2 | 3 | 2 | 12 | Trovato in revisione del codice: la ripresa avviene solo al fronte di pressione | 2·1·1 = 2 |
 | RISK-90 | In Zigzag la rana camminava dentro il gradino di sopra (corpo nel tassello, poi caduta) | SR-ONEWAY | 3 | 5 | 3 | 45 | Segnalato dal committente. Causa: di lato i ripiani si attraversavano anche stando appoggiati, e la regola "chi è appoggiato resta" la teneva in piedi col corpo nel gradino. Regola 4: da appoggiati i ripiani fermano di lato. Verificato su tutti gli schemi (SSR-ONE-05); mostri fermi invariati in 40 s × 3 semi su ogni schema | 3·1·1 = 3 |
@@ -555,6 +595,13 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 | DEC-109 | Inseguimento del Quadrotto a decisioni rade e casuali | presa | "Leggera", ha chiesto il committente: una decisione ogni 1,5 s, accettata una volta su tre. Misurato su Omaggio, Scaffali, Scala doppia e Chiocciola: la distanza media dalla rana scende di circa un tassello |
 | DEC-110 | Scorrimento dopo "livello completato" e prima della presentazione | presa | Lo schema nuovo si carica alla fine di CLEAR come prima, poi scorre; la presentazione col nome resta, ma arriva a scorrimento finito. Le rane scendono in una bolla come nell'originale |
 | DEC-111 | Principi fun, challenging, wow come criterio di progetto e di revisione degli schemi | presa dal committente | Dopo dieci schemi giocati: difficoltà ok, ma poca varietà e poco effetto. La complessità è il risultato dei tre, non un obiettivo separato |
+| DEC-112 | Attesa d'ingresso contata dall'arrivo sul ripiano, non dalla comparsa | presa | In Omaggio i mostri cadono dal soffitto: contando dalla comparsa, il secondo sarebbe finito in volo. "Un secondo dopo essere arrivati" è anche come lo ha chiesto il committente |
+| DEC-113 | Schemi da assegnare fra la cava e il palazzo | presa | Mais va nel palazzo, più avanti; gli schemi senza parte sono quelli della rassegna ancora da fare e stanno dove arriverà la cava, così l'ordine non si rompe nel frattempo |
+| DEC-114 | Scala doppia nella palestra, non eliminata | presa dal committente | Resta utile per provare salti e mostri a ogni piano |
+| DEC-115 | Guizzo e pipistrello come volanti (`flies`) | presa | Nascono senza appoggio e la spinta dello scudo li muove senza gravità; il Guizzo usa la gravità solo fuori dall'acqua |
+| DEC-116 | Pannocchia da 500 punti, schema aperto 5,5 s | presa | Come la frutta dell'originale: tante bolle valgono molto; il tempo basta per raccoglierne buona parte, non tutte |
+| DEC-117 | Il pelo dell'acqua si disegna 2 px sotto il bordo della riga | presa | Le ninfee stanno sulla riga del pelo: con il pelo sul bordo sembravano affondate |
+| DEC-118 | Lo Svolazzo resta diverso dal pipistrello per velocità e per la calma iniziale | presa | Entrambi rimbalzano in diagonale; il pipistrello parte calmo e poi è molto più veloce. L'inseguimento alla Pulpul resta da valutare |
 | DEC-62 | Il criterio d'atterraggio è lo spazio per il corpo, non l'altezza della pila | presa | Richiesta iniziale formulata sulle altezze ("2 o 3 blocchi impilati"); chiarita dal committente: vale per ogni altezza e ogni tassello, e conta lo spazio in discesa. Sostituisce il controllo per colonna di DEC-61 |
 | DEC-68 | La luce della rana è costante; svanisce solo quella delle bolle | presa, da confermare | La richiesta si presta a due letture. Con la luce della rana che si consuma lo schema diventerebbe ingiocabile col passare del tempo; così le bolle diventano lampade da tenere accese sparando |
 | DEC-69 | La notte è solo presentazione, non un parametro della simulazione | presa | Separazione `game/` → `render/` già in essere: la notte cambia cosa vedi, non cosa succede. Verificato da SSR-NIGHT-03 |
@@ -605,59 +652,19 @@ Non coperti da test automatici (verifica manuale, **non ancora eseguita su dispo
 
 Decisioni prese col committente e raccolte nel CHANGELOG ("Prossima versione"). Non sono ancora requisiti
 in vigore: non hanno test né tracciabilità. Nella sessione di sviluppo ciascuno diventa UR, SR e SSR con
-gli ID regolari, i test e le voci di rischio e di decisione. Formulazione come requisito, per non perdere
-l'intento.
-
-### Campagna e storia
+gli ID regolari. Quelli della 1.28 (PIAN-01…04, 10…14, 20, 21, 30…35, 40) sono diventati UR-54…UR-60 e i
+loro SR; PIAN-15 è stato deciso così: Scaffali resta come l'originale.
 
 | ID | Requisito pianificato | Stato |
 |---|---|---|
-| PIAN-01 | La campagna shall contare circa 30 schemi, divisi per parti della discesa: prato 5, acqua 6, cava 6, palazzo sotterraneo 9, base finale 4. | deciso |
-| PIAN-02 | La discesa shall seguire questo filo: prato all'aperto, stagno e acqua, cava scavata nella roccia (poca o niente acqua) che si rivela la tana di un gruppo di creature, stanze decorate di un palazzo sotterraneo, base del mostro finale. | deciso |
-| PIAN-03 | In modalità sviluppatore la scelta dello schema shall procedere per parte della discesa e poi per schema, e shall permettere anche di andare dritti a un singolo schema. | deciso |
-| PIAN-04 | Ogni schema shall poter dichiarare la partenza della rana in un punto qualsiasi, non solo in basso; il punto bonus resta lontano dalla partenza (SR-BONUS). | deciso |
-| PIAN-05 | Ogni schema shall avere forma, idea e colore propri, dentro la famiglia di colori della sua parte della discesa. | in discussione (colore) |
-
-### Prato
-
-| ID | Requisito pianificato | Stato |
-|---|---|---|
-| PIAN-10 | Il prato shall essere: Omaggio, Scaffali, Chiocciola, Fiore, Riva. La Scala doppia shall uscire dalla campagna ed essere disponibile come schema della palestra. | deciso |
-| PIAN-11 | Nel prato shall comparire solo Quadrotti, con l'unica eccezione delle api del Fiore; dalla Chiocciola in poi i Quadrotti aumentano. La Chiocciola ha sei Quadrotti, uno per giro della spirale. | deciso |
-| PIAN-12 | Il Fiore (ex Trampolini) shall essere un unico grande fiore che riempie lo schermo, con i petali come ripiani corti a tante altezze; mostri: molti Quadrotti e due api. | deciso |
-| PIAN-13 | La Riva (ex Primo tuffo) shall essere l'ultimo schema del prato: trampolino in alto, ninfee e increspature in basso, partenza della rana in alto, strato d'acqua vera sul fondo; mostri: Quadrotti sulle ninfee e due pesci nell'acqua. | deciso |
-| PIAN-14 | Dopo l'arrivo, i mostri shall restare inerti per un secondo nei primi due schemi (Omaggio, Scaffali) e shall partire appena posati dal terzo schema in poi. | deciso |
-| PIAN-15 | La forma di Scaffali shall restare simile allo schema dell'originale a cui si ispira. | deciso (scartati gli scaffali sfalsati) |
-
-### Acqua vera
-
-| ID | Requisito pianificato | Stato |
-|---|---|---|
-| PIAN-20 | Uno schema shall poter dichiarare uno strato d'acqua vera fisso sul fondo. Dentro l'acqua la rana shall saltare più basso e i mostri di terra shall rallentare. | deciso |
-| PIAN-21 | Le bolle shall catturare solo fuori dall'acqua. Una bolla sparata nell'acqua shall non catturare, salire in superficie e restare a galla sul bordo dell'acqua, senza arrivare al soffitto. | deciso |
-
-### Mostri
-
-| ID | Requisito pianificato | Stato |
-|---|---|---|
-| PIAN-30 | La Molla shall debuttare dopo il prato. | deciso |
-| PIAN-31 | Lo Svolazzo shall volare senza attraversare blocchi e ripiani; nel Fiore debutta con la veste di ape. | deciso |
-| PIAN-32 | I tipi di mostro shall essere introdotti gradualmente lungo la campagna, con più mostri per schema invece di più tipi. | deciso |
-| PIAN-33 | Nuovo mostro pesce, Guizzo, distinto dal Saltarello: nell'acqua vera shall nuotare senza gravità avanti, indietro, su e giù, shall uscire ogni tanto con un guizzo e ricadere; l'acqua non lo rallenta. | deciso |
-| PIAN-34 | Nuovo mostro pipistrello con il comportamento della balena dell'originale: shall partire lento e piatto, poi impazzire e volare in diagonale rimbalzando sui muri, incastrandosi nelle sagome; va in Mais e in altri schemi. | deciso |
-| PIAN-35 | Mais shall spostarsi nel palazzo sotterraneo come cucina, mantenendo il suo gioco e il pipistrello. | deciso |
-
-### Punti
-
-| ID | Requisito pianificato | Stato |
-|---|---|---|
-| PIAN-40 | Alla morte dell'ultimo mostro, le bolle ancora in giro shall trasformarsi in oggetti da raccogliere che danno punti, uno per bolla (comprese quelle a galla sull'acqua, che possono essere tante), quando vale una condizione comprensibile per il giocatore. | deciso; condizione da chiarire (ogni 5 schemi, regola del punteggio dell'originale, o entrambe) |
+| PIAN-05 | Ogni schema shall avere un colore proprio, dentro la famiglia di colori della sua parte della discesa. | in discussione (il Fiore e Primo tuffo ce l'hanno già) |
+| PIAN-06 | Gli schemi di cava (6), palazzo (9) e base (4) shall essere disegnati dopo una rassegna come quella del prato; gli schemi oggi da assegnare e quelli dell'acqua (10 invece di 6) shall essere ridistribuiti. | da fare |
 
 ### Modalità speciali (definite, da non inserire finché il committente non lo dice)
 
 | ID | Requisito pianificato | Stato |
 |---|---|---|
-| PIAN-50 | Allagamento: l'acqua sale fino al livello dichiarato dallo schema, resta e poi scende; regole di PIAN-20 e PIAN-21. | sospeso |
+| PIAN-50 | Allagamento: l'acqua sale fino al livello dichiarato dallo schema, resta e poi scende; regole dell'acqua vera (SR-ACQUA). | sospeso |
 | PIAN-51 | Bolla fulmine: rompendola, una saetta orizzontale elimina i mostri della sua riga con punti che raddoppiano; la rana resta stordita per un attimo. | sospeso |
 | PIAN-52 | Temporale: a ogni passaggio una saetta trasforma un mostro in diamante, al massimo cinque passaggi per schema; nessun effetto sulla rana. | sospeso |
 | PIAN-53 | Fuoco: premio raro a tempo; palle di fuoco al posto delle bolle, che eliminano il primo mostro colpito e lasciano fiammelle. | sospeso |

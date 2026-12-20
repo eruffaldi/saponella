@@ -7,7 +7,7 @@ import {
   COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type EnemyKind, type Facing, type GameState, type ItemKind, type ParsedLevel, type PowerKind,
 } from '../game/types';
-import { isOut, players, selectCount, selectLabel } from '../game/sim';
+import { isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
 import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle, scrollProgress } from './texts';
 import { drawNight } from './night';
 import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
@@ -45,6 +45,8 @@ export const ENEMY_ART: Readonly<Record<EnemyKind, readonly [string, string]>> =
   ghost: ['°°', '~~'],
   popper: ['@@', '""'],
   cubo: ['[]', 'LL'],
+  guizzo: ['><', '~~'],
+  pipistrello: ['^^', 'WW'],
 };
 
 export const PLAYER_ART: readonly [string, string] = ['oo', '/\\'];
@@ -54,6 +56,7 @@ export const ITEM_GLYPH: Readonly<Record<ItemKind, string>> = {
   mela: 'ó',
   stella: '*',
   diamante: '◊',
+  pannocchia: '§',
 };
 
 export const POWER_GLYPH: Readonly<Record<PowerKind, string>> = {
@@ -141,7 +144,7 @@ export class MatrixRenderer {
 
   /** Schema disegnato a caratteri su fondo trasparente, messo in cache per livello. */
   private levelLayer(s: GameState, level: ParsedLevel = s.level): HTMLCanvasElement {
-    const key = level.grid.join('');
+    const key = level.grid.join('') + String(level.acqua);
     const hit = this.layers.get(key);
     if (hit) return hit;
     if (this.layers.size > 8) this.layers.clear();
@@ -177,6 +180,10 @@ export class MatrixRenderer {
             // tenda d'alghe: la rana passa, i mostri no (SR-TENDA)
             g.fillStyle = GREEN.dim;
             g.fillText('|', cx, cy);
+          } else if (level.acqua !== null && !muro && r >= level.acqua && r < ROWS - 1 && (r === level.acqua || (r + col) % 3 === 0)) {
+            // acqua vera: il pelo pieno di onde, sotto onde rade (SR-ACQUA)
+            g.fillStyle = r === level.acqua ? GREEN.mid : GREEN.dim;
+            g.fillText('~', cx, cy);
           }
         }
       });
@@ -417,13 +424,13 @@ export class MatrixRenderer {
     g.fillRect(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
     g.strokeStyle = GREEN.mid;
     g.strokeRect(4, HUD_H + 4, VIEW_W - 8, VIEW_H - HUD_H - 8);
-    this.text('> SCEGLI IL LIVELLO', 128, HUD_H + 16, 8, GREEN.bright);
+    this.text(`> ${selectTitle(s)}`, 128, HUD_H + 16, 8, GREEN.bright);
     const n = selectCount(s);
     for (let i = 0; i < n; i++) {
       const x = 12 + (i % 2) * 118;
       const y = HUD_H + 32 + Math.floor(i / 2) * 13;
       const on = i === s.dev.cursor;
-      this.text(`${on ? '>' : ' '}${String(i + 1).padStart(2, ' ')} ${selectLabel(s, i)}`, x, y, 7, on ? GREEN.head : GREEN.mid, 'left');
+      this.text(`${on ? '>' : ' '}${selectLabel(s, i)}`, x, y, 7, on ? GREEN.head : GREEN.mid, 'left');
     }
     this.text('< >  scegli    SALTO/SCUDO  salta di 4', 128, VIEW_H - 22, 7, GREEN.mid);
     this.text('BOLLA  conferma    F2  chiude', 128, VIEW_H - 12, 7, GREEN.bright);

@@ -11,20 +11,15 @@ lo decide.
 
 ### Decise
 
-- **Molla più avanti**: non debutta più nel prato; il suo equivalente nell'originale (Banebou) arriva
-  molto dopo, ed è difficile da gestire perché salta qua e là. Dove debutta si decide nella sessione.
-- **Prato di soli Quadrotti**: i primi due schemi (Omaggio e Scaffali) restano come sono; dal terzo, la
-  Chiocciola, i Quadrotti aumentano di numero per tenere la difficoltà al posto di Molla e Svolazzo.
-- **Svolazzo che rispetta i blocchi**: continua a volare, ma non attraversa più blocchi e ripiani (oggi
-  li attraversa, come la balena che arriva allo scadere del tempo). Così è più gestibile, e se ne possono
-  mettere di più, soprattutto negli schemi chiusi.
-- **Mostri dosati nel tempo**: introdurli più lentamente lungo la campagna; l'ordine si decide finita la
-  rassegna dei mostri (fatti finora: Quadrotto, Molla, Svolazzo).
+- **Rassegna delle altre parti della discesa**, come quella fatta per il prato: disegnare gli schemi di
+  cava (6), palazzo sotterraneo (9) e base finale (4), e ridistribuire quelli dell'acqua (oggi 10 invece
+  di 6) e quelli ancora da assegnare. Riferimento: lo studio dei livelli dell'originale (più altezza usata,
+  pezzi corti e colonne, uno schema-figura ogni tre o quattro).
 
-- **Schemi dal 3 al 10 rivisti con fun, challenging e wow** (principi di design nella SPEC, sezione 0):
-  il layout resta, cambiano mostri e situazioni. Leve: più mostri (verso i sei, sette, otto
-  dell'originale), un'idea riconoscibile per ogni schema, ingressi dei mostri a coreografia. Per ogni schema
-  si prepara una scheda con l'idea, il numero e il tipo di mostri. Omaggio e Scaffali restano come sono.
+### In discussione
+
+- **Un colore per ogni schema**, dentro la famiglia di colori della sua parte. Il Fiore e Primo tuffo ce
+  l'hanno già.
 
 ### Da valutare
 
@@ -33,70 +28,6 @@ lo decide.
 - Oggetti speciali rari come il bastone di Bubble Bobble: effetto da definire.
 - Regole per alterare la casualità del tipo di bonus al punto bonus.
 - Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
-
-### Storia e struttura della campagna — decisa a voce (20 dicembre)
-
-- **Una trentina di schemi, ben fatti**, non cento: meno schemi, ognuno con forma, idea e colore propri.
-- **Ripartizione decisa**: 5 schemi nel prato, 6 nell'acqua, 6 nella cava, 9 nel palazzo sotterraneo,
-  4 nella base finale (30 in tutto).
-- **Scelta veloce dello schema per sviluppo e test**: niente elenco di tutti e 30. Si sceglie prima la
-  parte della discesa (prato, acqua, cava, palazzo, base), poi lo schema dentro quella parte; resta
-  possibile andare dritti a un singolo schema. Serve allo sviluppatore e al tester per arrivare subito dove
-  gli serve.
-- **La discesa come filo conduttore**, dall'alto verso il basso: la rana parte all'aperto (prato), entra
-  nello stagno e scende nell'acqua; poi entra in una **cava scavata nella roccia**, dove l'acqua è poca o
-  manca, che si scopre essere la **tana di un gruppo di creature**; dopo l'ingresso grezzo cominciano
-  **stanze decorate di un palazzo sotterraneo**, colorate e curiose; in fondo la **base del mostro finale**.
-  Riferimento: Dungeon Meshi, dove si entra dall'alto in un dungeon e più sotto si trova il castello.
-- **Mais** resta, col suo gioco, ma si sposta più avanti: diventa la **cucina del palazzo** dei mostri.
-- **Prato a cinque schemi**: la **Scala doppia** esce dalla campagna e va nella **palestra** (gli schemi di
-  prova della modalità sviluppatore). Omaggio e Scaffali restano come sono; la Chiocciola è il modello
-  (tanta altezza, pezzi corti, verticali, figura riconoscibile). **Trampolini diventa un unico grande
-  fiore** (deciso) che riempie lo schermo: i singoli petali, pezzi corti a tante altezze, sono i
-  trampolini.
-  Mostri: **tanti Quadrotti e un paio di api**. Le api sono lo Svolazzo, che qui debutta vestito da ape,
-  nella versione che vola ma non attraversa i blocchi: ronza tra i petali e ci si incastra. È l'unica
-  eccezione alla regola dei soli Quadrotti nel prato. I Quadrotti saltano di petalo in petalo, come sui
-  trampolini.
-- **Primo tuffo diventa la riva dello stagno** (deciso): trampolino in alto, ninfee e increspature d'acqua
-  in basso, ultimo schema del prato. **La rana parte in alto** e scende verso il basso.
-  Sul fondo uno **strato d'acqua vera**, fisso: dentro l'acqua la rana salta più basso e i mostri si
-  invischiano (rallentano). Sono le stesse regole dell'acqua dell'Allagamento, ma ferme e senza
-  l'evento: costo contenuto, e si possono riusare quando l'Allagamento verrà inserito.
-  Mostri della riva: **Quadrotti sulle ninfee e un paio di pesci nell'acqua del fondo**, come anticipo
-  dell'atto dell'acqua.
-- **Nuovo mostro: un pesce vero** (nome deciso: Guizzo), diverso dal Saltarello vestito da pesce. Vive
-  nell'acqua vera: dentro l'acqua non sente la gravità, nuota avanti e indietro e sale e scende; ogni
-  tanto guizza fuori con un salto e ricade in acqua. L'acqua non lo rallenta.
-- **Prato approvato nel suo insieme** (Omaggio, Scaffali, Chiocciola, Fiore, Riva); il wow della riva
-  viene dall'acqua e dall'impressione di entrarci. Restano margini di miglioramento anche sui primi tre.
-- **Scaffali troppo facile** (dal gioco): i mostri ci mettono troppo a partire e la rana, saltando veloce,
-  sale in un attimo e li imbolla tutti. Può succedere nel primo schema, non dal secondo. Due cause:
-  i mostri restano inerti per circa due secondi e mezzo dopo l'arrivo (fase d'ingresso), e gli scaffali
-  sono tutti allineati e attraversabili da sotto, quindi saltando dritto si sale come in ascensore.
-  **Deciso**: la fase in cui i mostri restano inerti scende a **un secondo** nei primi due schemi
-  (Omaggio e Scaffali): lì il trucco riesce ancora, ma solo a chi è veloce. Dal terzo schema i mostri
-  partono appena si sono posati. La forma di Scaffali resta simile allo schema dell'originale (scartata
-  l'idea degli scaffali sfalsati).
-- **Partenza della rana libera per schema**: non per forza in basso, ogni schema può farla partire dove
-  serve alla sua idea (resta il vincolo che il punto bonus sia lontano dalla partenza).
-- **Nuovo mostro alla Monsta** (le "balene" dell'originale): parte lento e piatto, poi impazzisce e vola
-  da una parte all'altra, rimbalzando sui muri, e si va a incastrare nelle sagome. Oggi non c'è un mostro
-  che si muova così. Ha l'aspetto di un **pipistrello**, con il comportamento della balena dell'originale:
-  va in Mais e anche in altri schemi.
-
-- **Bolle che diventano oggetti a fine schema** (deciso, come in Bubble Bobble): quando muore l'ultimo
-  mostro, le bolle ancora in giro si trasformano in oggetti da prendere che danno punti (per esempio
-  pannocchie); più bolle ci sono, più oggetti arrivano. La condizione deve essere comprensibile per il
-  giocatore. Da chiarire quale: ogni 5 schemi, oppure la regola dell'originale sul punteggio (cifra delle
-  decine uguale a quella delle centinaia, che si "allinea" rompendo bolle da 10 punti), o entrambe.
-  Sostituisce la voce "Bolle che diventano punti" fra quelle da valutare.
-- **Bolle e acqua**: si imbolla solo fuori dall'acqua. Una bolla sparata nell'acqua non cattura niente:
-  sale in superficie e resta a galla sul bordo dell'acqua, senza arrivare al soffitto. Ingombra e fa
-  confusione, ma in compenso, se a fine schema le bolle diventano oggetti, quelle a galla danno tantissimi
-  oggetti.
-- **Tutte queste decisioni vanno anche nella SPEC** (sezione 6, requisiti pianificati), e diventano
-  requisiti tracciati quando si sviluppano.
 
 ### Modalità speciali — definite, per ora non si inseriscono
 
@@ -130,6 +61,38 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.28.0 — 2026-12-20
+
+La sessione di sviluppo con le modifiche raccolte dal 14 al 20 dicembre.
+
+- **La discesa in parti**: prato, acqua, cava, palazzo sotterraneo, base del mostro finale, per circa trenta
+  schemi (5, 6, 6, 9, 4). Per ora sono definiti il prato e l'ordine: gli schemi non ancora assegnati stanno
+  fra la cava e il palazzo, e **Mais** diventa la cucina del palazzo, con due pipistrelli.
+- **Prato a cinque schemi**: Omaggio, Scaffali, Chiocciola, Fiore, Primo tuffo.
+  - **Chiocciola**: sei Quadrotti, uno per giro della spirale.
+  - **Fiore** (era Trampolini): un unico grande fiore che riempie lo schermo, coi petali come trampolini,
+    lo stelo di blocchi e le foglie; un Quadrotto per petalo e due api.
+  - **Primo tuffo**: la riva dello stagno. La rana parte dal trampolino in alto e scende verso l'acqua
+    vera, con le ninfee sul pelo; Quadrotti sulle ninfee e due Guizzi nell'acqua. Schema chiuso sopra e
+    sotto.
+  - La **Scala doppia** esce dalla campagna e va nella palestra.
+  - Nel prato solo Quadrotti, salvo le api e i Guizzi; la **Molla** debutta nella Torre.
+  - Ogni schema può far partire la rana dove vuole.
+- **Acqua vera**: dentro si salta più basso e i mostri di terra si invischiano; si imbolla solo fuori
+  dall'acqua; una bolla sparata nell'acqua sale e resta a galla sul pelo.
+- **Mostri nuovi**: il **Guizzo**, pesce che nuota nell'acqua vera e ogni tanto salta fuori; il
+  **pipistrello**, che vola calmo e piatto e poi impazzisce in diagonale come la balena dell'originale.
+- **Svolazzo**: vola ma non attraversa più ripiani e blocchi; nel Fiore veste da ape.
+- **Raccolto**: a fine schema le bolle rimaste diventano pannocchie da 500 punti, ogni quinto schema o
+  quando il punteggio ha la cifra delle decine uguale a quella delle centinaia (come nell'originale); due
+  scritte dicono il perché.
+- **Ingresso dei mostri**: nei primi due schemi restano fermi un secondo dopo essere arrivati (prima erano
+  due secondi e mezzo); dal terzo partono appena posati. Scaffali resta con la forma dell'originale.
+- **Scelta veloce dello schema** in modalità sviluppatore: prima la parte della discesa, poi lo schema; la
+  palestra è l'ultima parte.
+- Riequilibri dell'acqua per tenere l'ordine della storia: Scale della riva apre la parte, Torri di sapone
+  la chiude con due pesciolini in più; Zigzag, Torre e Pozzo con più mostri, come nella proposta.
 
 ## 1.27.0 — 2026-12-14
 
