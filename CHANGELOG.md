@@ -16,6 +16,12 @@ lo decide.
   di 6) e quelli ancora da assegnare. Riferimento: lo studio dei livelli dell'originale (più altezza usata,
   pezzi corti e colonne, uno schema-figura ogni tre o quattro).
 
+- **Serie di schemi senza morire**: una notifica quando la rana supera di fila un certo numero di schemi
+  senza perdere vite, col numero della serie.
+- **Mostri sconfitti**: un contatore dei mostri sconfitti nella partita, con una notifica alle soglie.
+- **Premi legati a queste due metriche** (dopo le notifiche): benefici in base alla serie senza morire e
+  ai mostri sconfitti. Quali premi e a quali soglie è da definire.
+
 ### In discussione
 
 - **Un colore per ogni schema**, dentro la famiglia di colori della sua parte. Il Fiore e Primo tuffo ce

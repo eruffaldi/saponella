@@ -658,6 +658,9 @@ loro SR; PIAN-15 è stato deciso così: Scaffali resta come l'originale.
 | ID | Requisito pianificato | Stato |
 |---|---|---|
 | PIAN-05 | Ogni schema shall avere un colore proprio, dentro la famiglia di colori della sua parte della discesa. | in discussione (il Fiore e Primo tuffo ce l'hanno già) |
+| PIAN-07 | Il gioco shall contare gli schemi superati di fila senza perdere vite e shall notificarlo al giocatore, col numero della serie. | deciso; soglie e aspetto da definire |
+| PIAN-08 | Il gioco shall contare i mostri sconfitti nella partita e shall notificarlo al giocatore alle soglie. | deciso; soglie e aspetto da definire |
+| PIAN-09 | Il gioco shall dare benefici in base alla serie senza morire (PIAN-07) e ai mostri sconfitti (PIAN-08). | deciso, dopo PIAN-07 e PIAN-08; premi e soglie da definire |
 | PIAN-06 | Gli schemi di cava (6), palazzo (9) e base (4) shall essere disegnati dopo una rassegna come quella del prato; gli schemi oggi da assegnare e quelli dell'acqua (10 invece di 6) shall essere ridistribuiti. | da fare |
 
 ### Modalità speciali (definite, da non inserire finché il committente non lo dice)
