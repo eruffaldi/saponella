@@ -101,6 +101,8 @@ export const T = {
   HURRY: 1800,
   STORM: 2700,
   POPUP: 50,
+  /** Le scritte dei premi di fine schema restano di più, per leggerle (SR-SERIE). */
+  POPUP_PREMI: 150,
   /** Durata del passaggio da una stanza all'altra (~0,4 s): il mondo resta fermo. */
   DOOR: 24,
   /** Durata dello scorrimento fra uno schema e il successivo (SR-SCROLL). */
@@ -118,16 +120,41 @@ export const T = {
   GUIZZO_SALTO: 150,
   /** Fine schema con le bolle in pannocchie: più tempo per raccoglierle (SR-RACCOLTO). */
   CLEAR_RACCOLTO: 330,
+  /** Bolla del compagno che spinge (SR-SPINTA): tick di spinta dopo l'ultimo contatto. */
+  SPINTA: 14,
+  /** Lacrime di chi è stato spinto (SR-SPINTA). */
+  PIANTO: 60,
+  /** Fine schema col bastone: tempo per raccogliere le torte che piovono (SR-BASTONE). */
+  CLEAR_BASTONE: 390,
+  /** Bonus lampo (SR-LAMPO): schema finito entro 20 s, o entro 40 s. */
+  LAMPO_1: 1200,
+  LAMPO_2: 2400,
 } as const;
+
+/** Serie senza morire (SR-SERIE): premio per schema della serie, fino a SERIE_MAX schemi; vita ogni SERIE_VITA. */
+export const SERIE_PREMIO = 1000;
+export const SERIE_MAX = 10;
+export const SERIE_VITA = 5;
+/** Mostri sconfitti (SR-MOSTRI): notifica e power-up ogni MOSTRI_SOGLIA, bastone ogni MOSTRI_BASTONE. */
+export const MOSTRI_SOGLIA = 25;
+export const MOSTRI_BASTONE = 100;
+/** Bonus lampo (SR-LAMPO). */
+export const LAMPO_PREMIO_1 = 3000;
+export const LAMPO_PREMIO_2 = 1000;
+/** Torte del bastone (SR-BASTONE). */
+export const TORTE = 8;
+export const TORTA_VALUE = 2000;
+/** Velocità della spinta della bolla del compagno (SR-SPINTA), in subpixel per tick. */
+export const SPINTA_V = 40;
 
 export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper', 'cubo', 'guizzo', 'pipistrello'] as const;
 export type EnemyKind = (typeof ENEMY_KINDS)[number];
 
-export const ITEM_KINDS = ['mela', 'stella', 'diamante', 'pannocchia'] as const;
+export const ITEM_KINDS = ['mela', 'stella', 'diamante', 'pannocchia', 'torta'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 /** Power-up: i primi tre sono persistenti fino alla vita persa, gli altri immediati o a tempo. */
-export const POWER_KINDS = ['scarpe', 'gittata', 'raffica', 'clessidra', 'bomba', 'cuore', 'scudo'] as const;
+export const POWER_KINDS = ['scarpe', 'gittata', 'raffica', 'clessidra', 'bomba', 'cuore', 'scudo', 'bastone'] as const;
 export type PowerKind = (typeof POWER_KINDS)[number];
 
 export interface Powers {
@@ -141,7 +168,7 @@ export interface Powers {
 export const SFX_NAMES = [
   'jump', 'shoot', 'trap', 'pop', 'pickup', 'death',
   'clear', 'hurry', 'escape', 'start', 'bounce', 'powerup', 'spit', 'menu', 'shield', 'empty', 'stun',
-  'water', 'splash', 'split', 'door',
+  'water', 'splash', 'split', 'door', 'pianto', 'serie',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
@@ -182,6 +209,17 @@ export interface Player extends Body {
   waterFree: number;
   /** Tick residui di scudo attivo. */
   shieldTicks: number;
+  /** Schemi superati di fila senza perdere vite (SR-SERIE). */
+  serie: number;
+  /** Mostri sconfitti nella partita (SR-MOSTRI). */
+  mostri: number;
+  /** Ha perso una vita in questo schema (interrompe la serie). */
+  mortoQui: boolean;
+  /** Spinta della bolla del compagno (SR-SPINTA): tick residui e velocità imposta. */
+  spinta: number;
+  spintaVx: number;
+  /** Tick residui di pianto dopo una spinta (SR-SPINTA). */
+  piange: number;
 }
 
 export interface Enemy extends Body {
@@ -227,6 +265,8 @@ export interface Bubble {
   trapped: Trapped | null;
   /** Tick residui di schiacciamento visivo dopo un rimbalzo. */
   squash: number;
+  /** Chi l'ha soffiata, in cooperativa (SR-SPINTA): 1 o 2. */
+  di?: 1 | 2;
 }
 
 /** Proiettile sputato da Spruzzo. */
@@ -256,6 +296,8 @@ export interface Popup {
   y: number;
   text: string;
   ttl: number;
+  /** Scritta ferma (i premi di fine schema, sotto LIVELLO COMPLETATO): non sale. */
+  fisso?: boolean;
 }
 
 /** Bolla d'acqua che sale dal basso: scoppiandola si libera il fiotto. */
@@ -401,6 +443,8 @@ export interface GameState {
   loop: number;
   level: ParsedLevel;
   levelTick: number;
+  /** Bastone raccolto in questo schema: a fine schema piovono torte (SR-BASTONE). */
+  bastone: boolean;
   hurry: boolean;
   score: number;
   hiScore: number;

@@ -33,6 +33,10 @@ export const SFX: Readonly<Record<SfxName, SfxDef>> = {
   door: { wave: 'triangle', seq: [330, 494, 659], noteDur: 0.06, slide: 1.1, vol: 0.14 },
   menu: { wave: 'square', seq: [660], noteDur: 0.04, slide: 1, vol: 0.08 },
   powerup: { wave: 'triangle', seq: [523, 784, 1047, 1568], noteDur: 0.05, slide: 1.05, vol: 0.18 },
+  // singhiozzo di chi è spinto dalla bolla del compagno (SR-SPINTA)
+  pianto: { wave: 'triangle', seq: [740, 620, 700, 560], noteDur: 0.07, slide: 0.85, vol: 0.12 },
+  // serie, soglie dei mostri e premi di fine schema (SR-SERIE, SR-MOSTRI)
+  serie: { wave: 'square', seq: [784, 988, 1175, 1568, 1175, 1568], noteDur: 0.05, slide: 1, vol: 0.09 },
 };
 
 type AudioCtor = typeof AudioContext;

@@ -5,7 +5,7 @@ import {
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
 import { isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti } from './texts';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
 import { dripSpots, drips, type DripSpot } from './drips';
@@ -102,6 +102,8 @@ const THEMES: readonly Theme[] = [
       { fino: 99, block: '#3fa35a', hi: '#8fe07a', lo: '#1f6a3a' },
     ],
   },
+  // 10: la cava (SR-CAVA): roccia bruna, terra scura in fondo; i pipistrelli sono a casa
+  { bg1: '#24180f', bg2: '#0c0806', block: '#7a6048', hi: '#b8987a', lo: '#3e2e20' },
 ];
 
 /** Colori dell'acqua vera (SR-ACQUA). */
@@ -587,6 +589,7 @@ export class Renderer {
       this.titleBubbles(s.tick);
     } else {
       for (const it of s.items) {
+        if (it.age <= 0) continue; // torta non ancora spuntata (SR-BASTONE)
         if (it.age > T.ITEM_LIFE - 90 && (s.tick >> 2) & 1) continue;
         this.drawSprite(it.kind, BODY[it.kind], px(it.x), px(it.y) + HUD_H, 0);
       }
@@ -665,6 +668,29 @@ export class Renderer {
       g.fillStyle = '#ff8fb0';
       g.fillRect(x + (p.facing > 0 ? 13 : 1), y + 7, 2, 2);
     }
+    if (p.piange > 0) this.lacrime(p, x, y);
+  }
+
+  /** Lacrime di chi è stato spinto dalla bolla del compagno (SR-SPINTA): due gocce che cadono dagli occhi. */
+  private lacrime(p: GameState['player'], x: number, y: number): void {
+    const g = this.ctx;
+    if (!g) return;
+    const occhi = p.facing > 0 ? [5, 11] : [3, 9];
+    const t = (T.PIANTO - p.piange) % 16;
+    for (const ox of occhi) {
+      // rigagnolo bianco sotto l'occhio e goccia azzurra che scende e cade (anche sulla rana azzurra)
+      g.fillStyle = '#ffffff';
+      g.fillRect(x + ox, y + 4, 1, 3 + Math.min(4, t >> 1));
+      g.fillStyle = '#1a1026';
+      g.fillRect(x + ox - 1, y + 6 + (t >> 1), 1, 2);
+      g.fillStyle = '#6fd0ff';
+      g.fillRect(x + ox, y + 7 + (t >> 1), 2, 2);
+    }
+    // bocca all'ingiù
+    g.fillStyle = '#1a1026';
+    g.fillRect(x + 6, y + 10, 4, 1);
+    g.fillRect(x + 5, y + 11, 1, 1);
+    g.fillRect(x + 10, y + 11, 1, 1);
   }
 
   /** Aura dello scudo: anello che si espande e svanisce nei 300 ms di attivazione. */
@@ -1001,11 +1027,13 @@ export class Renderer {
         this.veil(0.55);
         this.text('GAME OVER', 128, 98, 3, '#ff5a7a');
         this.text(finalScore(s), 128, 126, 1, '#ffffff');
+        this.text(mostriSconfitti(s), 128, 140, 1, '#ffd23f');
         break;
       case 'victory':
         this.veil(0.55);
         this.text('HAI VINTO!', 128, 86, 3, '#ffd23f');
         this.text(finalScore(s), 128, 114, 1, '#ffffff');
+        this.text(mostriSconfitti(s), 128, 128, 1, '#ffd23f');
         if (s.modeTimer > T.VICTORY_LOCK && blink) this.text(`BOLLA PER IL GIRO ${s.loop + 2}`, 128, 150, 1, '#ff7ab6');
         break;
       case 'play':

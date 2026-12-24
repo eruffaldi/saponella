@@ -18,7 +18,7 @@ e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del 
 meccaniche, non i contenuti.
 
 Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, poi falle scoppiare (anche a
-catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **32 schemi** disegnati a
+catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **38 schemi** disegnati a
 mano lungo una discesa — il prato, la riva e lo stagno, gli scogli sott'acqua, e più giù, verso il palazzo
 sotterraneo dei mostri; alcuni a più stanze collegate da porte, alcuni al buio, uno con l'acqua vera — dieci
 tipi di nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
@@ -109,6 +109,10 @@ passa insieme. Chi finisce le vite resta fuori, e può rientrare premendo BOLLA 
 vita dal compagno, se a lui ne resta almeno una oltre a quella in gioco. La partita finisce quando sono
 fuori tutti e due. L'HUD è da sala giochi: 1UP a sinistra, livello e record al centro, 2UP a destra.
 
+Un po' di conflitto, come nell'originale: la bolla che soffi contro il compagno, se lo prende **davanti**,
+lo **spinge** nella sua direzione e lo fa **piangere** un po'; se lo prende **alle spalle** scoppia sulla
+schiena (10 punti a lui). Solo le bolle vuote; la tua bolla non tocca te.
+
 Sul telefono la modalità non compare: i comandi touch sono per uno.
 
 ### Scudo
@@ -136,6 +140,19 @@ Come nell'originale, quando muore l'ultimo mostro le bolle rimaste possono diven
 il tuo punteggio ha **la cifra delle decine uguale a quella delle centinaia** (per esempio 32.110): ogni
 bolla rotta vale 10 punti, quindi puoi allinearlo sparando bolle contro un muro prima di finire l'ultimo
 mostro. Due scritte a schermo dicono quale delle due regole è scattata.
+
+### Premi di fine schema
+
+Sotto LIVELLO COMPLETATO compaiono i premi dello schema:
+
+- **Serie**: chi finisce uno schema senza perdere vite allunga la serie. Dal secondo schema di fila vale
+  1.000 punti per schema della serie (fino a 10.000), e ogni 5 schemi di fila una **vita**. Perdere una vita
+  la azzera.
+- **Lampo**: finire entro 20 secondi vale 3.000 punti, entro 40 secondi 1.000 (a tutti e due, in coppia).
+- **Mostri sconfitti**: ognuno ha il suo conto. Ogni 25 mostri una scritta e un power-up al punto bonus;
+  ogni 100 il power-up è il **bastone**. Il totale è nella schermata di fine partita.
+- **Bastone**: se l'hai preso, a fine schema spuntano una dopo l'altra **otto torte** da 2.000 punti, su
+  posti raggiungibili, con più tempo per prenderle.
 
 ### Schemi a più stanze
 
@@ -199,8 +216,8 @@ tentano di saltare da un ripiano all'altro — prima ancora che scatti SBRIGATI.
 La campagna è una discesa in parti: **il prato**, **l'acqua** (riva e stagno, poi gli scogli), **la cava**
 scavata nella roccia che si rivela la tana dei mostri, **il palazzo sotterraneo** con le sue stanze
 decorate e, in fondo, **la base del mostro finale**. Saranno circa trenta schemi (5, 6, 6, 9, 4); oggi sono
-pronti il prato e l'acqua, e gli schemi non ancora assegnati vengono prima del palazzo, dove **Mais** fa da
-cucina. Dentro una parte gli schemi vanno dal più facile al più duro.
+pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono prima del palazzo, dove
+**Mais** fa da cucina. Dentro una parte gli schemi vanno dal più facile al più duro.
 
 - **Atto 1, il prato.** Ripiani d'erba con fili che ondeggiano e si piegano al passaggio. Si apre con
   **Omaggio**, tre ripiani chiusi su cui entrano dall'alto tre **Quadrotti**, e con **Scaffali**, aperto da
@@ -220,6 +237,11 @@ cucina. Dentro una parte gli schemi vanno dal più facile al più duro.
   Chiude **Imbuto**: parti in basso a sinistra in una **grotta** chiusa da una **tenda d'alghe**. Tu e le
   tue bolle la attraversate, i mostri no: puoi affacciarti e sparare al riparo, o scendere nella mischia.
   Sopra, gradini che si stringono fino a un pozzo verticale, aperto in alto e in basso.
+- **Atto 4, la cava.** Dall'acqua si entra nella roccia bruna. **Imbocco della tana**, con le fauci di
+  pietra in alto; la **Miniera**, con due ordini di gabbie in cui si entra saltando da sotto e da cui si
+  esce dal tetto; le **Gallerie**, strati di roccia coi varchi sfalsati; le **Radici** che pendono dal
+  soffitto e chiudono i nidi dei pipistrelli; le **Stalattiti**, schema-figura con le punte di roccia in
+  alto e le stalagmiti da saltare in basso; in fondo la **Tana**, una camera rotonda al buio.
 
 ### Nemici
 
@@ -238,7 +260,7 @@ cucina. Dentro una parte gli schemi vanno dal più facile al più duro.
 
 ### Modalità
 
-- **CAMPAGNA**: 32 schemi disegnati a mano in un unico elenco: le parti della discesa nell'ordine (gli
+- **CAMPAGNA**: 38 schemi disegnati a mano in un unico elenco: le parti della discesa nell'ordine (gli
   schemi non ancora assegnati prima del palazzo), dentro ogni parte **dal più facile al più duro**, poi un giro nuovo con tutti i nemici arrabbiati. L'ordine non è
   scritto a mano: viene dall'atto e da una metrica (pericolosità dei nemici presenti + quanto lo schema è
   stretto), e un test verifica che l'elenco sia ordinato, così aggiungere uno schema lo colloca da sé.
@@ -275,6 +297,7 @@ cadere power-up. Resta 10 s, e lampeggia prima di sparire.
 | Bomba di sapone | tutti i nemici a schermo finiscono nelle bolle | istantaneo |
 | Cuore | una vita in più (max 9) | istantaneo |
 | Scudo | +1 carica di scudo e scudo potenziato (respinge e stordisce) | fino alla prossima vita persa |
+| Bastone (raro) | a fine schema spuntano otto torte da 2.000 punti | fino a fine schema |
 
 I poteri attivi sono mostrati nell'HUD, sotto l'etichetta del giocatore, accanto alle cariche di scudo.
 
@@ -341,6 +364,7 @@ src/game/      simulazione pura: tipi, livelli ASCII, fisica, IA, regole (nessun
                reach.ts  modello di raggiungibilità (grafo di posizioni, portata del salto dalle costanti reali)
                generator.ts  schemi casuali: font 5x7 per le lettere + tre famiglie geometriche
                schemi.ts  gli schemi disegnati a mano (atto della storia, tema, ritmo dell'acqua)
+               cava.ts  i sei schemi della cava (atto 4)
 src/render/    backend a pixel (sprite ASCII → Canvas 2D, logica 256×224 a ×3), backend Matrix
                (matrix.ts) e testi condivisi fra i due (texts.ts)
                pixelfont.ts  font bitmap 5×7: glifi, misure, disegno a pixel interi, etichette SVG

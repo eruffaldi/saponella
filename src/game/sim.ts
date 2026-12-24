@@ -10,7 +10,8 @@ import {
   RAMP_MAX, RAMP_STEP, SHIELD_TICKS, START_LIVES, STORM_V, STUN_TICKS, SUB, T, TILE, TOP_Y,
   WATER_DROPS, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
   WALK, WALK_FAST, WALL_L,
-  WALL_R,
+  WALL_R, SERIE_PREMIO, SERIE_MAX, SERIE_VITA, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
+  TORTE, TORTA_VALUE, SPINTA_V,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
   type Variant, VARIANTS,
@@ -20,7 +21,7 @@ import { LEVELS, blockAt, parseLevel, parseRooms, solidAt, standableSpots, type 
 import { PALESTRE } from './palestra';
 import { CAMPAGNA, PARTI_CAMPAGNA } from './campaign';
 import { randInt } from './rng';
-import { bonusPoint } from './reach';
+import { bonusPoint, reachability } from './reach';
 
 export const NO_INPUT: Readonly<Input> = { left: false, right: false, jump: false, fire: false, shield: false };
 
@@ -84,6 +85,8 @@ export const POWER_SPEC: Readonly<Record<PowerKind, PowerSpec>> = {
   bomba: { weight: 1, label: 'BOOM!' },
   cuore: { weight: 1, label: '+1 VITA!' },
   scudo: { weight: 2, label: 'SCUDO+!' },
+  // raro: a fine schema piovono torte (SR-BASTONE)
+  bastone: { weight: 1, label: 'BASTONE!' },
 };
 
 const NO_POWERS: Readonly<Powers> = { speed: false, range: false, rapid: false, shield: false };
@@ -107,6 +110,7 @@ function newPlayer(level: ParsedLevel): Player {
     facing: 1, lives: START_LIVES, invuln: 0, dead: 0, fireCd: 0, anim: 0,
     powers: { ...NO_POWERS },
     shields: SHIELD_START, shieldTicks: 0, jumpBuf: 0, bubbleGrace: 0, waterFree: 0,
+    serie: 0, mostri: 0, mortoQui: false, spinta: 0, spintaVx: 0, piange: 0,
   };
 }
 
@@ -114,7 +118,7 @@ export function createGame(seed: number): GameState {
   const level = parsedLevel('classic', 0);
   return {
     mode: 'title', variant: 'classic', menu: 'classic', randSeed: 0, modeTimer: 0, levelIndex: 0, loop: 0, level,
-    levelTick: 0, hurry: false, score: 0, hiScore: 0,
+    levelTick: 0, hurry: false, score: 0, hiScore: 0, bastone: false,
     player: newPlayer(level), player2: null, score2: 0, menuPlayers: 1, menuRow: 0, allow2P: false,
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
     room: 0, rooms: [], transit: null, scroll: null,
@@ -174,8 +178,8 @@ function emit(s: GameState, e: SfxName): void {
   if (!s.events.includes(e)) s.events.push(e);
 }
 
-function popup(s: GameState, x: number, y: number, text: string): void {
-  s.popups.push({ x, y, text, ttl: T.POPUP });
+function popup(s: GameState, x: number, y: number, text: string, ttl: number = T.POPUP, fisso = false): void {
+  s.popups.push({ x, y, text, ttl, ...(fisso ? { fisso } : {}) });
 }
 
 function makeEnemy(s: GameState, kind: EnemyKind, x: number, y: number, angry: boolean): Enemy {
@@ -207,6 +211,8 @@ export function startGame(s: GameState, variant: Variant = 'classic', giocatori:
   for (const p of players(s)) {
     p.lives = START_LIVES;
     p.powers = { ...NO_POWERS };
+    p.serie = 0;
+    p.mostri = 0;
   }
   emit(s, 'start');
 }
@@ -225,6 +231,12 @@ export function loadLevel(s: GameState, idx: number): void {
     : [casuale(forced ? generate(s.randSeed, idx, { family: forced.family as Family, ...(forced.letter ? { letter: forced.letter } : {}) }).level
       : generateLevel(s.randSeed, idx))];
   s.levelIndex = idx;
+  s.bastone = false;
+  for (const p of players(s)) {
+    p.mortoQui = false;
+    p.spinta = 0;
+    p.piange = 0;
+  }
   startRooms(s, stanze);
 }
 
@@ -391,17 +403,34 @@ function supportAt(grid: readonly string[], x: number, row: number): boolean {
   return solidAt(grid, cl, row) || solidAt(grid, cr, row);
 }
 
-function footSolid(grid: readonly string[], x: number, row: number): boolean {
-  const cl = Math.floor((x + 3 * SUB) / TILE);
-  const cr = Math.floor((x + 12 * SUB) / TILE);
-  if (!solidAt(grid, cl, row) && !solidAt(grid, cr, row)) return false;
-  return spaceAbove(grid, x, row);
+/**
+ * Dove ci si posa scendendo sulla riga `row` (SR-ONEWAY, regola 3, v1.29): la x stessa se sopra c'è
+ * spazio; altrimenti la x più vicina, entro ATTERRA_SPOSTA, in cui il corpo sta libero e un piede
+ * resta sul tassello; null se non c'è (allora si attraversa, come in una massa). Sulle scale a
+ * gradini che si toccano d'angolo (Zigzag) il corpo che sfiora il gradino di sopra non ci cade più
+ * attraverso: atterra e viene scostato di quel tanto che basta (SSR-ONE-07).
+ */
+const ATTERRA_SPOSTA = 12 * SUB;
+
+function landingX(grid: readonly string[], x: number, row: number, vx: number): number | null {
+  if (!supportAt(grid, x, row)) return null;
+  if (spaceAbove(grid, x, row)) return x;
+  const prima = vx < 0 ? -1 : 1;
+  for (let d = SUB; d <= ATTERRA_SPOSTA; d += SUB) {
+    for (const verso of [prima, -prima]) {
+      const nx = x + verso * d;
+      if (nx < WALL_L || nx > WALL_R) continue;
+      if (supportAt(grid, nx, row) && spaceAbove(grid, nx, row, SUB, SUB + 1)) return nx;
+    }
+  }
+  return null;
 }
 
-/** Le due righe sopra la superficie sono libere su tutta la larghezza del corpo. */
-function spaceAbove(grid: readonly string[], x: number, row: number): boolean {
-  const c0 = Math.floor((x + 2 * SUB) / TILE);
-  const c1 = Math.floor((x + ENT - 3 * SUB) / TILE);
+/** Le due righe sopra la superficie sono libere su tutta la larghezza del corpo (meno i margini). */
+function spaceAbove(grid: readonly string[], x: number, row: number, sx = 2 * SUB, dx = 3 * SUB): boolean {
+  // margini: quelli dei piedi per chi scende dritto; chi viene scostato invece finisce del tutto fuori
+  const c0 = Math.floor((x + sx) / TILE);
+  const c1 = Math.floor((x + ENT - dx) / TILE);
   for (let c = c0; c <= c1; c++) {
     if (solidAt(grid, c, row - 1) || solidAt(grid, c, row - 2)) return false;
   }
@@ -431,11 +460,18 @@ function moveVertical(b: Body, grid: readonly string[], aggancio = 0): void {
     const newBottom = ny + ENT;
     const row = Math.floor(newBottom / TILE);
     const top = row * TILE;
-    const regge = giaAppoggiato && prevBottom === top ? supportAt(grid, b.x, row) : footSolid(grid, b.x, row);
-    if (prevBottom <= top + aggancio && newBottom >= top && regge) {
-      ny = top - ENT;
-      b.vy = 0;
-      b.grounded = true;
+    // sopra il soffitto (rientro dal fondo) non ci si posa: il corpo sarebbe fuori dallo schermo e
+    // ci camminerebbe invisibile; si scende attraverso la riga del soffitto (SR-WRAP, v1.29)
+    if (row > 0 && prevBottom <= top + aggancio && newBottom >= top) {
+      const nx = giaAppoggiato && prevBottom === top
+        ? (supportAt(grid, b.x, row) ? b.x : null)
+        : landingX(grid, b.x, row, b.vx);
+      if (nx !== null) {
+        b.x = nx;
+        ny = top - ENT;
+        b.vy = 0;
+        b.grounded = true;
+      }
     }
   } else if (ny < TOP_Y) {
     // salendo nulla ferma la testa, blocchi compresi: nel genere si sale attraverso tutto (SR-ONEWAY)
@@ -508,6 +544,11 @@ function clampX(x: number): number {
 function killPlayer(s: GameState, p: Player): void {
   p.dead = T.DEATH;
   p.lives -= 1;
+  // la serie senza morire si interrompe (SR-SERIE)
+  p.serie = 0;
+  p.mortoQui = true;
+  p.spinta = 0;
+  p.piange = 0;
   p.vx = 0;
   p.vy = 0;
   p.powers = { ...NO_POWERS };
@@ -541,9 +582,16 @@ function updatePlayer(s: GameState, p: Player, input: Input, pressedJump: boolea
   if (pressedJump) p.jumpBuf = JUMP_BUFFER;
   else if (p.jumpBuf > 0) p.jumpBuf -= 1;
   const walk = p.powers.speed ? WALK_FAST : WALK;
-  p.vx = (input.right ? walk : 0) - (input.left ? walk : 0);
-  if (p.vx > 0) p.facing = 1;
-  else if (p.vx < 0) p.facing = -1;
+  if (p.piange > 0) p.piange -= 1;
+  if (p.spinta > 0) {
+    // spinto dalla bolla del compagno (SR-SPINTA): per un attimo i tasti di lato non contano
+    p.spinta -= 1;
+    p.vx = p.spintaVx;
+  } else {
+    p.vx = (input.right ? walk : 0) - (input.left ? walk : 0);
+    if (p.vx > 0) p.facing = 1;
+    else if (p.vx < 0) p.facing = -1;
+  }
   if (p.jumpBuf > 0 && p.grounded) {
     p.vy = inAcqua(s.level, p) ? JUMP_V_ACQUA : JUMP_V; // nell'acqua vera si salta più basso (SR-ACQUA)
     p.jumpBuf = 0;
@@ -559,6 +607,7 @@ function updatePlayer(s: GameState, p: Player, input: Input, pressedJump: boolea
       age: 0,
       trapped: null,
       squash: 0,
+      ...(s.player2 ? { di: p === s.player2 ? 2 as const : 1 as const } : {}),
     });
     p.fireCd = p.powers.rapid ? T.FIRE_CD_RAPID : T.FIRE_CD;
     emit(s, 'shoot');
@@ -599,6 +648,7 @@ function updateBubbles(s: GameState): void {
           emit(s, 'trap');
         }
       }
+      if (b.trapped === null && b.di !== undefined && bollaSulCompagno(s, b)) continue;
       if (Math.abs(b.vx) <= 8) b.phase = 'float';
     } else if (s.level.acqua !== null && b.y >= s.level.acqua * TILE - ENT / 2) {
       // nell'acqua la bolla risale fino al pelo e lì resta a galla, senza andare al soffitto (SR-ACQUA)
@@ -654,6 +704,32 @@ function updateBubbles(s: GameState): void {
   }
 }
 
+/**
+ * Bolla soffiata contro il compagno (SR-SPINTA), come nell'originale: se lo prende davanti lo spinge
+ * nella sua direzione e lo fa piangere un po'; se lo prende alle spalle scoppia sulla schiena (10 punti
+ * a chi la rompe). Ritorna true se la bolla è scoppiata.
+ */
+function bollaSulCompagno(s: GameState, b: Bubble): boolean {
+  if (b.vx === 0) return false;
+  const verso = b.vx > 0 ? 1 : -1;
+  for (const q of players(s)) {
+    const n = q === s.player2 ? 2 : 1;
+    if (n === b.di || !inGioco(q) || !overlap(q, b, 3 * SUB)) continue;
+    if (q.facing === verso) {
+      // la bolla arriva da dietro: la schiena la rompe
+      s.bubbles = s.bubbles.filter((x) => x !== b);
+      addScore(s, q, BUBBLE_POINTS);
+      emit(s, 'pop');
+      return true;
+    }
+    if (q.piange === 0) emit(s, 'pianto');
+    q.spinta = T.SPINTA;
+    q.spintaVx = verso * SPINTA_V;
+    q.piange = T.PIANTO;
+  }
+  return false;
+}
+
 /** Scoppio a catena: ogni bolla fluttuante entro 18 px da una scoppiata scoppia a sua volta. */
 function popChain(s: GameState, start: Bubble, p: Player): void {
   const chain: Bubble[] = [start];
@@ -671,6 +747,7 @@ function popChain(s: GameState, start: Bubble, p: Player): void {
   }
   const k = chain.filter((b) => b.trapped).length;
   const each = chainValue(k);
+  if (k > 0) contaMostri(s, p, k);
   for (const b of chain) {
     if (b.trapped) {
       const spec = ENEMY_SPEC[b.trapped.kind];
@@ -687,6 +764,21 @@ function popChain(s: GameState, start: Bubble, p: Player): void {
   s.bubbles = s.bubbles.filter((b) => !inChain.has(b.id));
   // le catene non regalano più power-up: uno solo per livello, al punto bonus (SR-BONUS)
   emit(s, 'pop');
+}
+
+/**
+ * Mostri sconfitti (SR-MOSTRI): a ogni soglia di MOSTRI_SOGLIA una notifica e un power-up al punto
+ * bonus; a ogni MOSTRI_BASTONE il power-up è il bastone. Non nella palestra.
+ */
+function contaMostri(s: GameState, p: Player, k: number): void {
+  const prima = p.mostri;
+  p.mostri += k;
+  if (s.level.palestra || Math.floor(p.mostri / MOSTRI_SOGLIA) === Math.floor(prima / MOSTRI_SOGLIA)) return;
+  const soglia = Math.floor(p.mostri / MOSTRI_SOGLIA) * MOSTRI_SOGLIA;
+  popup(s, p.x - 8 * SUB, p.y - 12 * SUB, `${soglia} MOSTRI!`);
+  emit(s, 'serie');
+  const bastone = Math.floor(p.mostri / MOSTRI_BASTONE) > Math.floor(prima / MOSTRI_BASTONE);
+  spawnPowerUp(s, null, bastone ? 'bastone' : undefined);
 }
 
 /**
@@ -1234,6 +1326,7 @@ function updateItems(s: GameState): void {
     const it = s.items[i];
     if (!it) continue;
     it.age += 1;
+    if (it.age <= 0) continue; // non ancora comparso (SR-BASTONE)
     if (it.grounded) it.vx = 0;
     if (moveBody(it, s.level.grid)) it.vx = -it.vx;
     const p = it.age >= T.ITEM_GRACE ? players(s).find((q) => inGioco(q) && overlap(q, it, 2 * SUB)) : undefined;
@@ -1251,7 +1344,7 @@ function updateItems(s: GameState): void {
 function updatePopups(s: GameState): void {
   for (const pu of s.popups) {
     pu.ttl -= 1;
-    pu.y -= 6;
+    if (!pu.fisso) pu.y -= 6;
   }
   s.popups = s.popups.filter((pu) => pu.ttl > 0);
 }
@@ -1360,6 +1453,9 @@ function applyPower(s: GameState, kind: PowerKind, p: Player): void {
       p.powers.shield = true;
       p.shields = Math.min(SHIELD_MAX, p.shields + 1);
       break;
+    case 'bastone':
+      s.bastone = true;
+      break;
   }
 }
 
@@ -1413,6 +1509,68 @@ function bolleInPannocchie(s: GameState): void {
   popup(s, CENTER_X - 28 * SUB, 92 * SUB, motivo === 'quinto' ? 'OGNI 5 SCHEMI' : 'DECINE = CENTINAIA');
 }
 
+/** Prima riga (px dello schema) della pila dei premi: subito sotto LIVELLO COMPLETATO. */
+const RIGA_PREMI = 120;
+
+/** Testo centrato a fine schema, alla riga `n` della pila dei premi; resta fermo (SR-SERIE). */
+function riga(s: GameState, n: number, testo: string): void {
+  popup(s, CENTER_X, (RIGA_PREMI + n * 11) * SUB, testo, T.POPUP_PREMI, true);
+}
+
+/**
+ * Premi di fine schema (SR-SERIE, SR-LAMPO). Per ogni giocatore in gioco che non ha perso vite qui la
+ * serie cresce: SERIE_PREMIO punti per ogni schema della serie (fino a SERIE_MAX) e una vita ogni
+ * SERIE_VITA schemi; la serie si annuncia dal secondo schema. Il bonus lampo premia chi finisce presto.
+ * Ritorna la prossima riga libera della pila delle scritte.
+ */
+function premiFineSchema(s: GameState, da: number): number {
+  let n = da;
+  const lampo = s.levelTick <= T.LAMPO_1 ? LAMPO_PREMIO_1 : s.levelTick <= T.LAMPO_2 ? LAMPO_PREMIO_2 : 0;
+  const due = s.player2 !== null;
+  for (const p of players(s)) {
+    if (p.lives <= 0) continue;
+    const chi = due ? (p === s.player2 ? '2UP ' : '1UP ') : '';
+    if (lampo > 0) addScore(s, p, lampo);
+    if (p.mortoQui) continue;
+    p.serie += 1;
+    if (p.serie < 2) continue;
+    const premio = Math.min(p.serie, SERIE_MAX) * SERIE_PREMIO;
+    addScore(s, p, premio);
+    riga(s, n++, `${chi}SERIE ${p.serie} +${premio}`);
+    if (p.serie % SERIE_VITA === 0 && p.lives < MAX_LIVES) {
+      p.lives += 1;
+      riga(s, n++, `${chi}+1 VITA!`);
+    }
+    emit(s, 'serie');
+  }
+  if (lampo > 0) riga(s, n++, `LAMPO +${lampo}`);
+  return n;
+}
+
+/**
+ * Bastone (SR-BASTONE), come la bacchetta dell'originale: a fine schema spuntano TORTE torte, una dopo
+ * l'altra, su posti in piedi raggiungibili (modello di raggiungibilità), in colonne diverse, da
+ * raccogliere prima che finisca il tempo. Un'età negativa è l'attesa prima di comparire.
+ */
+const TORTA_PASSO = 12;
+
+function pioggiaDiTorte(s: GameState, n: number): void {
+  const { spots, reached } = reachability(s.level);
+  const buoni = spots.filter((sp) => reached.has(sp.row * COLS + sp.col));
+  const usate = new Set<number>();
+  for (let i = 0; i < TORTE && buoni.length > 0; i++) {
+    let sp = buoni[randInt(s, buoni.length)];
+    for (let t = 0; t < 8 && sp && usate.has(sp.col); t++) sp = buoni[randInt(s, buoni.length)];
+    if (!sp) break;
+    usate.add(sp.col);
+    s.items.push({
+      id: s.nextId++, kind: 'torta', value: TORTA_VALUE, age: -i * TORTA_PASSO,
+      x: sp.col * TILE, y: sp.row * TILE, vx: 0, vy: -24, grounded: false,
+    });
+  }
+  riga(s, n, 'PIOGGIA DI TORTE!');
+}
+
 function makeAllAngry(s: GameState): void {
   for (const e of s.enemies) e.angry = true;
   for (const b of s.bubbles) if (b.trapped) b.trapped.angry = true;
@@ -1434,8 +1592,10 @@ function levelRules(s: GameState): void {
   if (!s.level.palestra && tuttoVuoto(s)) {
     const raccolto = raccoltoAttivo(s) !== null && s.bubbles.length > 0;
     if (raccolto) bolleInPannocchie(s);
+    const righe = premiFineSchema(s, raccolto ? 2 : 0);
+    if (s.bastone) pioggiaDiTorte(s, righe);
     s.mode = 'clear';
-    s.modeTimer = raccolto ? T.CLEAR_RACCOLTO : T.CLEAR;
+    s.modeTimer = s.bastone ? T.CLEAR_BASTONE : raccolto ? T.CLEAR_RACCOLTO : T.CLEAR;
     s.storm = null;
     s.seeds = [];
     emit(s, 'clear');

@@ -5,6 +5,7 @@
  */
 import { LEVELS, parseRooms, standableSpots, type LevelDef } from './levels';
 import { SCHEMI } from './schemi';
+import { CAVA } from './cava';
 import { ENEMY_KINDS, type EnemyKind, type ParsedLevel } from './types';
 
 /** Quanto pesa ogni tipo di nemico nella difficoltà. Tabella esaustiva. */
@@ -114,7 +115,7 @@ export function partiDi(defs: readonly LevelDef[]): Parte[] {
   return out;
 }
 
-export const CAMPAGNA_ENTRIES: readonly CampaignEntry[] = ordina([...LEVELS, ...SCHEMI]);
+export const CAMPAGNA_ENTRIES: readonly CampaignEntry[] = ordina([...LEVELS, ...SCHEMI, ...CAVA]);
 export const CAMPAGNA: readonly LevelDef[] = CAMPAGNA_ENTRIES.map((e) => e.def);
 export const PARTI_CAMPAGNA: readonly Parte[] = partiDi(CAMPAGNA);
 

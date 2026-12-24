@@ -57,6 +57,7 @@ export const ITEM_GLYPH: Readonly<Record<ItemKind, string>> = {
   stella: '*',
   diamante: '◊',
   pannocchia: '§',
+  torta: 'Ü',
 };
 
 export const POWER_GLYPH: Readonly<Record<PowerKind, string>> = {
@@ -67,6 +68,7 @@ export const POWER_GLYPH: Readonly<Record<PowerKind, string>> = {
   bomba: '¤',
   cuore: '♥',
   scudo: 'Ø',
+  bastone: '¡',
 };
 
 /** Glifi dei tasselli dello schema. */

@@ -11,16 +11,9 @@ lo decide.
 
 ### Decise
 
-- **Rassegna delle altre parti della discesa**, come quella fatta per il prato: disegnare gli schemi di
-  cava (6), palazzo sotterraneo (9) e base finale (4), e ridistribuire quelli dell'acqua (oggi 10 invece
-  di 6) e quelli ancora da assegnare. Riferimento: lo studio dei livelli dell'originale (più altezza usata,
-  pezzi corti e colonne, uno schema-figura ogni tre o quattro).
-
-- **Serie di schemi senza morire**: una notifica quando la rana supera di fila un certo numero di schemi
-  senza perdere vite, col numero della serie.
-- **Mostri sconfitti**: un contatore dei mostri sconfitti nella partita, con una notifica alle soglie.
-- **Premi legati a queste due metriche** (dopo le notifiche): benefici in base alla serie senza morire e
-  ai mostri sconfitti. Quali premi e a quali soglie è da definire.
+- **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
+  disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
+  dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
 
 ### In discussione
 
@@ -31,7 +24,10 @@ lo decide.
 
 - Svolazzo che, oltre a rispettare i blocchi, insegue la rana aggirandoli, sul modello di Pulpul.
 - Vite extra dai punti (proposta: a 30.000, a 100.000, poi ogni 150.000; massimo 9).
-- Oggetti speciali rari come il bastone di Bubble Bobble: effetto da definire.
+- Soglie e premi della serie, dei mostri sconfitti e del bonus lampo: nella 1.29 sono una prima
+  proposta (vedi sotto), da tarare giocando.
+- Schemi forse troppo facili in due: per ora la risposta sono i premi a chi resta vivo; se non basta,
+  ritoccare la difficoltà degli schemi.
 - Regole per alterare la casualità del tipo di bonus al punto bonus.
 - Fissare a mano il punto bonus di uno schema, quando quello calcolato non piace.
 
@@ -67,6 +63,37 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.29.0 — 2026-12-24
+
+La sessione di sviluppo con le modifiche raccolte dopo la partita a due del 24 dicembre, più il backlog
+deciso (serie, mostri sconfitti, premi) e la cava.
+
+- **Correzione: scale a gradini d'angolo** (Zigzag). Scendendo con un piede su un gradino e il corpo che
+  sfiorava il gradino di sopra si passava in mezzo, fino alla scala sotto. Ora ci si posa, scostati del
+  minimo (al più 12 px) dove il corpo sta libero e il piede resta sul gradino. Verificato saltando da ogni
+  gradino in tutte le direzioni: prima 55 passaggi in mezzo, ora nessuno.
+- **Correzione: passaggio dal fondo al soffitto**. Rientrando dall'alto un corpo poteva posarsi sopra la
+  riga del soffitto, fuori dallo schermo, e restarci camminando invisibile: per questo a volte mostri e
+  rane ci mettevano di più e non si capiva perché. Sopra il soffitto non ci si posa più: si scende
+  attraverso la riga del soffitto.
+- **Serie senza morire**: chi finisce uno schema senza perdere vite allunga la serie; dal secondo schema
+  la serie si annuncia a fine schema con un premio di 1.000 punti per schema della serie (fino a 10.000),
+  e ogni 5 schemi di fila dà una vita. Perdere una vita la azzera.
+- **Mostri sconfitti**: si contano per giocatore. Ogni 25 una scritta ("25 MOSTRI!") e un power-up al
+  punto bonus; ogni 100 il power-up è il bastone. Il totale compare nella schermata di fine partita.
+- **Bonus lampo**: finire uno schema entro 20 secondi dà 3.000 punti, entro 40 secondi 1.000.
+- **Bastone**, come la bacchetta dell'originale: un power-up raro. Chi lo prende, a fine schema vede
+  spuntare otto torte da 2.000 punti una dopo l'altra, su posti raggiungibili, con più tempo per prenderle.
+- **Le scritte dei premi** stanno ferme sotto LIVELLO COMPLETATO e restano di più, per leggerle.
+- **In due, la bolla spinge il compagno**: la bolla soffiata contro l'altra rana, se la prende davanti, la
+  spinge nella sua direzione e la fa piangere un po' (lacrime e singhiozzo); se la prende alle spalle
+  scoppia sulla schiena, come con le creste dei draghetti dell'originale. Solo le bolle vuote, e la
+  propria bolla non tocca chi l'ha soffiata.
+- **La cava**: sei schemi nuovi dopo l'acqua, col tema della roccia: Imbocco della tana, Miniera,
+  Gallerie, Radici, Stalattiti e la Tana, buia, in fondo. Pipistrelli nelle radici e fra le stalattiti.
+  La campagna ha ora 38 schemi.
+- 234 test; 37 difetti iniettati per mutazione sulle novità, tutti intercettati.
 
 ## 1.28.0 — 2026-12-20
 

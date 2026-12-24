@@ -70,6 +70,11 @@ export function finalScore(s: GameState): string {
   return s.player2 ? `1UP ${s.score}   2UP ${s.score2}` : `PUNTI ${s.score}`;
 }
 
+/** Mostri sconfitti nella partita, per la schermata finale (SR-MOSTRI). */
+export function mostriSconfitti(s: GameState): string {
+  return s.player2 ? `MOSTRI  1UP ${s.player.mostri}   2UP ${s.player2.mostri}` : `MOSTRI SCONFITTI ${s.player.mostri}`;
+}
+
 /** Etichetta del livello nell'HUD: palestra, oppure livello e — se ci sono più stanze — stanza. */
 export function levelTag(s: GameState): string {
   if (s.level.palestra) return `GYM ${s.room + 1}/${s.rooms.length}`;

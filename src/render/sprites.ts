@@ -9,8 +9,8 @@ export const SPRITE_NAMES = [
   'frog', 'frog2', 'walker', 'walker2', 'flier', 'flier2', 'hopper', 'storm',
   'spitter', 'bouncer', 'ghost', 'seme', 'popper', 'cubo', 'cubo2', 'pesce', 'libellula', 'libellula2', 'goccia',
   'guizzo', 'pipistrello', 'pipistrello2', 'ape', 'ape2',
-  'mela', 'stella', 'diamante', 'pannocchia',
-  'scarpe', 'caramella', 'clessidra', 'bomba', 'cuore', 'scudo',
+  'mela', 'stella', 'diamante', 'pannocchia', 'torta',
+  'scarpe', 'caramella', 'clessidra', 'bomba', 'cuore', 'scudo', 'bastone',
 ] as const;
 export type SpriteName = (typeof SPRITE_NAMES)[number];
 
@@ -67,6 +67,11 @@ const POWER_SPRITES = {
   scudo: [
     B, B, '....kkkk', '..kkgggg', '.kggwggg', '.kgggggg', '.kgggggg', '.kgkkkgg', '.kgkkkgg',
     '.kgggggg', '.kgggggg', '..kggggg', '...kgggg', '....kkgg', '......kk', B,
+  ],
+  // bastone (SR-BASTONE): asta a strisce con la sfera magica in cima
+  bastone: [
+    B, '.....kkk', '....kwgg', '...kwggg', '...kgggg', '....kggg', '.....kkk', '......kr', '......kw',
+    '......kr', '......kw', '......kr', '......kw', '......kr', '......kk', B,
   ],
   cuore: [
     B, B, B, '..kkkk..', '.krrrrk.', 'krwrrrrk', 'krrrrrrr', 'krrrrrrr', '.krrrrrr', '..krrrrr',
@@ -169,6 +174,11 @@ export const SPRITES: Readonly<Record<SpriteName, readonly string[]>> = {
     B, B, '......kk', '.....kyy', '....kywy', '....kyyy', '...kgkyy', '...kgkyw', '...kgkyy',
     '..kggkyy', '..kgggky', '...kggkk', '....kkg.', '.....kk.', B, B,
   ],
+  // torta (SR-BASTONE): spunta a fine schema dopo il bastone
+  torta: [
+    B, B, '.......y', '.......r', '.......r', '..kkkkkk', '.kwwwwww', 'kwwgwwgw', 'kggggggg', 'kgwwwwww',
+    'kggggggg', 'kggggggg', '.kkkkkkk', B, B, B,
+  ],
   diamante: [
     B, B, B, '...kkkkk', '..kcwccc', '.kcccccc', 'kkkkkkkk', '.kcccccc', '..kccccc', '...kcccc',
     '....kccc', '.....kcc', '......kc', '.......k', B, B,
@@ -185,7 +195,7 @@ export const BODY: Readonly<Record<SpriteName, string>> = {
   cubo: '#7fc8ff', cubo2: '#7fc8ff',
   pesce: '#ff8f3a', libellula: '#2fd0b0', libellula2: '#2fd0b0', goccia: '#6fe6ff',
   guizzo: '#4f8cff', pipistrello: '#9a6ad0', pipistrello2: '#9a6ad0', ape: '#ffd23f', ape2: '#ffd23f',
-  pannocchia: '#5fbf3a',
+  pannocchia: '#5fbf3a', torta: '#ff7ab6', bastone: '#b67cff',
   flier: '#b67cff', flier2: '#b67cff',
   hopper: '#3fa7ff',
   storm: '#454a6e',
@@ -203,6 +213,7 @@ export const POWER_LOOK: Readonly<Record<PowerKind, { sprite: SpriteName; body: 
   bomba: { sprite: 'bomba', body: '#ff7ab6' },
   cuore: { sprite: 'cuore', body: '#ff4060' },
   scudo: { sprite: 'scudo', body: '#5ad8ff' },
+  bastone: { sprite: 'bastone', body: '#b67cff' },
 };
 
 export const FROZEN_BODY = '#bfefff';
