@@ -26,15 +26,19 @@ lo decide.
   come gli altri, ma la bolla scatta subito in alto e va fatta scoppiare saltando o inseguendola. La sua bolla è
   molto più leggera delle altre: schizza verso l'alto e tende ad ammucchiarsi in alto. Aspetto: come
   batuffoli di lana, biancastro, per staccare sulle pareti scure della cava.
-- **Secondo schema della cava: le celle.** Tante piccole celle, ognuna con un solo mostro saltellante
-  dentro (ricorda lo schema delle casette dell'originale). Si catturano entrando nella cella, a rischio
-  della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese).
+- **Secondo schema della cava: le celle.** Celle verticali a U, tre in alto e due in basso, ognuna con
+  un saltarello dentro (ricorda uno schema dell'originale). Pareti alte cinque tasselli: il saltarello
+  non esce (salta poco più di quattro), la rana sì (sei). Si catturano entrando nella cella, a rischio
+  della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese). Schizzo
+  nella pagina in sviluppo.
 - **Terzo schema della cava: la Grotta del Vento**, ispirata alla grotta vera dove soffia un forte vento
   sotterraneo. Un vento verticale fortissimo trascina in alto le bolle coi mostri imbollati: escono dal
   soffitto e rientrano dal pavimento, girando di continuo (come in alcuni schemi dell'originale). Con
   tanti mostri imbollati lo schema diventa complesso. Il vento spinge tutte le bolle, piene e vuote, ma
   non i personaggi. Soffia a raffiche, con pause, così sembra davvero vento e non una gravità al
-  contrario.
+  contrario; all'inizio quasi non ci si accorge che c'è. Stalattiti in alto e in basso, passaggio
+  centrale largo per le bolle, sette pipistrelli di cui cinque raccolti in un nido in un angolo, da cui
+  escono svolazzando e poi si spargono. Schizzo nella pagina in sviluppo.
 
 ### In discussione
 
