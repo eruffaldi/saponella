@@ -19,8 +19,11 @@ lo decide.
   corti, nicchie da cui escono i mostri. Sistemare l'asimmetria a metà altezza (roccia solo a sinistra).
 - **Mostro nuovo, il peloso**: simile al mostro del primo schema (il camminatore), ma più coriaceo. Per
   imbollarlo bisogna colpirlo più di una volta, e la prima volta che succede fa sorpresa. La sua bolla è
-  molto più leggera delle altre: schizza verso l'alto e tende ad ammucchiarsi in alto. Da definire:
-  quante bolle servono, il nome, cosa si vede fra un colpo e l'altro.
+  molto più leggera delle altre: schizza verso l'alto e tende ad ammucchiarsi in alto. Aspetto: come
+  batuffoli di lana. Da definire: quante bolle servono e il nome.
+- **Secondo schema della cava: le celle.** Tante piccole celle, ognuna con un solo mostro saltellante
+  dentro (ricorda lo schema delle casette dell'originale). Si catturano entrando nella cella, a rischio
+  della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese).
 
 ### In discussione
 
