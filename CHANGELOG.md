@@ -29,8 +29,10 @@ lo decide.
 - **Secondo schema della cava: le celle.** Celle verticali a U, tre in alto e due in basso, ognuna con
   un saltarello dentro (ricorda uno schema dell'originale). Pareti alte cinque tasselli: il saltarello
   non esce (salta poco più di quattro), la rana sì (sei). Si catturano entrando nella cella, a rischio
-  della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese). Schizzo
-  nella pagina in sviluppo.
+  della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese). Più
+  difficile, come l'originale: niente ripiani laterali (si sale saltando sulle bolle o passando dentro
+  le celle da sotto), due aperture nel soffitto e due nel pavimento, ai lati, nelle stesse colonne.
+  Schizzo nella pagina in sviluppo.
 - **Terzo schema della cava: la Grotta del Vento**, ispirata alla grotta vera dove soffia un forte vento
   sotterraneo. Un vento verticale fortissimo trascina in alto le bolle coi mostri imbollati: escono dal
   soffitto e rientrano dal pavimento, girando di continuo (come in alcuni schemi dell'originale). Con
