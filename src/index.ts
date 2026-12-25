@@ -115,6 +115,8 @@ function main(): void {
   };
   const input = new InputController(window, comandi);
   const state = createGame((Date.now() % 2147483647) | 0);
+  // a Natale lo schema 2 è ghiacciato (SR-GHIACCIO): la simulazione lo sa da qui, non dall'orologio
+  state.natale = pixelRenderer.natale;
   // due giocatori solo dove c'è una tastiera: sul telefono i comandi touch sono per uno
   state.allow2P = typeof window.matchMedia === 'function' && window.matchMedia('(hover:hover) and (pointer:fine)').matches;
 

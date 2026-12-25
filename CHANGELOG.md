@@ -64,6 +64,14 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.32.0 — 2026-12-25
+
+- **Ghiaccio di Natale**: nel periodo natalizio lo schema 2 (Scaffali) è scivoloso. La rana prende
+  velocità piano e scivola quando molla il tasto; in aria il controllo resta pieno, contro un muro ci si
+  ferma. Sui ripiani c'è la lastra azzurra al posto della neve e all'inizio compare SI SCIVOLA!. I mostri
+  non scivolano. `?natale=1` lo fa provare in qualunque giorno.
+- 241 test; 9 difetti iniettati per mutazione, tutti intercettati.
+
 ## 1.31.0 — 2026-12-25
 
 - **Bolle e bastone**: col bastone, a fine schema ogni bolla rimasta diventa una torta da 2.000 punti,

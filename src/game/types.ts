@@ -144,6 +144,9 @@ export const LAMPO_PREMIO_2 = 1000;
 /** Torte del bastone (SR-BASTONE). */
 export const TORTE = 8;
 export const TORTA_VALUE = 2000;
+/** Ghiaccio (SR-GHIACCIO): accelerazione e attrito a terra, in subpixel per tick per tick. */
+export const GHIACCIO_ACC = 2;
+export const GHIACCIO_ATTRITO = 1;
 /** Velocità della spinta della bolla del compagno (SR-SPINTA), in subpixel per tick. */
 export const SPINTA_V = 40;
 
@@ -445,6 +448,8 @@ export interface GameState {
   levelTick: number;
   /** Bastone raccolto in questo schema: a fine schema piovono torte (SR-BASTONE). */
   bastone: boolean;
+  /** Periodo natalizio (SR-NATALE), deciso all'avvio: rende scivoloso lo schema 2 (SR-GHIACCIO). */
+  natale: boolean;
   hurry: boolean;
   score: number;
   hiScore: number;

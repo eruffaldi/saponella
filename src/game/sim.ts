@@ -11,7 +11,7 @@ import {
   WATER_DROPS, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
   WALK, WALK_FAST, WALL_L,
   WALL_R, SERIE_PREMIO, SERIE_MAX, SERIE_VITA, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
-  TORTE, TORTA_VALUE, SPINTA_V,
+  TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
   type Variant, VARIANTS,
@@ -118,7 +118,7 @@ export function createGame(seed: number): GameState {
   const level = parsedLevel('classic', 0);
   return {
     mode: 'title', variant: 'classic', menu: 'classic', randSeed: 0, modeTimer: 0, levelIndex: 0, loop: 0, level,
-    levelTick: 0, hurry: false, score: 0, hiScore: 0, bastone: false,
+    levelTick: 0, hurry: false, score: 0, hiScore: 0, bastone: false, natale: false,
     player: newPlayer(level), player2: null, score2: 0, menuPlayers: 1, menuRow: 0, allow2P: false,
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
     room: 0, rooms: [], transit: null, scroll: null,
@@ -238,6 +238,7 @@ export function loadLevel(s: GameState, idx: number): void {
     p.piange = 0;
   }
   startRooms(s, stanze);
+  if (ghiaccio(s)) popup(s, CENTER_X, 100 * SUB, 'SI SCIVOLA!', T.POPUP_PREMI, true);
 }
 
 /** Nemici di una stanza: entrano dall'alto e si posano, inerti per la fase d'ingresso. */
@@ -588,9 +589,14 @@ function updatePlayer(s: GameState, p: Player, input: Input, pressedJump: boolea
     p.spinta -= 1;
     p.vx = p.spintaVx;
   } else {
-    p.vx = (input.right ? walk : 0) - (input.left ? walk : 0);
-    if (p.vx > 0) p.facing = 1;
-    else if (p.vx < 0) p.facing = -1;
+    const verso = (input.right ? walk : 0) - (input.left ? walk : 0);
+    if (verso > 0) p.facing = 1;
+    else if (verso < 0) p.facing = -1;
+    if (ghiaccio(s) && p.grounded) {
+      // sul ghiaccio si prende velocità piano e si scivola a lungo (SR-GHIACCIO)
+      const passo = verso !== 0 ? GHIACCIO_ACC : GHIACCIO_ATTRITO;
+      p.vx = p.vx < verso ? Math.min(verso, p.vx + passo) : Math.max(verso, p.vx - passo);
+    } else p.vx = verso;
   }
   if (p.jumpBuf > 0 && p.grounded) {
     p.vy = inAcqua(s.level, p) ? JUMP_V_ACQUA : JUMP_V; // nell'acqua vera si salta più basso (SR-ACQUA)
@@ -612,7 +618,9 @@ function updatePlayer(s: GameState, p: Player, input: Input, pressedJump: boolea
     p.fireCd = p.powers.rapid ? T.FIRE_CD_RAPID : T.FIRE_CD;
     emit(s, 'shoot');
   }
+  const xPrima = p.x;
   moveBody(p, s.level.grid);
+  if (p.x === xPrima) p.vx = 0; // contro un muro la scivolata si ferma
   if (p.grounded && p.vx !== 0) p.anim += 1;
 }
 
@@ -702,6 +710,14 @@ function updateBubbles(s: GameState): void {
       s.bubbles.splice(i, 1);
     }
   }
+}
+
+/**
+ * Schema ghiacciato (SR-GHIACCIO): a Natale (SR-NATALE) il secondo schema della campagna classica
+ * diventa scivoloso per le rane. Non nella palestra né nei livelli casuali.
+ */
+export function ghiaccio(s: GameState): boolean {
+  return s.natale && s.variant === 'classic' && s.levelIndex === 1 && !s.level.palestra;
 }
 
 /**

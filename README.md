@@ -145,7 +145,8 @@ mostro. Due scritte a schermo dicono quale delle due regole è scattata.
 
 Dall'8 dicembre al 6 gennaio il gioco si veste a festa da solo: neve che cade e sui ripiani, una ghirlanda
 di lucine, il cappello da Babbo Natale alla rana e gli auguri nel titolo. Sott'acqua niente neve.
-`?natale=1` lo accende in qualunque giorno, `?natale=0` lo spegne.
+A Natale lo **schema 2 è ghiacciato**: si scivola. `?natale=1` lo accende in qualunque giorno, `?natale=0`
+lo spegne.
 
 ### Premi di fine schema
 

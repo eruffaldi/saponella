@@ -20,11 +20,11 @@ import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
-  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
+  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
   CENTER_X, COLS, ENT, FIELD_H, MAX_FALL, TOP_Y, GRAVITY, SERIE_PREMIO, SERIE_MAX, SERIE_VITA, MOSTRI_SOGLIA, MOSTRI_BASTONE,
-  LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
+  LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, WALK, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
 } from '../game/types';
@@ -5780,5 +5780,92 @@ describe('Tema di Natale (v1.30)', () => {
       ra.draw(a1, false);
     }
     expect(JSON.stringify(a1)).toBe(JSON.stringify(a2));
+  });
+});
+
+describe('Ghiaccio di Natale (v1.32)', () => {
+  /** Rana ferma a terra sul pavimento dello schema `idx`, senza mostri attorno. */
+  const pronta = (idx: number, natale: boolean): GameState => {
+    const s = createGame(1);
+    s.natale = natale;
+    startGame(s);
+    loadLevel(s, idx);
+    s.mode = 'play';
+    s.enemies = s.enemies.slice(0, 1);
+    Object.assign(s.enemies[0]!, { asleep: 1e9, x: 3 * TILE, y: 2 * TILE });
+    Object.assign(s.player, { x: 6 * TILE, y: 23 * TILE, vx: 0, vy: 0, invuln: 1e9 });
+    run(s, 3);
+    return s;
+  };
+
+  it('SSR-GHIACCIO-01: a Natale nello schema 2 si prende velocità piano e si scivola; contro il muro ci si ferma', () => {
+    const s = pronta(1, true);
+    expect(ghiaccio(s)).toBe(true);
+    expect(s.player.grounded).toBe(true);
+    step(s, inp({ right: true }));
+    expect(s.player.vx).toBe(GHIACCIO_ACC);
+    for (let i = 0; i < 20; i++) step(s, inp({ right: true }));
+    expect(s.player.vx).toBe(WALK);
+    const x0 = s.player.x;
+    step(s, NO_INPUT);
+    expect(s.player.vx).toBe(WALK - GHIACCIO_ATTRITO);
+    run(s, 40);
+    expect(s.player.vx).toBe(0);
+    // scivolata: (WALK-1) + ... + 1 subpixel dopo aver mollato
+    expect(s.player.x - x0).toBe(((WALK - 1) * WALK) / 2);
+    // contro il muro la scivolata si ferma
+    Object.assign(s.player, { x: WALL_L + 2 * SUB, vx: -WALK });
+    step(s, inp({ left: true }));
+    run(s, 3);
+    expect(s.player.x).toBe(WALL_L);
+    expect(s.player.vx).toBe(0);
+    // girarsi è immediato anche se si scivola ancora
+    const t = pronta(1, true);
+    t.player.vx = WALK;
+    step(t, inp({ left: true }));
+    expect(t.player.facing).toBe(-1);
+    expect(t.player.vx).toBe(WALK - GHIACCIO_ACC);
+    expect(t.popups.map((p) => p.text)).toContain('SI SCIVOLA!');
+  });
+
+  it('SSR-GHIACCIO-02: niente ghiaccio fuori dal Natale, negli altri schemi, in aria e nei livelli casuali', () => {
+    const fuori = pronta(1, false);
+    step(fuori, inp({ right: true }));
+    expect(fuori.player.vx).toBe(WALK);
+    expect(fuori.popups.map((p) => p.text)).not.toContain('SI SCIVOLA!');
+    const altro = pronta(2, true);
+    expect(ghiaccio(altro)).toBe(false);
+    step(altro, inp({ right: true }));
+    expect(altro.player.vx).toBe(WALK);
+    const aria = pronta(1, true);
+    Object.assign(aria.player, { y: 12 * TILE, grounded: false, vy: 0 });
+    step(aria, inp({ right: true }));
+    expect(aria.player.vx).toBe(WALK);
+    const caso = createGame(1);
+    caso.natale = true;
+    startGame(caso, 'random');
+    loadLevel(caso, 1);
+    expect(ghiaccio(caso)).toBe(false);
+  });
+
+  it('SSR-GHIACCIO-03: lo schema ghiacciato ha la lastra azzurra sui ripiani invece della neve', () => {
+    const disegna = (s: GameState, natale: boolean): string[] => {
+      const { ctx, log } = registratore();
+      const canvases: string[][] = [];
+      const r = new Renderer(ctx, () => {
+        const reg = registratore();
+        canvases.push(reg.log);
+        return { width: 0, height: 0, getContext: () => reg.ctx } as unknown as HTMLCanvasElement;
+      });
+      r.natale = natale;
+      r.draw(s, false);
+      return [...log, ...canvases.flat()];
+    };
+    const gelo = disegna(pronta(1, true), true);
+    expect(gelo).toContain('fillStyle=#9fe0f5');
+    expect(gelo).not.toContain('fillStyle=#f4fbff');
+    const neve = disegna(pronta(2, true), true);
+    expect(neve).toContain('fillStyle=#f4fbff');
+    expect(neve).not.toContain('fillStyle=#9fe0f5');
   });
 });

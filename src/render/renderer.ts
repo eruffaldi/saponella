@@ -4,7 +4,7 @@ import {
   type Bubble, type EnemyKind, type Facing, type GameState, type ParsedLevel,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
-import { isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
+import { ghiaccio, isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
 import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti } from './texts';
 import { fiocchi, LUCINE, lucinaAccesa, tasselliInnevati } from './natale';
 import { drawNight } from './night';
@@ -265,7 +265,8 @@ export class Renderer {
   }
 
   private levelLayer(s: GameState, level: ParsedLevel = s.level): HTMLCanvasElement {
-    const key = `${s.variant}|${level.name}|${level.grid.join('')}|${this.natale ? 'neve' : ''}`;
+    const gelo = ghiaccio(s);
+    const key = `${s.variant}|${level.name}|${level.grid.join('')}|${this.natale ? 'neve' : ''}|${gelo ? 'gelo' : ''}`;
     const hit = this.levels.get(key);
     if (hit) return hit;
     if (this.levels.size > 8) this.levels.clear();
@@ -328,7 +329,8 @@ export class Renderer {
           }
         }
       });
-      if (this.natale && !theme.sottacqua) this.neveSuiRipiani(g, level);
+      if (gelo) this.ghiaccioSuiRipiani(g, level);
+      else if (this.natale && !theme.sottacqua) this.neveSuiRipiani(g, level);
     }
     this.levels.set(key, c);
     return c;
@@ -346,6 +348,20 @@ export class Renderer {
       const goccia = (col * 5 + row * 3) % 7;
       if (goccia < TILE_PX - 1) g.fillRect(x + goccia, y + 1, 1, 1 + ((col + row) % 2));
       if ((col + row) % 3 === 0) g.fillRect(x + 2, y - 2, 3, 1);
+    }
+  }
+
+  /** Ghiaccio sui ripiani dello schema scivoloso (SR-GHIACCIO): lastra azzurra lucida con un riflesso. */
+  private ghiaccioSuiRipiani(g: CanvasRenderingContext2D, level: ParsedLevel): void {
+    for (const { col, row } of tasselliInnevati(level.grid)) {
+      const x = col * TILE_PX;
+      const y = row * TILE_PX;
+      g.fillStyle = '#9fe0f5';
+      g.fillRect(x, y - 1, TILE_PX, 3);
+      g.fillStyle = '#e8fbff';
+      g.fillRect(x + ((col * 3) % 5), y - 1, 2, 1);
+      g.fillStyle = '#5aa8c8';
+      g.fillRect(x, y + 2, TILE_PX, 1);
     }
   }
 
@@ -499,6 +515,7 @@ export class Renderer {
     const g = this.ctx;
     const theme = THEMES[s.level.theme % THEMES.length];
     if (!g || !theme || !(theme.erba || theme.fasce?.some((f) => f.erba))) return;
+    if (ghiaccio(s)) return; // sotto il ghiaccio l'erba non spunta (SR-GHIACCIO)
     const fili = this.filiVisibili(s);
     for (const tono of [0, 1] as const) {
       let colore = '';
