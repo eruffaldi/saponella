@@ -26,6 +26,11 @@ lo decide.
 - **Secondo schema della cava: le celle.** Tante piccole celle, ognuna con un solo mostro saltellante
   dentro (ricorda lo schema delle casette dell'originale). Si catturano entrando nella cella, a rischio
   della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese).
+- **Terzo schema della cava: la Grotta del Vento**, ispirata alla grotta vera dove soffia un forte vento
+  sotterraneo. Un vento verticale fortissimo trascina in alto le bolle coi mostri imbollati: escono dal
+  soffitto e rientrano dal pavimento, girando di continuo (come in alcuni schemi dell'originale). Con
+  tanti mostri imbollati lo schema diventa complesso. Da definire: se il vento tocca anche le bolle
+  vuote e la rana, se soffia sempre o a raffiche.
 
 ### In discussione
 
