@@ -29,8 +29,8 @@ lo decide.
 - **Terzo schema della cava: la Grotta del Vento**, ispirata alla grotta vera dove soffia un forte vento
   sotterraneo. Un vento verticale fortissimo trascina in alto le bolle coi mostri imbollati: escono dal
   soffitto e rientrano dal pavimento, girando di continuo (come in alcuni schemi dell'originale). Con
-  tanti mostri imbollati lo schema diventa complesso. Da definire: se il vento tocca anche le bolle
-  vuote e la rana, se soffia sempre o a raffiche.
+  tanti mostri imbollati lo schema diventa complesso. Il vento spinge tutte le bolle, piene e vuote, ma
+  non i personaggi. Da definire: se soffia sempre o a raffiche.
 
 ### In discussione
 
