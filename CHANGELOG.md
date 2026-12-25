@@ -17,6 +17,9 @@ lo decide.
 - **La cava come un dungeon**, a partire dall'Imbocco della tana: la rana entra dall'alto, come se
   scendesse nella cava; corridoio stretto in alto, camere scavate nella roccia collegate da passaggi
   corti, nicchie da cui escono i mostri. Sistemare l'asimmetria a metà altezza (roccia solo a sinistra).
+  Schizzo approvato per la discesa (pagina in sviluppo): pozzo al centro del soffitto, due camere alte
+  con un Pelosetto nella nicchia e uno su un ripiano alto per lato, sala in fondo con due camminatori;
+  sei mostri in tutto.
 - **Mostro nuovo, il Pelosetto**: simile al mostro del primo schema (il camminatore), ma più coriaceo. Per
   imbollarlo bisogna colpirlo tre volte: da vicino è molto pericoloso. La prima volta fa sorpresa. Ai
   primi due colpi arretra un poco, così si capisce che sta per essere imbollato; al terzo viene imbollato
