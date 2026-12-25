@@ -52,7 +52,7 @@ lo decide.
   pareti che rompi decide quanti mostri ti arrivano addosso insieme, e solo uno o due modi permettono
   di sopravvivere e imbollarli tutti. Fattibile con un tassello nuovo di roccia friabile che si rompe
   dopo qualche bolla; il modello di raggiungibilità dovrà tenerne conto. Le pareti le rompe solo la
-  rana, i mostri no. Quattro gallerie a zig-zag, stanzette di mostri accanto, l'ordine delle pareti
+  rana, con tre colpi di bolla; i mostri no. Quattro gallerie a zig-zag, stanzette di mostri accanto, l'ordine delle pareti
   rotte decide quanti mostri escono insieme. Schizzo nella pagina in sviluppo.
 
 ### In discussione
