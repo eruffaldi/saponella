@@ -30,7 +30,8 @@ lo decide.
   sotterraneo. Un vento verticale fortissimo trascina in alto le bolle coi mostri imbollati: escono dal
   soffitto e rientrano dal pavimento, girando di continuo (come in alcuni schemi dell'originale). Con
   tanti mostri imbollati lo schema diventa complesso. Il vento spinge tutte le bolle, piene e vuote, ma
-  non i personaggi. Da definire: se soffia sempre o a raffiche.
+  non i personaggi. Soffia a raffiche, con pause, così sembra davvero vento e non una gravità al
+  contrario.
 
 ### In discussione
 
