@@ -42,7 +42,13 @@ lo decide.
   contrario; all'inizio quasi non ci si accorge che c'è. Al centro una punta di roccia scende dal
   soffitto e una sale dal pavimento; due aperture in alto e due in basso, nelle stesse colonne, ai
   lati delle punte, così il vento è bilanciato. Niente decorazioni che non servono al gioco. Sette
-  pipistrelli, cinque raccolti in un nido in alto a destra, da cui escono svolazzando e poi si spargono. Schizzo nella pagina in sviluppo.
+  pipistrelli, cinque raccolti in un nido in alto a destra, da cui escono svolazzando e poi si spargono.
+  Nelle colonne del vento non c'è niente su cui cadere: va bene così, come nell'originale, perché in aria
+  la rana si sposta di lato e ne esce.
+- **Quarto schema della cava, in discussione: pareti da rompere con le bolle** per arrivare ai mostri
+  chiusi dentro e catturarli. Metafora da scegliere (proposta: la Miniera, con le bolle che scavano la
+  roccia). Fattibile con un tassello nuovo di roccia friabile che si rompe dopo qualche bolla; il
+  modello di raggiungibilità dovrà tenerne conto. Schizzo nella pagina in sviluppo.
 
 ### In discussione
 
