@@ -23,7 +23,6 @@ lo decide.
 ### Da valutare
 
 - Svolazzo che, oltre a rispettare i blocchi, insegue la rana aggirandoli, sul modello di Pulpul.
-- Vite extra dai punti (proposta: a 30.000, a 100.000, poi ogni 150.000; massimo 9).
 - Soglie e premi della serie, dei mostri sconfitti e del bonus lampo: nella 1.29 sono una prima
   proposta (vedi sotto), da tarare giocando.
 - Schemi forse troppo facili in due: per ora la risposta sono i premi a chi resta vivo; se non basta,
@@ -63,6 +62,17 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.33.0 — 2026-12-25
+
+- **Vite extra dai punti**: una vita a 50.000 punti, una a 150.000 e poi una ogni 150.000, con la scritta
+  VITA EXTRA!, fino a 9 vite. In due ognuno coi suoi punti. Le soglie vengono da una stima sui 38 schemi:
+  un giocatore medio fa 10-15 mila punti a schema, uno bravo circa 20 mila; il primo prende circa 3 vite
+  in tutta la campagna, il secondo circa 5.
+- **La serie senza morire dà solo punti**: 1.000 per schema della serie fino a 5.000 (prima 10.000), e non
+  dà più vite.
+- Le catene di mostri restano a potenze di due: 1.000, 2.000, 4.000… fino a 64.000.
+- 242 test; 7 difetti iniettati per mutazione, 6 intercettati e 1 equivalente.
 
 ## 1.32.0 — 2026-12-25
 

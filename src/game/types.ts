@@ -131,10 +131,12 @@ export const T = {
   LAMPO_2: 2400,
 } as const;
 
-/** Serie senza morire (SR-SERIE): premio per schema della serie, fino a SERIE_MAX schemi; vita ogni SERIE_VITA. */
+/** Serie senza morire (SR-SERIE): premio per schema della serie, fino a SERIE_MAX schemi (solo punti, v1.33). */
 export const SERIE_PREMIO = 1000;
-export const SERIE_MAX = 10;
-export const SERIE_VITA = 5;
+export const SERIE_MAX = 5;
+/** Vite extra dai punti (SR-VITE-PUNTI, v1.33): la prima a VITA_PRIMA, poi a ogni multiplo di VITA_PASSO. */
+export const VITA_PRIMA = 50_000;
+export const VITA_PASSO = 150_000;
 /** Mostri sconfitti (SR-MOSTRI): notifica e power-up ogni MOSTRI_SOGLIA, bastone ogni MOSTRI_BASTONE. */
 export const MOSTRI_SOGLIA = 25;
 export const MOSTRI_BASTONE = 100;

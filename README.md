@@ -153,8 +153,8 @@ lo spegne.
 Sotto LIVELLO COMPLETATO compaiono i premi dello schema:
 
 - **Serie**: chi finisce uno schema senza perdere vite allunga la serie. Dal secondo schema di fila vale
-  1.000 punti per schema della serie (fino a 10.000), e ogni 5 schemi di fila una **vita**. Perdere una vita
-  la azzera.
+  1.000 punti per schema della serie, fino a 5.000. Perdere una vita la azzera.
+- **Vite extra dai punti**: a 50.000, a 150.000 e poi ogni 150.000 punti, fino a 9 vite.
 - **Lampo**: finire entro 20 secondi vale 3.000 punti, entro 40 secondi 1.000 (a tutti e due, in coppia).
 - **Mostri sconfitti**: ognuno ha il suo conto. Ogni 25 mostri una scritta e un power-up al punto bonus;
   ogni 100 il power-up è il **bastone**. Il totale è nella schermata di fine partita.

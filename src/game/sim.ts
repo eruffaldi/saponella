@@ -10,7 +10,7 @@ import {
   RAMP_MAX, RAMP_STEP, SHIELD_TICKS, START_LIVES, STORM_V, STUN_TICKS, SUB, T, TILE, TOP_Y,
   WATER_DROPS, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
   WALK, WALK_FAST, WALL_L,
-  WALL_R, SERIE_PREMIO, SERIE_MAX, SERIE_VITA, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
+  WALL_R, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
   TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
@@ -152,8 +152,24 @@ export function isOut(p: Player): boolean {
 }
 
 function addScore(s: GameState, p: Player, n: number): void {
+  const prima = p === s.player2 ? s.score2 : s.score;
   if (p === s.player2) s.score2 += n;
   else s.score += n;
+  vitaDaiPunti(s, p, prima, prima + n);
+}
+
+/** Quante soglie di vita extra ha passato un punteggio: 50.000, 150.000, 300.000, 450.000… (SR-VITE-PUNTI). */
+export function soglieVita(punti: number): number {
+  return punti < VITA_PRIMA ? 0 : 1 + Math.floor(punti / VITA_PASSO);
+}
+
+/** Vita extra a ogni soglia passata, fino a MAX_LIVES, con la scritta sopra la rana. Non nella palestra. */
+function vitaDaiPunti(s: GameState, p: Player, prima: number, dopo: number): void {
+  const nuove = soglieVita(dopo) - soglieVita(prima);
+  if (nuove <= 0 || s.level.palestra || p.lives <= 0) return;
+  p.lives = Math.min(MAX_LIVES, p.lives + nuove);
+  popup(s, p.x - 12 * SUB, p.y - 14 * SUB, 'VITA EXTRA!', T.POPUP_PREMI);
+  emit(s, 'serie');
 }
 
 /**
@@ -1535,8 +1551,8 @@ function riga(s: GameState, n: number, testo: string): void {
 
 /**
  * Premi di fine schema (SR-SERIE, SR-LAMPO). Per ogni giocatore in gioco che non ha perso vite qui la
- * serie cresce: SERIE_PREMIO punti per ogni schema della serie (fino a SERIE_MAX) e una vita ogni
- * SERIE_VITA schemi; la serie si annuncia dal secondo schema. Il bonus lampo premia chi finisce presto.
+ * serie cresce: SERIE_PREMIO punti per ogni schema della serie, fino a SERIE_MAX (solo punti: le vite
+ * extra vengono dai punti, SR-VITE-PUNTI); la serie si annuncia dal secondo schema. Il bonus lampo premia chi finisce presto.
  * Ritorna la prossima riga libera della pila delle scritte.
  */
 function premiFineSchema(s: GameState, da: number): number {
@@ -1553,10 +1569,6 @@ function premiFineSchema(s: GameState, da: number): number {
     const premio = Math.min(p.serie, SERIE_MAX) * SERIE_PREMIO;
     addScore(s, p, premio);
     riga(s, n++, `${chi}SERIE ${p.serie} +${premio}`);
-    if (p.serie % SERIE_VITA === 0 && p.lives < MAX_LIVES) {
-      p.lives += 1;
-      riga(s, n++, `${chi}+1 VITA!`);
-    }
     emit(s, 'serie');
   }
   if (lampo > 0) riga(s, n++, `LAMPO +${lampo}`);

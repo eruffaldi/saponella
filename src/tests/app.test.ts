@@ -20,10 +20,10 @@ import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
-  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
+  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
-  CENTER_X, COLS, ENT, FIELD_H, MAX_FALL, TOP_Y, GRAVITY, SERIE_PREMIO, SERIE_MAX, SERIE_VITA, MOSTRI_SOGLIA, MOSTRI_BASTONE,
+  CENTER_X, COLS, ENT, FIELD_H, MAX_FALL, TOP_Y, GRAVITY, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE,
   LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, WALK, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
@@ -5359,7 +5359,7 @@ describe('Premi e conflitto (v1.29)', () => {
     expect(s.score - prima).toBe(2 * SERIE_PREMIO);
     expect(s.popups.map((p) => p.text)).toContain(`SERIE 2 +${2 * SERIE_PREMIO}`);
     expect(s.events).toContain('serie');
-    expect(s.player.lives).toBe(START_LIVES); // la vita arriva solo ogni SERIE_VITA schemi
+    expect(s.player.lives).toBe(START_LIVES); // la serie dà solo punti (v1.33)
     // le scritte dei premi restano ferme sotto LIVELLO COMPLETATO, e durano di più
     const scritta = s.popups.find((p) => p.text.startsWith('SERIE'))!;
     const y0 = scritta.y;
@@ -5376,15 +5376,16 @@ describe('Premi e conflitto (v1.29)', () => {
     expect(s.score - p2).toBe(SERIE_MAX * SERIE_PREMIO);
   });
 
-  it('SSR-SERIE-02: perdere una vita azzera la serie e lo schema non la fa crescere; ogni SERIE_VITA schemi una vita', () => {
+  it('SSR-SERIE-02: perdere una vita azzera la serie e lo schema non la fa crescere; la serie non dà vite', () => {
     const s = playing(1);
     s.player.serie = 4;
     s.player.lives = 2;
     finale(s, T.LAMPO_2);
     step(s, NO_INPUT);
-    expect(s.player.serie).toBe(SERIE_VITA);
-    expect(s.player.lives).toBe(3);
-    expect(s.popups.map((p) => p.text)).toContain('+1 VITA!');
+    expect(s.player.serie).toBe(5);
+    expect(s.score).toBe(SERIE_MAX * SERIE_PREMIO);
+    expect(s.player.lives).toBe(2);
+    expect(s.popups.some((p) => p.text.includes('VITA'))).toBe(false);
     const t = playing(1);
     t.player.serie = 3;
     t.player.invuln = 0;
@@ -5410,6 +5411,65 @@ describe('Premi e conflitto (v1.29)', () => {
     devEnable(g, true);
     devGoToGym(g, 0);
     expect(g.level.palestra).toBe(true);
+  });
+
+  it('SSR-VITE-01: vite extra dai punti a 50.000, 150.000 e poi ogni 150.000, per ciascun giocatore, fino al massimo', () => {
+    expect([0, 49_999, 50_000, 149_999, 150_000, 299_999, 300_000, 450_000].map(soglieVita)).toEqual([0, 0, 1, 1, 2, 2, 3, 4]);
+    const s = playing(1);
+    s.player.invuln = 1e9;
+    s.score = VITA_PRIMA - 500;
+    const vite = s.player.lives;
+    bubble(s, s.player.x, s.player.y, { kind: 'walker', angry: false });
+    step(s, NO_INPUT);
+    expect(s.player.lives).toBe(vite + 1);
+    expect(s.popups.map((p) => p.text)).toContain('VITA EXTRA!');
+    expect(s.events).toContain('serie');
+    // anche i premi di fine schema contano (qui il lampo passa 150.000); un premio solo non passa mai
+    // due soglie: il più grande (64.000) è sotto lo scarto minimo fra due soglie (100.000)
+    expect(chainValue(99)).toBeLessThan(VITA_PASSO - VITA_PRIMA);
+    const d = playing(1);
+    d.player.invuln = 1e9;
+    d.score = VITA_PASSO - 100;
+    d.player.lives = 1;
+    d.player.mostri = 0;
+    finale(d, 0);
+    step(d, NO_INPUT);
+    expect(d.player.lives).toBe(2);
+    // in due ognuno coi suoi punti
+    const c = coop(1);
+    for (const p of players(c)) p.invuln = 1e9;
+    c.score2 = VITA_PRIMA - 1000;
+    finale(c, 0);
+    const [v1, v2] = [c.player.lives, c.player2!.lives];
+    step(c, NO_INPUT, NO_INPUT);
+    expect([c.player.lives, c.player2!.lives]).toEqual([v1, v2 + 1]);
+    // non oltre il massimo
+    const m = playing(1);
+    m.player.lives = MAX_LIVES;
+    m.score = VITA_PRIMA - 100;
+    finale(m, 0);
+    step(m, NO_INPUT);
+    expect(m.player.lives).toBe(MAX_LIVES);
+    // nella palestra niente vite dai punti
+    const g = playing(0);
+    devEnable(g, true);
+    devGoToGym(g, 0);
+    g.mode = 'play';
+    g.player.invuln = 1e9;
+    g.player.bubbleGrace = 0;
+    g.score = VITA_PRIMA - 500;
+    const vg = g.player.lives;
+    bubble(g, g.player.x, g.player.y, { kind: 'walker', angry: false });
+    step(g, NO_INPUT);
+    expect(g.score).toBeGreaterThanOrEqual(VITA_PRIMA);
+    expect(g.player.lives).toBe(vg);
+    // 2·150.000 passati con un solo premio da 3.000 partendo da 298.000: una vita sola
+    const u = playing(1);
+    u.score = 2 * VITA_PASSO - 2000;
+    u.player.lives = 3;
+    finale(u, 0);
+    step(u, NO_INPUT);
+    expect(u.player.lives).toBe(4);
   });
 
   it('SSR-LAMPO-01: finire presto dà il bonus lampo: entro 20 s 3000, entro 40 s 1000, dopo niente', () => {
