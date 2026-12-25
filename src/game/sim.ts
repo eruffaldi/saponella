@@ -1550,11 +1550,21 @@ function premiFineSchema(s: GameState, da: number): number {
 /**
  * Bastone (SR-BASTONE), come la bacchetta dell'originale: a fine schema spuntano TORTE torte, una dopo
  * l'altra, su posti in piedi raggiungibili (modello di raggiungibilità), in colonne diverse, da
- * raccogliere prima che finisca il tempo. Un'età negativa è l'attesa prima di comparire.
+ * raccogliere prima che finisca il tempo. Un'età negativa è l'attesa prima di comparire. Prima ancora,
+ * ogni bolla rimasta nello schema diventa una torta dov'è (v1.31), anche quando scatterebbe il raccolto.
  */
 const TORTA_PASSO = 12;
 
 function pioggiaDiTorte(s: GameState, n: number): void {
+  // prima ogni bolla rimasta diventa una torta, dov'è (v1.31)
+  const bolle = s.bubbles.length;
+  for (const b of s.bubbles) {
+    s.items.push({
+      id: s.nextId++, kind: 'torta', value: TORTA_VALUE, age: 0,
+      x: b.x, y: b.y, vx: (randInt(s, 2) === 0 ? -1 : 1) * randInt(s, 12), vy: -24, grounded: false,
+    });
+  }
+  s.bubbles = [];
   const { spots, reached } = reachability(s.level);
   const buoni = spots.filter((sp) => reached.has(sp.row * COLS + sp.col));
   const usate = new Set<number>();
@@ -1569,6 +1579,7 @@ function pioggiaDiTorte(s: GameState, n: number): void {
     });
   }
   riga(s, n, 'PIOGGIA DI TORTE!');
+  if (bolle > 0) riga(s, n + 1, `${bolle} BOLLE IN TORTE`);
 }
 
 function makeAllAngry(s: GameState): void {
@@ -1590,7 +1601,8 @@ function levelRules(s: GameState): void {
     s.storm = { x: CENTER_X, y: -ENT };
   }
   if (!s.level.palestra && tuttoVuoto(s)) {
-    const raccolto = raccoltoAttivo(s) !== null && s.bubbles.length > 0;
+    // col bastone le bolle rimaste diventano torte (SR-BASTONE), che valgono più delle pannocchie
+    const raccolto = !s.bastone && raccoltoAttivo(s) !== null && s.bubbles.length > 0;
     if (raccolto) bolleInPannocchie(s);
     const righe = premiFineSchema(s, raccolto ? 2 : 0);
     if (s.bastone) pioggiaDiTorte(s, righe);

@@ -157,8 +157,9 @@ Sotto LIVELLO COMPLETATO compaiono i premi dello schema:
 - **Lampo**: finire entro 20 secondi vale 3.000 punti, entro 40 secondi 1.000 (a tutti e due, in coppia).
 - **Mostri sconfitti**: ognuno ha il suo conto. Ogni 25 mostri una scritta e un power-up al punto bonus;
   ogni 100 il power-up è il **bastone**. Il totale è nella schermata di fine partita.
-- **Bastone**: se l'hai preso, a fine schema spuntano una dopo l'altra **otto torte** da 2.000 punti, su
-  posti raggiungibili, con più tempo per prenderle.
+- **Bastone**: se l'hai preso, a fine schema **ogni bolla rimasta diventa una torta** da 2.000 punti, e in
+  più spuntano una dopo l'altra **otto torte** su posti raggiungibili, con più tempo per prenderle. Col
+  bastone le bolle diventano torte anche quando scatterebbe il raccolto.
 
 ### Schemi a più stanze
 
@@ -303,7 +304,7 @@ cadere power-up. Resta 10 s, e lampeggia prima di sparire.
 | Bomba di sapone | tutti i nemici a schermo finiscono nelle bolle | istantaneo |
 | Cuore | una vita in più (max 9) | istantaneo |
 | Scudo | +1 carica di scudo e scudo potenziato (respinge e stordisce) | fino alla prossima vita persa |
-| Bastone (raro) | a fine schema spuntano otto torte da 2.000 punti | fino a fine schema |
+| Bastone (raro) | a fine schema le bolle rimaste diventano torte da 2.000 punti, e ne spuntano altre otto | fino a fine schema |
 
 I poteri attivi sono mostrati nell'HUD, sotto l'etichetta del giocatore, accanto alle cariche di scudo.
 

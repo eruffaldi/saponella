@@ -64,6 +64,13 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.31.0 — 2026-12-25
+
+- **Bolle e bastone**: col bastone, a fine schema ogni bolla rimasta diventa una torta da 2.000 punti,
+  lì dov'è, oltre alle otto torte che spuntano. Se nello stesso schema scatterebbe il raccolto, vince il
+  bastone: le bolle diventano torte invece che pannocchie.
+- 238 test; 4 difetti iniettati per mutazione, tutti intercettati.
+
 ## 1.30.0 — 2026-12-25
 
 - **Tema di Natale automatico**: dall'8 dicembre al 6 gennaio il gioco si veste da solo. Neve che cade

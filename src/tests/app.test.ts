@@ -5509,6 +5509,30 @@ describe('Premi e conflitto (v1.29)', () => {
     expect(s.bastone).toBe(false);
   });
 
+  it('SSR-BASTONE-03: col bastone ogni bolla rimasta diventa una torta dov\'è, anche quando scatterebbe il raccolto', () => {
+    const s = playing(4); // quinto schema: il raccolto scatterebbe
+    expect(raccoltoAttivo(s)).toBe('quinto');
+    s.bastone = true;
+    finale(s, T.LAMPO_2);
+    const bolle = [0, 1, 2, 3, 4].map((i) => bubble(s, (6 + i * 4) * TILE, 6 * TILE, null));
+    step(s, NO_INPUT);
+    expect(s.mode).toBe('clear');
+    expect(s.bubbles).toHaveLength(0);
+    expect(s.items.some((it) => it.kind === 'pannocchia')).toBe(false);
+    const torte = s.items.filter((it) => it.kind === 'torta');
+    expect(torte).toHaveLength(TORTE + 5);
+    // una torta dove c'era ogni bolla, già visibile (età 0, non in attesa)
+    for (const b of bolle) expect(torte.some((t) => t.x === b.x && t.y === b.y && t.age === 0), `${b.x},${b.y}`).toBe(true);
+    expect(torte.filter((t) => t.age < 0)).toHaveLength(TORTE - 1);
+    expect(s.popups.map((p) => p.text)).toContain('5 BOLLE IN TORTE');
+    // senza bastone resta il raccolto
+    const r = playing(4);
+    finale(r, T.LAMPO_2);
+    bubble(r, 6 * TILE, 6 * TILE, null);
+    step(r, NO_INPUT);
+    expect(r.items.map((it) => it.kind)).toEqual(['pannocchia']);
+  });
+
   it('SSR-BASTONE-02: le torte stanno sempre in colonne diverse e mai nelle camere fuori dai salti, con ogni seme', () => {
     // lo schema della campagna con più posti raggiungibili solo con le bolle
     let idx = 0;
