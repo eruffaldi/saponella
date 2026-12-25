@@ -9,7 +9,7 @@ import type { LevelDef } from './levels';
 export const CAVA: readonly LevelDef[] = [
   {
     // Imbocco della tana (SR-CAVA, v1.34): la rana scende da un pozzo stretto al centro del soffitto
-    // (la seconda rana accanto, 'Q'). Due camere alte con un Pelosetto nella nicchia e uno sul ripiano
+    // (la seconda rana accanto, 'Q'); il fondo del pozzo è chiuso e due ripiani permettono di risalire (v1.34.1). Due camere alte con un Pelosetto nella nicchia e uno sul ripiano
     // alto per lato; in fondo la sala con due Molle. Sei mostri.
     name: 'Imbocco della tana',
     atto: 4,
@@ -23,9 +23,9 @@ export const CAVA: readonly LevelDef[] = [
       '..........BB#..#BB..........',
       '.....####.BB....BB.####.....',
       '..........BB....BB..........',
-      'BBBB......BB....BB......BBBB',
+      'BB........BB....BB........BB',
       'k.........BB....BB........k.',
-      '..........BB....BB..........',
+      '..........BB#..#BB..........',
       'BBBB..###.BB....BB.###..BBBB',
       '............................',
       '............................',
@@ -41,7 +41,7 @@ export const CAVA: readonly LevelDef[] = [
       '............................',
       '......a..............a......',
       '............................',
-      '############....############',
+      '############################',
     ],
   },
   {

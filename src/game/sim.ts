@@ -709,10 +709,13 @@ function updateBubbles(s: GameState): void {
       if (b.trapped === null && b.di !== undefined && bollaSulCompagno(s, b)) continue;
       if (Math.abs(b.vx) <= 8) b.phase = 'float';
     } else if (raffica(s)) {
-      // la raffica spinge in alto tutte le bolle, fuori dal soffitto e di nuovo dentro dal pavimento (SR-VENTO)
-      b.y -= VENTO_V;
-      if (b.y + ENT < 0) b.y += FIELD_H + ENT;
-      b.x = clampX(b.x + ((b.age >> 3) & 1 ? 3 : -3));
+      // la raffica spinge in alto tutte le bolle: escono dalle aperture del soffitto e rientrano da
+      // quelle del pavimento, ma la roccia le ferma come sempre (SR-VENTO)
+      bollaNellaGrotta(s, b, VENTO_V, true, (b.age >> 3) & 1 ? 3 : -3);
+    } else if (s.level.vento && b.y !== TOP_Y) {
+      // fra una raffica e l'altra: chi è già nell'apertura del soffitto finisce di uscire, le altre
+      // salgono fin sotto la roccia (SR-VENTO)
+      bollaNellaGrotta(s, b, b.leggera ? BOLLA_LEGGERA_V : FLOAT_V, b.y < TOP_Y - 2 * SUB, (b.age >> 4) & 1 ? 2 : -2);
     } else if (s.level.acqua !== null && b.y >= s.level.acqua * TILE - ENT / 2) {
       // nell'acqua la bolla risale fino al pelo e lì resta a galla, senza andare al soffitto (SR-ACQUA)
       b.y = Math.max(s.level.acqua * TILE - ENT / 2, b.y - FLOAT_V);
@@ -727,10 +730,9 @@ function updateBubbles(s: GameState): void {
         b.y = Math.max(prima, (Math.floor(b.y / TILE) + 1) * TILE);
       }
       b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
-    } else if (b.x < CENTER_X) {
-      b.x = Math.min(CENTER_X, b.x + 4);
-    } else if (b.x > CENTER_X) {
-      b.x = Math.max(CENTER_X, b.x - 4);
+    } else if (b.x !== CENTER_X) {
+      const nx = b.x < CENTER_X ? Math.min(CENTER_X, b.x + 4) : Math.max(CENTER_X, b.x - 4);
+      if (!s.level.vento || !muroPerBolla(s, nx, b.y)) b.x = nx;
     }
   }
   // separazione orizzontale fra bolle fluttuanti (ordine stabile per id)
@@ -743,8 +745,11 @@ function updateBubbles(s: GameState): void {
       const dx = c.x - a.x;
       if (Math.abs(dx) < 14 * SUB && Math.abs(c.y - a.y) < 14 * SUB) {
         const dir = dx > 0 || (dx === 0 && c.id > a.id) ? 1 : -1;
-        a.x = clampX(a.x - dir * 6);
-        c.x = clampX(c.x + dir * 6);
+        // nella grotta del vento la spinta fra bolle non le infila nella roccia (SR-VENTO)
+        const ax = clampX(a.x - dir * 6);
+        const cx = clampX(c.x + dir * 6);
+        if (!s.level.vento || !muroPerBolla(s, ax, a.y)) a.x = ax;
+        if (!s.level.vento || !muroPerBolla(s, cx, c.y)) c.x = cx;
       }
     }
   }
@@ -780,6 +785,60 @@ function updateBubbles(s: GameState): void {
  */
 export function ghiaccio(s: GameState): boolean {
   return s.natale && s.variant === 'classic' && s.levelIndex === 1 && !s.level.palestra;
+}
+
+/** Tassello che ferma le bolle nella grotta: blocchi e roccia, e il soffitto e il pavimento chiusi (SR-VENTO). */
+function muroGrotta(grid: readonly string[], c: number, r: number): boolean {
+  return blockAt(grid, c, r) || ((r === 0 || r === ROWS - 1) && solidAt(grid, c, r));
+}
+
+/** Colonne occupate da una bolla, con un piccolo margine ai lati. */
+function colonneBolla(x: number): [number, number] {
+  return [Math.floor((x + 3 * SUB) / TILE), Math.floor((x + ENT - 3 * SUB) / TILE)];
+}
+
+/** La bolla in (x, y) toccherebbe la roccia della grotta? */
+function muroPerBolla(s: GameState, x: number, y: number): boolean {
+  const [c0, c1] = colonneBolla(x);
+  const r0 = Math.floor((y + 2 * SUB) / TILE);
+  const r1 = Math.floor((y + ENT - 2 * SUB) / TILE);
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (muroGrotta(s.level.grid, c, r)) return true;
+  return false;
+}
+
+/**
+ * Bolla che sale nella grotta del vento (SR-VENTO): la roccia la ferma; ferma sotto la roccia scivola
+ * verso il varco libero più vicino. Con `esce` passa dalle aperture del soffitto e rientra dal fondo,
+ * altrimenti si ferma sotto il soffitto come le altre bolle.
+ */
+function bollaNellaGrotta(s: GameState, b: Bubble, v: number, esce: boolean, oscilla: number): void {
+  const g = s.level.grid;
+  const [c0, c1] = colonneBolla(b.x);
+  const prima = b.y;
+  let ny = prima - v;
+  let ferma: number | null = null;
+  for (let r = Math.floor((prima + 2 * SUB - 1) / TILE); r >= Math.floor((ny + 2 * SUB) / TILE); r--) {
+    if (muroGrotta(g, c0, r) || muroGrotta(g, c1, r)) {
+      ferma = r;
+      ny = Math.min(prima, (r + 1) * TILE - 2 * SUB);
+      break;
+    }
+  }
+  if (!esce) ny = Math.max(TOP_Y, ny);
+  b.y = ny;
+  if (esce && b.y + ENT < 0) b.y += FIELD_H + ENT;
+  let dx = oscilla;
+  if (ferma !== null) {
+    // cerca il varco largo due colonne più vicino, a sinistra o a destra, e ci scivola
+    let verso = 0;
+    for (let k = 1; k <= 8 && verso === 0; k++) {
+      if (!muroGrotta(g, c0 - k, ferma) && !muroGrotta(g, c0 - k + 1, ferma)) verso = -1;
+      else if (!muroGrotta(g, c1 + k, ferma) && !muroGrotta(g, c1 + k - 1, ferma)) verso = 1;
+    }
+    dx = verso * 12;
+  }
+  const nx = clampX(b.x + dx);
+  if (!muroPerBolla(s, nx, b.y)) b.x = nx;
 }
 
 /** C'è una raffica ora? La prima arriva dopo un po', così all'inizio non ci si accorge del vento (SR-VENTO). */

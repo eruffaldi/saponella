@@ -22,6 +22,10 @@ lo decide.
 
 ### Da valutare
 
+- **Celle più difficili**: alla prima partita il committente le ha trovate relativamente facili. Idee da
+  scegliere: più mostri per cella, celle più strette, Pelosetti fuori dalle celle, tempo di uscita dei
+  mostri più breve.
+
 - Svolazzo che, oltre a rispettare i blocchi, insegue la rana aggirandoli, sul modello di Pulpul.
 - Soglie e premi della serie, dei mostri sconfitti e del bonus lampo: nella 1.29 sono una prima
   proposta (vedi sotto), da tarare giocando.
@@ -62,6 +66,19 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.34.1 — 2026-12-25
+
+Correzioni dalla prima partita alla cava.
+
+- **Imbocco della tana**: il fondo del pozzo è chiuso, così i mostri non cadono più dal fondo per
+  ricomparire dall'alto. Due ripiani nel pozzo permettono di risalire fino alla partenza. Le nicchie delle
+  camere alte sono accorciate: sopra c'era una tasca da cui la rana non riusciva a uscire, perché il salto
+  si fermava dentro i blocchi del soffitto.
+- **Grotta del Vento**: le bolle rispettano la roccia come sempre. Escono solo dalle aperture del soffitto
+  e rientrano da quelle del pavimento; la roccia le ferma anche fra una raffica e l'altra e quando si
+  spingono fra loro. Ferme sotto una punta, scivolano verso il varco più vicino.
+- 251 test; 15 difetti iniettati per mutazione, tutti intercettati.
 
 ## 1.34.0 — 2026-12-25
 

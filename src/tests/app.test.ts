@@ -6102,7 +6102,8 @@ describe('Cava a dungeon (v1.34)', () => {
     run(s, 2);
     // nella sandbox il tempo dello schema è fermo: lo si mette all'inizio della prima raffica
     s.levelTick = VENTO_PRIMA;
-    const b = bubble(s, 6 * TILE, TOP_Y, { kind: 'walker', angry: false });
+    // sotto un'apertura del soffitto (colonne interne 5-8)
+    const b = bubble(s, 8 * TILE, TOP_Y, { kind: 'walker', angry: false });
     b.phase = 'float';
     b.age = 0;
     const yRana = p.y;
@@ -6117,6 +6118,88 @@ describe('Cava a dungeon (v1.34)', () => {
     const altro = playing(1);
     altro.levelTick = VENTO_PRIMA;
     expect(raffica(altro)).toBe(false);
+  });
+
+  it('SSR-VENTO-02: nella grotta la roccia ferma le bolle anche durante le raffiche; ferme sotto la roccia scivolano verso il varco', () => {
+    const s = playing(livello('Grotta del Vento'));
+    s.enemies = [];
+    s.mode = 'clear';
+    s.modeTimer = 1e9;
+    Object.assign(s.player, { x: 2 * TILE, y: 23 * TILE, invuln: 1e9 });
+    const g = s.level.grid;
+    const nellaRoccia = (b: Bubble): boolean => {
+      for (let r = Math.floor((b.y + 2 * SUB) / TILE); r <= Math.floor((b.y + ENT - 2 * SUB) / TILE); r++) {
+        for (let c = Math.floor((b.x + 3 * SUB) / TILE); c <= Math.floor((b.x + ENT - 3 * SUB) / TILE); c++) {
+          if (g[r]?.[c] === 'B' || ((r === 0 || r === 25) && g[r]?.[c] === '#')) return true;
+        }
+      }
+      return false;
+    };
+    s.levelTick = VENTO_PRIMA;
+    // sotto il soffitto chiuso (colonne interne 0-4): non esce
+    const chiuso = bubble(s, 3 * TILE, 4 * TILE, { kind: 'walker', angry: false });
+    // sotto la punta della stalattite (colonne interne 13-14, roccia fino alla riga 9)
+    const punta = bubble(s, 15 * TILE, 14 * TILE, { kind: 'walker', angry: false });
+    for (const b of [chiuso, punta]) { b.phase = 'float'; b.age = 0; }
+    const x0 = punta.x;
+    let minChiuso = Infinity;
+    for (let t = 0; t < 40; t++) {
+      step(s, NO_INPUT);
+      minChiuso = Math.min(minChiuso, chiuso.y);
+      expect(nellaRoccia(chiuso), `soffitto, passo ${t}`).toBe(false);
+      expect(nellaRoccia(punta), `stalattite, passo ${t}`).toBe(false);
+    }
+    expect(minChiuso).toBeGreaterThanOrEqual(TILE - 2 * SUB);
+    expect(chiuso.y).toBeLessThan(FIELD_H / 2);
+    // ferma sotto la punta, ne è scivolata fuori di lato ed è salita oltre
+    expect(Math.abs(punta.x - x0)).toBeGreaterThan(TILE);
+    expect(punta.y).toBeLessThan(10 * TILE - 2 * SUB);
+    // fra le raffiche una bolla sale fin sotto la roccia, non attraverso
+    s.levelTick = VENTO_PRIMA + VENTO_RAFFICA;
+    const calma = bubble(s, 15 * TILE, 14 * TILE, null);
+    calma.phase = 'float';
+    calma.age = 0;
+    // e quella ferma sotto il soffitto, andando verso il centro, non entra nella roccia
+    expect(chiuso.y).toBe(TOP_Y - 2 * SUB);
+    const xChiuso = chiuso.x;
+    chiuso.age = 0;
+    calma.age = 0;
+    // abbastanza a lungo da arrivare alla roccia in alto (colonne interne 9-18)
+    for (let t = 0; t < 400; t++) {
+      step(s, NO_INPUT);
+      expect(nellaRoccia(calma), `calma, passo ${t}`).toBe(false);
+      expect(nellaRoccia(chiuso), `verso il centro, passo ${t}`).toBe(false);
+    }
+    // non è uscita dal soffitto: è scesa appena sotto e si è spostata verso il centro
+    expect(chiuso.y).toBe(TOP_Y);
+    expect(chiuso.x).toBeGreaterThan(xChiuso);
+    // due bolle vicine si allontanano, ma quella accanto alla roccia non ci entra, chiunque sia la prima
+    for (const primaVicina of [true, false]) {
+      s.bubbles = [];
+      const xs = primaVicina ? [1580, 1480] : [1480, 1580];
+      const coppia = xs.map((x) => bubble(s, x, 18 * TILE, null));
+      for (const b of coppia) { b.phase = 'float'; b.age = 0; }
+      step(s, NO_INPUT);
+      for (const b of coppia) expect(nellaRoccia(b), `spinta fra bolle, ${primaVicina}`).toBe(false);
+    }
+  });
+
+  it('SSR-CAVA-03: nell\'Imbocco il fondo del pozzo è chiuso e da ogni punto delle camere alte si esce camminando', () => {
+    const def = livelloDef('Imbocco della tana');
+    expect(def.inner[25]).toBe('#'.repeat(28));
+    const idx = livello('Imbocco della tana');
+    for (const [c, r] of [[6, 3], [1, 5], [3, 5], [1, 8], [3, 8], [22, 3], [26, 5], [24, 5], [26, 8]] as const) {
+      const s = playing(idx);
+      // un solo mostro, addormentato in fondo: lo schema non deve finire durante la prova
+      s.enemies = s.enemies.slice(0, 1);
+      Object.assign(s.enemies[0]!, { asleep: 1e9, x: 22 * TILE, y: 23 * TILE });
+      Object.assign(s.player, { x: (c + 2) * TILE, y: r * TILE, vy: 0, invuln: 1e9 });
+      let uscita = false;
+      for (const dir of [{ left: true }, { right: true }, { left: true }, { right: true }]) {
+        for (let t = 0; t < 80; t++) { step(s, { ...NO_INPUT, ...dir }); if (s.player.y >= 11 * TILE) uscita = true; }
+      }
+      expect(uscita, `da ${c},${r}`).toBe(true);
+    }
   });
 
   it('SSR-P2-01: dove lo schema lo dice (Q), la seconda rana nasce lì; altrimenti come prima', () => {
