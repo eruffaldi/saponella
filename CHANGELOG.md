@@ -45,10 +45,14 @@ lo decide.
   pipistrelli, cinque raccolti in un nido in alto a destra, da cui escono svolazzando e poi si spargono.
   Nelle colonne del vento non c'è niente su cui cadere: va bene così, come nell'originale, perché in aria
   la rana si sposta di lato e ne esce.
-- **Quarto schema della cava, in discussione: pareti da rompere con le bolle** per arrivare ai mostri
-  chiusi dentro e catturarli. Metafora da scegliere (proposta: la Miniera, con le bolle che scavano la
-  roccia). Fattibile con un tassello nuovo di roccia friabile che si rompe dopo qualche bolla; il
-  modello di raggiungibilità dovrà tenerne conto. Schizzo nella pagina in sviluppo.
+- **Quarto schema della cava, in discussione: la Miniera, pareti da rompere con le bolle.** Gallerie a
+  strati, a destra e a sinistra alternate, dal basso fino in cima (4 o 5 strati); la rana parte in basso.
+  Le gallerie sono divise in celle con tanti mostri imprigionati che vanno avanti e indietro. Rompere
+  una cella con un mostro solo sarebbe troppo facile: l'idea è un rompicapo, in cui l'ordine delle
+  pareti che rompi decide quanti mostri ti arrivano addosso insieme, e solo uno o due modi permettono
+  di sopravvivere e imbollarli tutti. Fattibile con un tassello nuovo di roccia friabile che si rompe
+  dopo qualche bolla; il modello di raggiungibilità dovrà tenerne conto. Proposta di regole: vedi la
+  pagina in sviluppo quando sarà approvata. Schizzo nella pagina in sviluppo.
 
 ### In discussione
 
