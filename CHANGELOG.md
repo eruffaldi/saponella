@@ -51,8 +51,9 @@ lo decide.
   una cella con un mostro solo sarebbe troppo facile: l'idea è un rompicapo, in cui l'ordine delle
   pareti che rompi decide quanti mostri ti arrivano addosso insieme, e solo uno o due modi permettono
   di sopravvivere e imbollarli tutti. Fattibile con un tassello nuovo di roccia friabile che si rompe
-  dopo qualche bolla; il modello di raggiungibilità dovrà tenerne conto. Proposta di regole: vedi la
-  pagina in sviluppo quando sarà approvata. Schizzo nella pagina in sviluppo.
+  dopo qualche bolla; il modello di raggiungibilità dovrà tenerne conto. Le pareti le rompe solo la
+  rana, i mostri no. Quattro gallerie a zig-zag, stanzette di mostri accanto, l'ordine delle pareti
+  rotte decide quanti mostri escono insieme. Schizzo nella pagina in sviluppo.
 
 ### In discussione
 
