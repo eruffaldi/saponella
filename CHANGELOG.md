@@ -18,7 +18,9 @@ lo decide.
   scendesse nella cava; corridoio stretto in alto, camere scavate nella roccia collegate da passaggi
   corti, nicchie da cui escono i mostri. Sistemare l'asimmetria a metà altezza (roccia solo a sinistra).
 - **Mostro nuovo, il Pelosetto**: simile al mostro del primo schema (il camminatore), ma più coriaceo. Per
-  imbollarlo bisogna colpirlo tre volte: da vicino è molto pericoloso. La prima volta fa sorpresa. La sua bolla è
+  imbollarlo bisogna colpirlo tre volte: da vicino è molto pericoloso. La prima volta fa sorpresa. Ai
+  primi due colpi arretra un poco, così si capisce che sta per essere imbollato; al terzo viene imbollato
+  come gli altri, ma la bolla scatta subito in alto e va fatta scoppiare saltando o inseguendola. La sua bolla è
   molto più leggera delle altre: schizza verso l'alto e tende ad ammucchiarsi in alto. Aspetto: come
   batuffoli di lana, biancastro, per staccare sulle pareti scure della cava.
 - **Secondo schema della cava: le celle.** Tante piccole celle, ognuna con un solo mostro saltellante
