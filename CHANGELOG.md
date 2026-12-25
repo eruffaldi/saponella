@@ -54,7 +54,11 @@ lo decide.
   dopo qualche bolla; il modello di raggiungibilità dovrà tenerne conto. Le pareti le rompe solo la
   rana, con tre colpi di bolla; i mostri no. La roccia friabile è piena da ogni lato, anche dal basso.
   Schizzo nella pagina in sviluppo: quattro gallerie a zig-zag, sette stanzette con due mostri, scorciatoie
-  nel soffitto che fanno cadere addosso i mostri di sopra. Da giudicare anche in due giocatori. Schizzo nella pagina in sviluppo.
+  nel soffitto che fanno cadere addosso i mostri di sopra. In due, la seconda rana nasce nel corridoio
+  accanto alla prima, non specchiata (a sinistra finirebbe sotto un mostro).
+- **Partenza della seconda rana scelta dallo schema**: un segno nuovo negli schemi per dire dove nasce la
+  seconda rana, quando la posizione specchiata non va bene (oggi, se lo schema non è simmetrico, nasce
+  sopra la prima). Schizzo nella pagina in sviluppo.
 
 ### In discussione
 
