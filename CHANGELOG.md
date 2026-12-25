@@ -31,16 +31,18 @@ lo decide.
   non esce (salta poco più di quattro), la rana sì (sei). Si catturano entrando nella cella, a rischio
   della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese). Più
   difficile, come l'originale: niente ripiani laterali (si sale saltando sulle bolle o passando dentro
-  le celle da sotto), due aperture nel soffitto e due nel pavimento, ai lati, nelle stesse colonne.
+  le celle da sotto), due aperture nel soffitto e due nel pavimento, ai lati, nelle stesse colonne,
+  larghe quattro tasselli fin sopra il bordo delle celle alte, così chi cade si posa sul bordino.
   Schizzo nella pagina in sviluppo.
 - **Terzo schema della cava: la Grotta del Vento**, ispirata alla grotta vera dove soffia un forte vento
   sotterraneo. Un vento verticale fortissimo trascina in alto le bolle coi mostri imbollati: escono dal
   soffitto e rientrano dal pavimento, girando di continuo (come in alcuni schemi dell'originale). Con
   tanti mostri imbollati lo schema diventa complesso. Il vento spinge tutte le bolle, piene e vuote, ma
   non i personaggi. Soffia a raffiche, con pause, così sembra davvero vento e non una gravità al
-  contrario; all'inizio quasi non ci si accorge che c'è. Stalattiti in alto e in basso, passaggio
-  centrale largo per le bolle, sette pipistrelli di cui cinque raccolti in un nido in un angolo, da cui
-  escono svolazzando e poi si spargono. Schizzo nella pagina in sviluppo.
+  contrario; all'inizio quasi non ci si accorge che c'è. Al centro una punta di roccia scende dal
+  soffitto e una sale dal pavimento; due aperture in alto e due in basso, nelle stesse colonne, ai
+  lati delle punte, così il vento è bilanciato. Niente decorazioni che non servono al gioco. Sette
+  pipistrelli, cinque raccolti in un nido in alto a destra, da cui escono svolazzando e poi si spargono. Schizzo nella pagina in sviluppo.
 
 ### In discussione
 
