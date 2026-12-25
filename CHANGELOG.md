@@ -14,6 +14,13 @@ lo decide.
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
   dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
+- **La cava come un dungeon**, a partire dall'Imbocco della tana: la rana entra dall'alto, come se
+  scendesse nella cava; corridoio stretto in alto, camere scavate nella roccia collegate da passaggi
+  corti, nicchie da cui escono i mostri. Sistemare l'asimmetria a metà altezza (roccia solo a sinistra).
+- **Mostro nuovo, il peloso**: simile al mostro del primo schema (il camminatore), ma più coriaceo. Per
+  imbollarlo bisogna colpirlo più di una volta, e la prima volta che succede fa sorpresa. La sua bolla è
+  molto più leggera delle altre: schizza verso l'alto e tende ad ammucchiarsi in alto. Da definire:
+  quante bolle servono, il nome, cosa si vede fra un colpo e l'altro.
 
 ### In discussione
 

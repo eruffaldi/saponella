@@ -722,6 +722,8 @@ e la cava di PIAN-06) sono diventati UR-63, UR-64 e UR-66 coi loro SR.
 | ID | Requisito pianificato | Stato |
 |---|---|---|
 | PIAN-05 | Ogni schema shall avere un colore proprio, dentro la famiglia di colori della sua parte della discesa. | in discussione (il Fiore e Primo tuffo ce l'hanno già) |
+| PIAN-10 | La cava shall dare l'idea di un dungeon, a partire dall'Imbocco della tana: rana che entra dall'alto, corridoio stretto, camere nella roccia collegate da passaggi corti, nicchie dei mostri, roccia simmetrica a metà altezza. | deciso, da fare |
+| PIAN-11 | Un mostro nuovo, il peloso, shall somigliare al camminatore ma richiedere più colpi di bolla per essere imbollato; la sua bolla shall salire molto più veloce delle altre e ammucchiarsi in alto. Colpi necessari, nome e aspetto fra un colpo e l'altro da definire. | deciso, da definire |
 | PIAN-06 | Gli schemi del palazzo (9) e della base (4) shall essere disegnati dopo una rassegna come quella del prato e della cava; gli schemi oggi da assegnare (16) e quelli dell'acqua (10 invece di 6) shall essere ridistribuiti. | da fare (la cava è fatta, v1.29) |
 
 ### Modalità speciali (definite, da non inserire finché il committente non lo dice)
