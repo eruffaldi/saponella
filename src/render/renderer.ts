@@ -6,6 +6,7 @@ import {
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
 import { isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
 import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti } from './texts';
+import { fiocchi, LUCINE, lucinaAccesa, tasselliInnevati } from './natale';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
 import { dripSpots, drips, type DripSpot } from './drips';
@@ -61,7 +62,7 @@ const PIETRA = { block: '#5f8494', hi: '#a8d0dc', lo: '#2e4a58' } as const;
 const ERBA: readonly [string, string] = ['#7fdc4a', '#4fae3a'];
 /** Velo d'acqua e gocce. */
 const ACQUA = { velo: '#7fd0e0', luce: '#e0fbff', goccia: '#9fe8ff' } as const;
-const THEMES: readonly Theme[] = [
+export const THEMES: readonly Theme[] = [
   { bg1: '#10183a', bg2: '#2a1046', block: '#ff7ab6', hi: '#ffc2de', lo: '#a3326e' },
   { bg1: '#07262a', bg2: '#0a1636', block: '#5fe0c0', hi: '#c0fff0', lo: '#1f8a74' },
   { bg1: '#2a180a', bg2: '#1a0c28', block: '#ffb347', hi: '#ffe0a8', lo: '#b0621a' },
@@ -231,6 +232,8 @@ export function filiDelTema(theme: Theme, fili: readonly Blade[], tick: number):
 }
 
 export class Renderer {
+  /** Tema di Natale (SR-NATALE): lo decide chi crea il renderer (data e indirizzo), la simulazione non lo vede. */
+  natale = false;
   private readonly sprites = new Map<string, HTMLCanvasElement>();
   private readonly levels = new Map<string, HTMLCanvasElement>();
 
@@ -262,7 +265,7 @@ export class Renderer {
   }
 
   private levelLayer(s: GameState, level: ParsedLevel = s.level): HTMLCanvasElement {
-    const key = `${s.variant}|${level.name}|${level.grid.join('')}`;
+    const key = `${s.variant}|${level.name}|${level.grid.join('')}|${this.natale ? 'neve' : ''}`;
     const hit = this.levels.get(key);
     if (hit) return hit;
     if (this.levels.size > 8) this.levels.clear();
@@ -325,9 +328,75 @@ export class Renderer {
           }
         }
       });
+      if (this.natale && !theme.sottacqua) this.neveSuiRipiani(g, level);
     }
     this.levels.set(key, c);
     return c;
+  }
+
+  /** Neve sui ripiani (SR-NATALE): uno strato bianco sul bordo in vista, con qualche goccia che pende. */
+  private neveSuiRipiani(g: CanvasRenderingContext2D, level: ParsedLevel): void {
+    for (const { col, row } of tasselliInnevati(level.grid)) {
+      const x = col * TILE_PX;
+      const y = row * TILE_PX;
+      g.fillStyle = '#bcd6ea';
+      g.fillRect(x, y + 1, TILE_PX, 1);
+      g.fillStyle = '#f4fbff';
+      g.fillRect(x, y - 1, TILE_PX, 2);
+      const goccia = (col * 5 + row * 3) % 7;
+      if (goccia < TILE_PX - 1) g.fillRect(x + goccia, y + 1, 1, 1 + ((col + row) % 2));
+      if ((col + row) % 3 === 0) g.fillRect(x + 2, y - 2, 3, 1);
+    }
+  }
+
+  /** Neve che cade (SR-NATALE), dietro a mostri e rane; non negli schemi sott'acqua (gli scogli). */
+  private neveCheCade(s: GameState): void {
+    const g = this.ctx;
+    if (!g) return;
+    const tema = THEMES[s.level.theme % THEMES.length];
+    if (s.mode !== 'title' && tema?.sottacqua) return;
+    g.fillStyle = 'rgba(255,255,255,0.85)';
+    for (const f of fiocchi(s.tick, 56, VIEW_W, VIEW_H - HUD_H)) {
+      if (f.r === 2) {
+        g.fillRect(f.x - 1, f.y + HUD_H, 3, 1);
+        g.fillRect(f.x, f.y + HUD_H - 1, 1, 3);
+      } else g.fillRect(f.x, f.y + HUD_H, 1, 1);
+    }
+  }
+
+  /** Ghirlanda di lucine appesa sotto l'HUD (SR-NATALE): un filo che fa le campate, lucine che lampeggiano. */
+  private ghirlanda(tick: number): void {
+    const g = this.ctx;
+    if (!g) return;
+    const campata = 32;
+    const sag = (x: number): number => Math.round(Math.sin(((x % campata) / campata) * Math.PI) * 3);
+    g.fillStyle = '#1f5a2a';
+    for (let x = 0; x < VIEW_W; x++) g.fillRect(x, HUD_H + sag(x), 1, 1);
+    for (let i = 0, x = 4; x < VIEW_W; i++, x += 8) {
+      const y = HUD_H + sag(x) + 1;
+      const c = LUCINE[i % LUCINE.length]!;
+      g.fillStyle = lucinaAccesa(i, tick) ? c : '#2a2440';
+      g.fillRect(x - 1, y, 3, 2);
+      g.fillRect(x, y + 2, 1, 1);
+    }
+  }
+
+  /** Cappello da Babbo Natale sulla rana (SR-NATALE): la punta pende all'indietro. */
+  private cappello(x: number, y: number, facing: Facing | 0): void {
+    const g = this.ctx;
+    if (!g) return;
+    const dx = (a: number, b: number): [number, number] => (facing < 0 ? [15 - b, 15 - a] : [a, b]);
+    const riga = (dy: number, a: number, b: number, colore: string): void => {
+      const [p, q] = dx(a, b);
+      g.fillStyle = colore;
+      g.fillRect(x + p, y + dy, q - p + 1, 1);
+    };
+    for (const [dy, a, b] of [[-2, 4, 11], [-3, 5, 10], [-4, 4, 8], [-5, 3, 6], [-6, 2, 4]] as const) riga(dy, a, b, '#e23040');
+    riga(-3, 9, 10, '#a81828');
+    riga(-1, 3, 12, '#f4f4f4');
+    riga(0, 3, 12, '#d8dde6');
+    riga(-7, 0, 1, '#ffffff');
+    riga(-6, 0, 1, '#ffffff');
   }
 
   private drawSprite(name: SpriteName, body: string, x: number, y: number, facing: Facing | 0): void {
@@ -585,6 +654,7 @@ export class Renderer {
     g.rect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
     g.clip();
 
+    if (this.natale) this.neveCheCade(s);
     if (s.mode === 'title') {
       this.titleBubbles(s.tick);
     } else {
@@ -639,6 +709,7 @@ export class Renderer {
     g.restore();
     drawNight(g, this.nightMask(), s);
     this.hud(s);
+    if (this.natale) this.ghirlanda(s.tick);
     this.rientro(s);
     this.curtain(s);
     this.overlay(s, paused);
@@ -663,6 +734,7 @@ export class Renderer {
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
     const sp: SpriteName = p.grounded && p.vx !== 0 && (p.anim >> 3) & 1 ? 'frog2' : 'frog';
     this.drawSprite(sp, body, x, y, p.facing);
+    if (this.natale) this.cappello(x, y, p.facing);
     if (p.fireCd > T.FIRE_CD - 5) {
       // guance gonfie mentre soffia
       g.fillStyle = '#ff8fb0';
@@ -995,6 +1067,13 @@ export class Renderer {
         this.text('SAPONELLA', 128, 62, 4, '#8fe8ff');
         this.text('UNA RANA, MILLE BOLLE', 128, 90, 1, '#ffd23f');
         this.drawSprite('frog', BODY.frog, 120, 108, (s.tick >> 6) & 1 ? 1 : -1);
+        if (this.natale) {
+          this.cappello(120, 108, (s.tick >> 6) & 1 ? 1 : -1);
+          // gli auguri ai due lati della rana, a colori alterni
+          const rosso = (s.tick >> 4) & 1;
+          this.text('BUONE', 84, 117, 1, rosso ? '#ff4a5a' : '#5ad85a');
+          this.text('FESTE!', 172, 117, 1, rosso ? '#5ad85a' : '#ff4a5a');
+        }
         this.text('INTRAPPOLA I NEMICI NELLE BOLLE', 128, 134, 1, '#ffffff');
         this.text('TIENI SALTO PER RIMBALZARCI SOPRA', 128, 145, 1, '#ffffff');
         {

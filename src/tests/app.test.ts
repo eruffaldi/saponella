@@ -8,6 +8,8 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import { LEVELS, LevelError, blockAt, gridMostri, parseLevel, parseRooms, solidAt, type LevelDef } from '../game/levels';
 import { SCHEMI } from '../game/schemi';
 import { CAVA } from '../game/cava';
+import { THEMES } from '../render/renderer';
+import { fiocchi, LUCINE, lucinaAccesa, periodoNatalizio, tasselliInnevati, temaNatale } from '../render/natale';
 import { PALESTRA, PALESTRE, SCALA_DOPPIA } from '../game/palestra';
 import type { ParsedLevel } from '../game/types';
 import { CAMPAGNA, CAMPAGNA_ENTRIES, DANGER, NIGHT_DIFFICULTY, ACQUA_DIFFICULTY, DA_ASSEGNARE, PARTI_CAMPAGNA, parteDi, rangoAtto, difficulty, difficultyOf } from '../game/campaign';
@@ -5645,5 +5647,114 @@ describe('Cava (v1.29)', () => {
       for (const sp of [lv.player, ...lv.enemies]) expect(dentro(sp), `${def.name} ${sp.col},${sp.row}`).toBe(false);
       expect(bonusPoint(lv), def.name).not.toBeNull();
     }
+  });
+});
+
+describe('Tema di Natale (v1.30)', () => {
+  const data = (m: number, g: number): Date => new Date(2026, m, g, 12, 0, 0);
+
+  it('SSR-NATALE-01: il tema si accende da solo dall\'8 dicembre al 6 gennaio compresi', () => {
+    expect(periodoNatalizio(data(11, 7))).toBe(false);
+    expect(periodoNatalizio(data(11, 8))).toBe(true);
+    expect(periodoNatalizio(data(11, 25))).toBe(true);
+    expect(periodoNatalizio(data(11, 31))).toBe(true);
+    expect(periodoNatalizio(data(0, 1))).toBe(true);
+    expect(periodoNatalizio(data(0, 6))).toBe(true);
+    expect(periodoNatalizio(data(0, 7))).toBe(false);
+    expect(periodoNatalizio(data(6, 15))).toBe(false);
+    expect(periodoNatalizio(data(10, 8))).toBe(false);
+  });
+
+  it('SSR-NATALE-02: natale=1 o natale=0 nell\'indirizzo forzano il tema, in query o in hash', () => {
+    expect(temaNatale(data(6, 15), '?natale=1')).toBe(true);
+    expect(temaNatale(data(6, 15), '#natale=1')).toBe(true);
+    expect(temaNatale(data(11, 25), '?x=2&natale=0')).toBe(false);
+    expect(temaNatale(data(11, 25), '')).toBe(true);
+    expect(temaNatale(data(6, 15), '?nonatale=1')).toBe(false);
+    expect(temaNatale(data(6, 15), '?natale=10')).toBe(false);
+  });
+
+  it('SSR-NATALE-03: la neve si posa solo sui tasselli con l\'aria sopra, fuori da muri e soffitto; i fiocchi stanno nel riquadro e non dipendono dal caso', () => {
+    // la Miniera ha pareti di roccia impilate: la neve va solo in cima
+    const lv = parseLevel(CAMPAGNA[livello('Miniera')]!);
+    const neve = tasselliInnevati(lv.grid);
+    expect(neve.length).toBeGreaterThan(20);
+    for (const { col, row } of neve) {
+      expect(row).toBeGreaterThan(0);
+      expect(col).toBeGreaterThanOrEqual(2);
+      expect(col).toBeLessThan(COLS - 2);
+      expect(solidAt(lv.grid, col, row)).toBe(true);
+      expect(solidAt(lv.grid, col, row - 1)).toBe(false);
+    }
+    // ogni superficie in vista ha la sua neve
+    const attese = lv.grid.flatMap((r, row) => [...r].map((t, col) => ({ t, col, row })))
+      .filter(({ t, col, row }) => row > 0 && col >= 2 && col < COLS - 2 && (t === '#' || t === 'B') && !solidAt(lv.grid, col, row - 1));
+    expect(neve).toHaveLength(attese.length);
+    const a = fiocchi(123, 50, VIEW_W, VIEW_H - HUD_H);
+    expect(a).toEqual(fiocchi(123, 50, VIEW_W, VIEW_H - HUD_H));
+    expect(a).toHaveLength(50);
+    for (const f of a) {
+      expect(f.x).toBeGreaterThanOrEqual(0);
+      expect(f.x).toBeLessThan(VIEW_W);
+      expect(f.y).toBeGreaterThanOrEqual(0);
+      expect(f.y).toBeLessThan(VIEW_H - HUD_H);
+    }
+    // cadono: col passare dei tick scendono
+    const b = fiocchi(124, 50, VIEW_W, VIEW_H - HUD_H);
+    expect(b.filter((f, i) => f.y >= a[i]!.y || a[i]!.y > VIEW_H - HUD_H - 2).length).toBe(50);
+    expect(LUCINE.length).toBe(4);
+    expect([0, 1, 2].filter((i) => lucinaAccesa(i, 0))).toHaveLength(2);
+  });
+
+  it('SSR-NATALE-04: col tema, titolo con gli auguri che non coprono nulla, cappello, ghirlanda e neve; senza tema niente', () => {
+    const disegna = (s: GameState, natale: boolean): { testi: DrawnText[]; log: string[] } => {
+      const { ctx, log } = registratore();
+      const r = new Renderer(ctx, telaFinta());
+      r.natale = natale;
+      r.textLog = [];
+      r.draw(s, false);
+      return { testi: r.textLog, log };
+    };
+    const t = createGame(1);
+    const con = disegna(t, true);
+    const testi = con.testi.map((x) => x.text);
+    expect(testi).toContain('BUONE');
+    expect(testi).toContain('FESTE!');
+    const fissi = con.testi.filter((x) => x.zone !== 'popup');
+    for (let i = 0; i < fissi.length; i++) for (let j = i + 1; j < fissi.length; j++) {
+      expect(siToccano(fissi[i]!, fissi[j]!), `'${fissi[i]!.text}' / '${fissi[j]!.text}'`).toBe(false);
+    }
+    expect(con.log).toContain('fillStyle=#e23040'); // cappello
+    expect(con.log).toContain('fillStyle=#1f5a2a'); // il filo della ghirlanda
+    expect(con.log.filter((l) => l === 'fillStyle=#2a2440').length).toBeGreaterThan(3); // lucine spente
+    // gli auguri ai due lati della rana del titolo (16 px a 120,108), simmetrici
+    const b = con.testi.find((x) => x.text === 'BUONE')!;
+    const f = con.testi.find((x) => x.text === 'FESTE!')!;
+    expect(Math.abs(b.x + b.w / 2 + f.x + f.w / 2 - VIEW_W)).toBeLessThanOrEqual(2);
+    expect(b.x + b.w).toBeLessThan(120);
+    expect(f.x).toBeGreaterThan(136);
+    const senza = disegna(t, false);
+    expect(senza.testi.map((x) => x.text)).not.toContain('FESTE!');
+    expect(senza.log).not.toContain('fillStyle=#e23040');
+    // in partita: cappello sulla rana e fiocchi; sott'acqua niente neve che cade
+    const p = playing(livello('Scaffali'));
+    const g = disegna(p, true);
+    expect(g.log).toContain('fillStyle=#e23040');
+    expect(g.log).toContain('fillStyle=rgba(255,255,255,0.85)');
+    const mare = CAMPAGNA.findIndex((d) => THEMES[(d.theme ?? 0) % THEMES.length]?.sottacqua);
+    expect(mare).toBeGreaterThanOrEqual(0);
+    const m = playing(mare);
+    expect(disegna(m, true).log).not.toContain('fillStyle=rgba(255,255,255,0.85)');
+    // la simulazione non vede il tema: stesse partite col tema acceso o spento
+    const a1 = playing(3, 9);
+    const a2 = playing(3, 9);
+    const ra = new Renderer(null);
+    ra.natale = true;
+    for (let i = 0; i < 120; i++) {
+      step(a1, inp({ right: i % 40 < 20, jump: i % 30 === 0 }));
+      step(a2, inp({ right: i % 40 < 20, jump: i % 30 === 0 }));
+      ra.draw(a1, false);
+    }
+    expect(JSON.stringify(a1)).toBe(JSON.stringify(a2));
   });
 });

@@ -64,6 +64,15 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.30.0 — 2026-12-25
+
+- **Tema di Natale automatico**: dall'8 dicembre al 6 gennaio il gioco si veste da solo. Neve che cade
+  dietro mostri e rane, neve sui ripiani, una ghirlanda di lucine che lampeggiano sotto l'HUD, il cappello
+  da Babbo Natale alla rana (anche nel titolo, con gli auguri "BUONE FESTE!" ai lati) e una cornice rossa,
+  bianca e verde attorno allo schermo e ai pulsanti. Sott'acqua, negli scogli, niente neve. Si può
+  forzare con `?natale=1` o spegnere con `?natale=0`. È solo grafica: la partita non cambia.
+- 237 test; 15 difetti iniettati per mutazione sul tema, 14 intercettati e 1 equivalente.
+
 ## 1.29.0 — 2026-12-24
 
 La sessione di sviluppo con le modifiche raccolte dopo la partita a due del 24 dicembre, più il backlog

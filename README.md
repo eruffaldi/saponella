@@ -141,6 +141,12 @@ il tuo punteggio ha **la cifra delle decine uguale a quella delle centinaia** (p
 bolla rotta vale 10 punti, quindi puoi allinearlo sparando bolle contro un muro prima di finire l'ultimo
 mostro. Due scritte a schermo dicono quale delle due regole è scattata.
 
+### Natale
+
+Dall'8 dicembre al 6 gennaio il gioco si veste a festa da solo: neve che cade e sui ripiani, una ghirlanda
+di lucine, il cappello da Babbo Natale alla rana e gli auguri nel titolo. Sott'acqua niente neve.
+`?natale=1` lo accende in qualunque giorno, `?natale=0` lo spegne.
+
 ### Premi di fine schema
 
 Sotto LIVELLO COMPLETATO compaiono i premi dello schema:
@@ -369,6 +375,7 @@ src/render/    backend a pixel (sprite ASCII → Canvas 2D, logica 256×224 a ×
                (matrix.ts) e testi condivisi fra i due (texts.ts)
                pixelfont.ts  font bitmap 5×7: glifi, misure, disegno a pixel interi, etichette SVG
                grass.ts, drips.ts  fili d'erba e gocce: funzioni pure del tempo, solo grafica
+               natale.ts  tema di Natale: periodo, forzatura da indirizzo, neve e lucine (solo grafica)
 src/audio/     effetti sintetizzati con Web Audio
 src/keys.ts    schemi dei tasti (classico, mancino, 1UP, 2UP): tabelle predefinite come dati, assegnazione con conflitti, nomi
 src/gamepad.ts gamepad: mappatura standard, assegnazione ai giocatori, rimappatura (puro)

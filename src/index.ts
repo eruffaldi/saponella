@@ -4,6 +4,7 @@ import {
   devGoToGym, devToggleNight, devToggleSelect, step,
 } from './game/sim';
 import type { GameState } from './game/types';
+import { temaNatale } from './render/natale';
 import { Renderer, SCALE, VIEW_H, VIEW_W } from './render/renderer';
 import { MatrixRenderer } from './render/matrix';
 
@@ -80,9 +81,13 @@ function main(): void {
   fit();
 
   const ctx = canvas.getContext('2d');
+  // tema di Natale dall'8 dicembre al 6 gennaio, o forzato con natale=1 / natale=0 (SR-NATALE)
+  const pixelRenderer = new Renderer(ctx);
+  pixelRenderer.natale = temaNatale(new Date(), location.search + location.hash);
+  document.body.classList.toggle('natale', pixelRenderer.natale);
   /** Due backend grafici sullo stesso stato: si cambiano in partita senza toccare la simulazione. */
   const renderers: Readonly<Record<Backend, { draw: (s: GameState, paused: boolean) => void; riepilogo: string[] }>> = {
-    pixel: new Renderer(ctx),
+    pixel: pixelRenderer,
     matrix: new MatrixRenderer(ctx),
   };
   let backend: Backend = /(^|[#&?])matrix\b/.test(location.hash + location.search) ? 'matrix' : 'pixel';
