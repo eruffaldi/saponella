@@ -4,7 +4,7 @@ import {
   type Bubble, type EnemyKind, type Facing, type GameState, type ParsedLevel,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
-import { ghiaccio, isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
+import { ghiaccio, isOut, raffica, players, selectCount, selectLabel, selectTitle } from '../game/sim';
 import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti } from './texts';
 import { fiocchi, LUCINE, lucinaAccesa, tasselliInnevati } from './natale';
 import { drawNight } from './night';
@@ -144,6 +144,7 @@ const SPRITE_OF: Readonly<Record<EnemyKind, readonly [SpriteName, SpriteName]>> 
   cubo: ['cubo', 'cubo2'],
   guizzo: ['guizzo', 'guizzo'],
   pipistrello: ['pipistrello', 'pipistrello2'],
+  pelosetto: ['pelosetto', 'pelosetto'],
 };
 
 const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
@@ -157,6 +158,7 @@ const BUBBLE_TINT: Readonly<Record<EnemyKind, string>> = {
   cubo: '127,200,255',
   guizzo: '110,190,255',
   pipistrello: '180,130,230',
+  pelosetto: '236,230,218',
 };
 
 /** Un testo disegnato: riquadro occupato, per i test di impaginazione (SSR-FONT). */
@@ -266,7 +268,8 @@ export class Renderer {
 
   private levelLayer(s: GameState, level: ParsedLevel = s.level): HTMLCanvasElement {
     const gelo = ghiaccio(s);
-    const key = `${s.variant}|${level.name}|${level.grid.join('')}|${this.natale ? 'neve' : ''}|${gelo ? 'gelo' : ''}`;
+    const crepe = level === s.level ? JSON.stringify(s.crepe) : '';
+    const key = `${s.variant}|${level.name}|${level.grid.join('')}|${this.natale ? 'neve' : ''}|${gelo ? 'gelo' : ''}|${crepe}`;
     const hit = this.levels.get(key);
     if (hit) return hit;
     if (this.levels.size > 8) this.levels.clear();
@@ -305,6 +308,10 @@ export class Renderer {
             // il rifugio: una grotta in ombra, più scura del mare aperto (SR-TENDA)
             g.fillStyle = GROTTA;
             g.fillRect(col * TILE_PX, r * TILE_PX, TILE_PX, TILE_PX);
+            continue;
+          }
+          if (tile === 'R') {
+            this.rocciaFriabile(g, col, r, level === s.level ? s.crepe[r * COLS + col] ?? 0 : 0);
             continue;
           }
           if (tile !== '#' && tile !== 'B') continue;
@@ -348,6 +355,46 @@ export class Renderer {
       const goccia = (col * 5 + row * 3) % 7;
       if (goccia < TILE_PX - 1) g.fillRect(x + goccia, y + 1, 1, 1 + ((col + row) % 2));
       if ((col + row) % 3 === 0) g.fillRect(x + 2, y - 2, 3, 1);
+    }
+  }
+
+  /**
+   * Roccia friabile (SR-FRIABILE): pietra chiara con una crepa, che si allarga a ogni colpo di bolla,
+   * così si distingue dalla roccia piena e si vede quanto manca a romperla.
+   */
+  private rocciaFriabile(g: CanvasRenderingContext2D, col: number, row: number, colpi: number): void {
+    const x = col * TILE_PX;
+    const y = row * TILE_PX;
+    g.fillStyle = '#6a4c2c';
+    g.fillRect(x, y, TILE_PX, TILE_PX);
+    g.fillStyle = '#d4b384';
+    g.fillRect(x, y, TILE_PX - 1, TILE_PX - 1);
+    g.fillStyle = '#a8865a';
+    g.fillRect(x + 1, y + 1, TILE_PX - 2, TILE_PX - 2);
+    g.fillStyle = '#2a1a0c';
+    const k = (col * 3 + row * 7) % 3;
+    const crepa: Array<[number, number]> = k === 0 ? [[2, 1], [3, 2], [3, 3], [4, 4], [4, 5], [5, 6]]
+      : k === 1 ? [[5, 1], [4, 2], [4, 3], [5, 4], [3, 5], [3, 6]] : [[1, 3], [2, 3], [3, 4], [4, 4], [5, 3], [6, 4]];
+    for (const [cx, cy] of crepa) g.fillRect(x + cx, y + cy, 1, 1);
+    // ogni colpo apre un ramo in più
+    if (colpi >= 1) for (const [cx, cy] of [[1, 5], [2, 5], [6, 2], [6, 1]] as const) g.fillRect(x + cx, y + cy, 1, 1);
+    if (colpi >= 2) {
+      for (const [cx, cy] of [[1, 1], [2, 2], [5, 5], [6, 6], [1, 6]] as const) g.fillRect(x + cx, y + cy, 1, 1);
+      g.fillStyle = '#4a3420';
+      g.fillRect(x + 3, y + 3, 2, 2);
+    }
+  }
+
+  /** Raffica della Grotta del Vento (SR-VENTO): righe chiare che salgono veloci per tutto lo schema. */
+  private raffiche(s: GameState): void {
+    const g = this.ctx;
+    if (!g || !raffica(s)) return;
+    g.fillStyle = 'rgba(210,240,255,0.35)';
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 53 + 17) % VIEW_W;
+      const y = ((i * 89) - s.tick * 9) % (VIEW_H - HUD_H);
+      const yy = (y + (VIEW_H - HUD_H)) % (VIEW_H - HUD_H);
+      g.fillRect(x, yy + HUD_H, 1, 6 + (i % 3) * 3);
     }
   }
 
@@ -672,6 +719,7 @@ export class Renderer {
     g.clip();
 
     if (this.natale) this.neveCheCade(s);
+    if (s.mode !== 'title') this.raffiche(s);
     if (s.mode === 'title') {
       this.titleBubbles(s.tick);
     } else {

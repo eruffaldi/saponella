@@ -14,51 +14,6 @@ lo decide.
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
   dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
-- **La cava come un dungeon**, a partire dall'Imbocco della tana: la rana entra dall'alto, come se
-  scendesse nella cava; corridoio stretto in alto, camere scavate nella roccia collegate da passaggi
-  corti, nicchie da cui escono i mostri. Sistemare l'asimmetria a metà altezza (roccia solo a sinistra).
-  Schizzo approvato per la discesa (pagina in sviluppo): pozzo al centro del soffitto, due camere alte
-  con un Pelosetto nella nicchia e uno su un ripiano alto per lato, sala in fondo con due camminatori;
-  sei mostri in tutto.
-- **Mostro nuovo, il Pelosetto**: simile al mostro del primo schema (il camminatore), ma più coriaceo. Per
-  imbollarlo bisogna colpirlo tre volte: da vicino è molto pericoloso. La prima volta fa sorpresa. Ai
-  primi due colpi arretra un poco, così si capisce che sta per essere imbollato; al terzo viene imbollato
-  come gli altri, ma la bolla scatta subito in alto e va fatta scoppiare saltando o inseguendola. La sua bolla è
-  molto più leggera delle altre: schizza verso l'alto e tende ad ammucchiarsi in alto. Aspetto: come
-  batuffoli di lana, biancastro, per staccare sulle pareti scure della cava.
-- **Secondo schema della cava: le celle.** Celle verticali a U, tre in alto e due in basso, ognuna con
-  un saltarello dentro (ricorda uno schema dell'originale). Pareti alte cinque tasselli: il saltarello
-  non esce (salta poco più di quattro), la rana sì (sei). Si catturano entrando nella cella, a rischio
-  della vita, oppure col fuoco o coi fulmini (da legare alle modalità speciali, oggi sospese). Più
-  difficile, come l'originale: niente ripiani laterali (si sale saltando sulle bolle o passando dentro
-  le celle da sotto), due aperture nel soffitto e due nel pavimento, ai lati, nelle stesse colonne,
-  larghe quattro tasselli fin sopra il bordo delle celle alte, così chi cade si posa sul bordino.
-  Schizzo nella pagina in sviluppo.
-- **Terzo schema della cava: la Grotta del Vento**, ispirata alla grotta vera dove soffia un forte vento
-  sotterraneo. Un vento verticale fortissimo trascina in alto le bolle coi mostri imbollati: escono dal
-  soffitto e rientrano dal pavimento, girando di continuo (come in alcuni schemi dell'originale). Con
-  tanti mostri imbollati lo schema diventa complesso. Il vento spinge tutte le bolle, piene e vuote, ma
-  non i personaggi. Soffia a raffiche, con pause, così sembra davvero vento e non una gravità al
-  contrario; all'inizio quasi non ci si accorge che c'è. Al centro una punta di roccia scende dal
-  soffitto e una sale dal pavimento; due aperture in alto e due in basso, nelle stesse colonne, ai
-  lati delle punte, così il vento è bilanciato. Niente decorazioni che non servono al gioco. Sette
-  pipistrelli, cinque raccolti in un nido in alto a destra, da cui escono svolazzando e poi si spargono.
-  Nelle colonne del vento non c'è niente su cui cadere: va bene così, come nell'originale, perché in aria
-  la rana si sposta di lato e ne esce.
-- **Quarto schema della cava, in discussione: la Miniera, pareti da rompere con le bolle.** Gallerie a
-  strati, a destra e a sinistra alternate, dal basso fino in cima (4 o 5 strati); la rana parte in basso.
-  Le gallerie sono divise in celle con tanti mostri imprigionati che vanno avanti e indietro. Rompere
-  una cella con un mostro solo sarebbe troppo facile: l'idea è un rompicapo, in cui l'ordine delle
-  pareti che rompi decide quanti mostri ti arrivano addosso insieme, e solo uno o due modi permettono
-  di sopravvivere e imbollarli tutti. Fattibile con un tassello nuovo di roccia friabile che si rompe
-  dopo qualche bolla; il modello di raggiungibilità dovrà tenerne conto. Le pareti le rompe solo la
-  rana, con tre colpi di bolla; i mostri no. La roccia friabile è piena da ogni lato, anche dal basso.
-  Schizzo nella pagina in sviluppo: quattro gallerie a zig-zag, sette stanzette con due mostri, scorciatoie
-  nel soffitto che fanno cadere addosso i mostri di sopra. In due, la seconda rana nasce nel corridoio
-  accanto alla prima, non specchiata (a sinistra finirebbe sotto un mostro).
-- **Partenza della seconda rana scelta dallo schema**: un segno nuovo negli schemi per dire dove nasce la
-  seconda rana, quando la posizione specchiata non va bene (oggi, se lo schema non è simmetrico, nasce
-  sopra la prima). Schizzo nella pagina in sviluppo.
 
 ### In discussione
 
@@ -107,6 +62,33 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.34.0 — 2026-12-25
+
+La cava rifatta come un dungeon, coi quattro schemi disegnati insieme al committente.
+
+- **Imbocco della tana**: la rana scende da un pozzo stretto al centro del soffitto, la seconda rana
+  accanto. Due camere alte con un Pelosetto nella nicchia e uno sul ripiano alto per lato; in fondo la
+  sala con due Molle.
+- **Celle**: cinque celle a U con un Saltarello ciascuna. Le pareti sono più alte del suo salto ma non di
+  quello della rana. Niente ripiani laterali: si sale sulle bolle o passando dentro le celle. Due aperture
+  sopra e due sotto, larghe fin sopra il bordo delle celle, così chi cade si posa sul bordino.
+- **Grotta del Vento**: una punta di roccia scende dal soffitto e una sale dal pavimento; ai lati due
+  colonne con le aperture. **Vento a raffiche**: dopo otto secondi, e poi ogni cinque, una raffica spinge
+  in alto tutte le bolle, piene e vuote, fuori dal soffitto e di nuovo dentro dal pavimento; le rane no.
+  Sette pipistrelli, cinque in un nido in alto a destra.
+- **Miniera**: quattro gallerie a zig-zag con la **roccia friabile**, chiara e crepata. Si rompe con tre
+  colpi di bolla (in volo o salendo) e la rompe solo la rana; è piena da ogni lato, anche da sotto. Ogni
+  colpo allarga la crepa. Stanzette con due mostri: l'ordine in cui le apri decide quanti te ne arrivano
+  addosso; sopra i corridoi una scorciatoia fa cadere quelli di sopra.
+- **Pelosetto**, mostro nuovo: un batuffolo di lana biancastro che cammina come la Molla, ma regge due
+  bolle arretrando un poco; alla terza si imbolla e la sua bolla, leggerissima, scatta in alto.
+- **Partenza della seconda rana scelta dallo schema** (segno `Q`), quando quella specchiata non va bene.
+- **Ordine di trama nella parte**: uno schema può fissare il suo posto dentro la parte (la cava segue
+  l'ordine del racconto, non della difficoltà). Stalattiti e Tana chiudono la cava; Gallerie e Radici
+  passano fra gli schemi da assegnare. La campagna ha 40 schemi.
+- Le torte del bastone scelgono sempre colonne libere, senza tentativi a caso.
+- 249 test; 20 difetti iniettati per mutazione, tutti intercettati.
 
 ## 1.33.0 — 2026-12-25
 

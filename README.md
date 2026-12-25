@@ -18,9 +18,9 @@ e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del 
 meccaniche, non i contenuti.
 
 Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, poi falle scoppiare (anche a
-catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **38 schemi** disegnati a
+catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **40 schemi** disegnati a
 mano lungo una discesa — il prato, la riva e lo stagno, gli scogli sott'acqua, e più giù, verso il palazzo
-sotterraneo dei mostri; alcuni a più stanze collegate da porte, alcuni al buio, uno con l'acqua vera — dieci
+sotterraneo dei mostri; alcuni a più stanze collegate da porte, alcuni al buio, uno con l'acqua vera, uno col vento — undici
 tipi di nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
 comoda. In più una modalità **CASUALE** con schemi infiniti, alcuni a forma di lettera dell'alfabeto, una
 seconda grafica a caratteri ispirata a Matrix e, su PC, la **cooperativa a due giocatori** sulla stessa
@@ -245,11 +245,12 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
   Chiude **Imbuto**: parti in basso a sinistra in una **grotta** chiusa da una **tenda d'alghe**. Tu e le
   tue bolle la attraversate, i mostri no: puoi affacciarti e sparare al riparo, o scendere nella mischia.
   Sopra, gradini che si stringono fino a un pozzo verticale, aperto in alto e in basso.
-- **Atto 4, la cava.** Dall'acqua si entra nella roccia bruna. **Imbocco della tana**, con le fauci di
-  pietra in alto; la **Miniera**, con due ordini di gabbie in cui si entra saltando da sotto e da cui si
-  esce dal tetto; le **Gallerie**, strati di roccia coi varchi sfalsati; le **Radici** che pendono dal
-  soffitto e chiudono i nidi dei pipistrelli; le **Stalattiti**, schema-figura con le punte di roccia in
-  alto e le stalagmiti da saltare in basso; in fondo la **Tana**, una camera rotonda al buio.
+- **Atto 4, la cava.** Dall'acqua si entra nella roccia bruna, come in un dungeon. L'**Imbocco della
+  tana**: si scende da un pozzo stretto fra due camere coi Pelosetti nelle nicchie. Le **Celle**: cinque
+  celle a U con un Saltarello dentro, da cui lui non esce e la rana sì. La **Grotta del Vento**: due punte
+  di roccia al centro e raffiche di vento che portano le bolle fuori dal soffitto e dentro dal pavimento.
+  La **Miniera**: gallerie a zig-zag e roccia friabile da rompere con tre bolle, nell'ordine giusto. Poi
+  le **Stalattiti** e, in fondo, la **Tana**, una camera rotonda al buio.
 
 ### Nemici
 
@@ -260,6 +261,7 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
 | Svolazzo | vola in diagonale rimbalzando su muri, ripiani e blocchi, senza attraversarli; nel Fiore è un'ape | 700 |
 | Guizzo | pesce dell'acqua vera: nuota avanti e indietro senza gravità e ogni tanto salta fuori verso di te; nell'acqua non si cattura, bisogna prenderlo mentre guizza | 1000 |
 | Pipistrello | come la balena dell'originale: vola calmo e piatto, poi impazzisce e corre in diagonale rimbalzando ovunque, e si incastra nelle sagome | 1200 |
+| Pelosetto | batuffolo di lana biancastro: cammina come la Molla, ma regge due bolle arretrando un poco; alla terza si imbolla e la sua bolla leggera scatta in alto | 1500 |
 | Saltarello | salta verso di te a intervalli | 1000 |
 | Spruzzo | si ferma e sputa un seme quando sei allineato davanti a lui; una bolla ferma il seme | 800 |
 | Gommolo | palla di gomma che rimbalza senza sosta e ti punta | 1200 |
@@ -268,7 +270,7 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
 
 ### Modalità
 
-- **CAMPAGNA**: 38 schemi disegnati a mano in un unico elenco: le parti della discesa nell'ordine (gli
+- **CAMPAGNA**: 40 schemi disegnati a mano in un unico elenco: le parti della discesa nell'ordine (gli
   schemi non ancora assegnati prima del palazzo), dentro ogni parte **dal più facile al più duro**, poi un giro nuovo con tutti i nemici arrabbiati. L'ordine non è
   scritto a mano: viene dall'atto e da una metrica (pericolosità dei nemici presenti + quanto lo schema è
   stretto), e un test verifica che l'elenco sia ordinato, così aggiungere uno schema lo colloca da sé.

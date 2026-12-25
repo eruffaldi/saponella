@@ -51,6 +51,7 @@ export const UNLOCK: Readonly<Record<EnemyKind, number>> = {
   // il Guizzo vive nell'acqua vera, che gli schemi casuali non hanno
   guizzo: 99,
   pipistrello: 6,
+  pelosetto: 99,
 };
 
 export function enemyCount(n: number): number {

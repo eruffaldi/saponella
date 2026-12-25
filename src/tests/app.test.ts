@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { LEVELS, LevelError, blockAt, gridMostri, parseLevel, parseRooms, solidAt, type LevelDef } from '../game/levels';
 import { SCHEMI } from '../game/schemi';
-import { CAVA } from '../game/cava';
+import { CAVA, CAVA_ALTRI } from '../game/cava';
 import { THEMES } from '../render/renderer';
 import { fiocchi, LUCINE, lucinaAccesa, periodoNatalizio, tasselliInnevati, temaNatale } from '../render/natale';
 import { PALESTRA, PALESTRE, SCALA_DOPPIA } from '../game/palestra';
@@ -20,11 +20,12 @@ import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
-  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
+  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, raffica, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
   CENTER_X, COLS, ENT, FIELD_H, MAX_FALL, TOP_Y, GRAVITY, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE,
-  LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, WALK, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
+  LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, WALK,
+  FRIABILE_COLPI, PELOSETTO_COLPI, BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
 } from '../game/types';
@@ -914,7 +915,7 @@ describe('Raggiungibilità', () => {
     const roofed = ledge.slice();
     put(roofed, 21, 17, 22); // tetto 3 righe sopra: fra l'apice del salto e la sporgenza
     const blocked = (grid: string[]): boolean =>
-      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false, acqua: null, waterEvery: 540 })
+      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false, acqua: null, vento: false, posto: null, player2: null, waterEvery: 540 })
         .some((sp) => sp.row === 22 && sp.col === 19);
     expect(blocked(ledge)).toBe(false); // senza tetto ci si arriva con un salto
     expect(blocked(roofed)).toBe(true); // con il tetto la discesa si fermerebbe sul tetto
@@ -1265,7 +1266,7 @@ describe('Schemi', () => {
   it('SSR-SCH-02: spawn su celle libere e appoggiate, nemici distanziati dal giocatore', () => {
     for (const def of SCHEMI) {
       const lv = parseLevel(def);
-      for (const sp of [lv.player, ...lv.enemies]) {
+      for (const sp of [lv.player, ...(lv.player2 ? [lv.player2] : []), ...lv.enemies]) {
         for (const [dc, dr] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
           expect(solidAt(lv.grid, sp.col + dc, sp.row + dr), `${def.name} @${sp.col},${sp.row}`).toBe(false);
         }
@@ -2279,19 +2280,23 @@ describe('Acqua', () => {
 
 describe('Campagna', () => {
   it('SSR-CAMP-01: un solo elenco con i livelli iniziali e tutti gli schemi, senza doppioni', () => {
-    expect(CAMPAGNA).toHaveLength(LEVELS.length + SCHEMI.length + CAVA.length);
+    expect(CAMPAGNA).toHaveLength(LEVELS.length + SCHEMI.length + CAVA.length + CAVA_ALTRI.length);
     const nomi = CAMPAGNA.map((d) => d.name);
     expect(new Set(nomi).size).toBe(nomi.length);
-    for (const d of [...LEVELS, ...SCHEMI, ...CAVA]) expect(nomi).toContain(d.name);
+    for (const d of [...LEVELS, ...SCHEMI, ...CAVA, ...CAVA_ALTRI]) expect(nomi).toContain(d.name);
   });
 
-  it('SSR-CAMP-02: è ordinata per atto della storia e, dentro l\'atto, per difficoltà crescente', () => {
+  it('SSR-CAMP-02: è ordinata per atto della storia e, dentro l\'atto, per posto fissato o per difficoltà crescente', () => {
     const punteggi = CAMPAGNA_ENTRIES.map((e) => e.score);
     const atto = (i: number): number => rangoAtto(CAMPAGNA[i]!.atto);
+    const posto = (i: number): number => CAMPAGNA[i]!.posto ?? Infinity;
     for (let i = 1; i < punteggi.length; i++) {
       const dove = `${CAMPAGNA[i]!.name} dopo ${CAMPAGNA[i - 1]!.name}`;
       expect(atto(i), dove).toBeGreaterThanOrEqual(atto(i - 1));
-      if (atto(i) === atto(i - 1)) expect(punteggi[i]!, dove).toBeGreaterThanOrEqual(punteggi[i - 1]!);
+      if (atto(i) !== atto(i - 1)) continue;
+      // chi ha un posto viene prima, nell'ordine del posto (v1.34, la cava segue la trama)
+      expect(posto(i), dove).toBeGreaterThanOrEqual(posto(i - 1));
+      if (posto(i) === Infinity && posto(i - 1) === Infinity) expect(punteggi[i]!, dove).toBeGreaterThanOrEqual(punteggi[i - 1]!);
     }
     // il prato (5) e l'acqua (5 + 5) aprono la campagna; gli schemi da assegnare vengono prima del
     // palazzo, dove Mais fa da cucina (SR-PARTI)
@@ -5694,27 +5699,38 @@ describe('Premi e conflitto (v1.29)', () => {
 
 describe('Cava (v1.29)', () => {
   it('SSR-CAVA-01: sei schemi dell\'atto 4 col tema della roccia, subito dopo l\'acqua, con la Tana buia in fondo', () => {
-    expect(CAVA.map((d) => d.name)).toEqual(['Imbocco della tana', 'Miniera', 'Gallerie', 'Radici', 'Stalattiti', 'Tana']);
+    // v1.34: i primi quattro disegnati col committente, in ordine di trama (posto), non di difficoltà
+    const ordine = ['Imbocco della tana', 'Celle', 'Grotta del Vento', 'Miniera', 'Stalattiti', 'Tana'];
+    expect(CAVA.map((d) => d.name)).toEqual(ordine);
     for (const d of CAVA) expect([d.atto, d.theme], d.name).toEqual([4, 10]);
     const parte = PARTI_CAMPAGNA.find((p) => p.nome === 'CAVA')!;
     const nomi = parte.indici.map((i) => CAMPAGNA[i]!.name);
-    expect(nomi[0]).toBe('Imbocco della tana');
-    expect(nomi[nomi.length - 1]).toBe('Tana');
+    expect(nomi).toEqual(ordine);
+    // Gallerie e Radici restano in campagna, fra gli schemi da assegnare
+    for (const d of CAVA_ALTRI) expect(parteDi(d.atto), d.name).toBe(DA_ASSEGNARE);
     expect(parte.indici[0]).toBe(15);
     expect(CAVA.find((d) => d.name === 'Tana')!.notte).toBe(true);
     // pipistrelli nella cava (le radici e le stalattiti sono casa loro)
     const pip = CAVA.filter((d) => parseLevel(d).enemies.some((e) => e.kind === 'pipistrello')).map((d) => d.name);
-    expect(pip).toEqual(['Radici', 'Stalattiti']);
+    expect(pip).toEqual(['Grotta del Vento', 'Stalattiti']);
+    expect(CAVA.find((d) => d.name === 'Grotta del Vento')!.vento).toBe(true);
+    // i Pelosetti all'imbocco: quattro, con due Molle in fondo
+    const imb = parseLevel(CAVA[0]!).enemies.map((e) => e.kind).sort();
+    expect(imb).toEqual(['pelosetto', 'pelosetto', 'pelosetto', 'pelosetto', 'walker', 'walker']);
+    // le celle: un Saltarello per cella, cinque in tutto
+    expect(parseLevel(CAVA[1]!).enemies.map((e) => e.kind)).toEqual(Array(5).fill('hopper'));
   });
 
   it('SSR-CAVA-02: ogni schema della cava è ben formato, aperto e senza trappole, coi posti di partenza raggiungibili', () => {
     for (const def of CAVA) {
       const lv = parseLevel(def);
+      // la roccia friabile si rompe: le verifiche di percorso si fanno con tutte le pareti rotte (SR-FRIABILE)
+      const rotto: ParsedLevel = { ...lv, grid: lv.grid.map((r) => r.replaceAll('R', '.')) };
       for (let c = 0; c < COLS; c++) {
         if (lv.grid[ROWS - 1]!.charAt(c) === '.') expect(lv.grid[0]!.charAt(c), `${def.name} colonna ${c}`).toBe('.');
       }
       expect(lv.enemies.length, def.name).toBeGreaterThanOrEqual(5);
-      for (const sp of [lv.player, ...lv.enemies]) {
+      for (const sp of [lv.player, ...(lv.player2 ? [lv.player2] : []), ...lv.enemies]) {
         for (const [dc, dr] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
           expect(solidAt(lv.grid, sp.col + dc, sp.row + dr), `${def.name} @${sp.col},${sp.row}`).toBe(false);
         }
@@ -5724,7 +5740,7 @@ describe('Cava (v1.29)', () => {
       for (const e of lv.enemies) {
         expect(Math.abs(e.col - lv.player.col) + Math.abs(e.row - lv.player.row) * 2, def.name).toBeGreaterThanOrEqual(6);
       }
-      const { reachable, pockets: camere, trapped } = pockets(lv);
+      const { reachable, pockets: camere, trapped } = pockets(rotto);
       expect(trapped, `${def.name}: camera senza uscita`).toEqual([]);
       expect(camere.length, def.name).toBeLessThan(reachable.length / 10);
       const dentro = (sp: { col: number; row: number }): boolean => camere.some((p) => p.col === sp.col && p.row === sp.row);
@@ -5772,7 +5788,7 @@ describe('Tema di Natale (v1.30)', () => {
     }
     // ogni superficie in vista ha la sua neve
     const attese = lv.grid.flatMap((r, row) => [...r].map((t, col) => ({ t, col, row })))
-      .filter(({ t, col, row }) => row > 0 && col >= 2 && col < COLS - 2 && (t === '#' || t === 'B') && !solidAt(lv.grid, col, row - 1));
+      .filter(({ t, col, row }) => row > 0 && col >= 2 && col < COLS - 2 && (t === '#' || t === 'B' || t === 'R') && !solidAt(lv.grid, col, row - 1));
     expect(neve).toHaveLength(attese.length);
     const a = fiocchi(123, 50, VIEW_W, VIEW_H - HUD_H);
     expect(a).toEqual(fiocchi(123, 50, VIEW_W, VIEW_H - HUD_H));
@@ -5927,5 +5943,221 @@ describe('Ghiaccio di Natale (v1.32)', () => {
     const neve = disegna(pronta(2, true), true);
     expect(neve).toContain('fillStyle=#f4fbff');
     expect(neve).not.toContain('fillStyle=#9fe0f5');
+  });
+});
+
+describe('Cava a dungeon (v1.34)', () => {
+  /** Stanza vuota col pavimento in fondo, più le righe date (indice → riga interna di 28 caratteri). */
+  const stanza = (righe: Record<number, string>, extra: Partial<LevelDef> = {}): GameState => {
+    const inner = Array.from({ length: ROWS }, (_, r) => (r === 0 || r === ROWS - 1 ? '#'.repeat(28) : '.'.repeat(28)));
+    for (const [r, t] of Object.entries(righe)) inner[Number(r)] = t;
+    if (!inner.some((r) => r.includes('P'))) inner[23] = '.P' + inner[23]!.slice(2);
+    const s = playing(1);
+    caricaSchema(s, { name: 'prova', theme: 10, inner, ...extra });
+    s.enemies = [];
+    s.mode = 'clear';
+    s.modeTimer = 1e9;
+    s.player.invuln = 1e9;
+    return s;
+  };
+
+  it('SSR-FRIABILE-01: la roccia friabile si crepa a ogni bolla e frana al terzo colpo; lo schema dopo riparte intatto', () => {
+    const s = stanza({ 22: '..........R.................', 23: '.P........R.................', 24: '..........R.................' });
+    // la bolla nasce all'altezza della rana: il suo centro tocca il tassello della riga 24
+    const k = 24 * COLS + 12;
+    expect(s.level.grid[24]!.charAt(12)).toBe('R');
+    for (let colpo = 1; colpo <= FRIABILE_COLPI; colpo++) {
+      step(s, NO_INPUT); // il tiro parte sul fronte del tasto
+      Object.assign(s.player, { x: 9 * TILE, y: 23 * TILE, facing: 1, fireCd: 0 });
+      step(s, inp({ fire: true }));
+      for (let t = 0; t < 30 && s.bubbles.length > 0; t++) step(s, NO_INPUT);
+      expect(s.bubbles, `colpo ${colpo}`).toHaveLength(0);
+      if (colpo < FRIABILE_COLPI) {
+        expect(s.crepe[k]).toBe(colpo);
+        expect(s.level.grid[24]!.charAt(12)).toBe('R');
+      }
+    }
+    expect(s.level.grid[24]!.charAt(12)).toBe('.');
+    expect(s.crepe[k]).toBeUndefined();
+    expect(s.events).toContain('frana');
+    // gli altri tasselli della parete restano
+    expect(s.level.grid[23]!.charAt(12)).toBe('R');
+    expect(s.level.grid[22]!.charAt(12)).toBe('R');
+    // una crepa a metà resta nello stato finché si cambia schema
+    step(s, NO_INPUT);
+    Object.assign(s.player, { x: 9 * TILE, y: 22 * TILE, facing: 1, fireCd: 0 });
+    s.crepe[23 * COLS + 12] = 1;
+    loadLevel(s, 2);
+    expect(s.crepe).toEqual({});
+  });
+
+  it('SSR-FRIABILE-02: le bolle vuote che salgono colpiscono la roccia di sopra; quelle coi mostri ci si fermano sotto', () => {
+    const s = stanza({ 10: '..........RRRR..............' });
+    const b = bubble(s, 12 * TILE, 16 * TILE, null);
+    b.phase = 'float';
+    for (let t = 0; t < 200 && s.bubbles.includes(b); t++) step(s, NO_INPUT);
+    expect(s.bubbles).not.toContain(b);
+    expect(Object.values(s.crepe).reduce((a, c) => a + c, 0)).toBe(1);
+    const t = stanza({ 10: '..........RRRR..............' });
+    const piena = bubble(t, 12 * TILE, 16 * TILE, { kind: 'walker', angry: false });
+    piena.phase = 'float';
+    piena.age = 0;
+    for (let i = 0; i < 120; i++) step(t, NO_INPUT);
+    expect(t.bubbles).toContain(piena);
+    expect(piena.y).toBeGreaterThanOrEqual(11 * TILE);
+    expect(t.crepe).toEqual({});
+  });
+
+  it('SSR-FRIABILE-03: la roccia friabile ferma la testa e il passo, di rane e mostri; il modello non salta attraverso', () => {
+    const s = stanza({ 20: '..RRRRRR....................' });
+    Object.assign(s.player, { x: 3 * TILE, y: 23 * TILE });
+    run(s, 3);
+    step(s, inp({ jump: true }));
+    let minY = s.player.y;
+    for (let t = 0; t < 40; t++) { step(s, NO_INPUT); minY = Math.min(minY, s.player.y); }
+    expect(minY).toBeGreaterThanOrEqual(21 * TILE);
+    // un ripiano normale, invece, si attraversa saltando
+    const r = stanza({ 20: '..######....................' });
+    Object.assign(r.player, { x: 3 * TILE, y: 23 * TILE });
+    run(r, 3);
+    step(r, inp({ jump: true }));
+    let minR = r.player.y;
+    for (let t = 0; t < 40; t++) { step(r, NO_INPUT); minR = Math.min(minR, r.player.y); }
+    expect(minR).toBeLessThan(20 * TILE);
+    // di lato ferma come un blocco
+    const m = stanza({ 22: '.........R..................', 23: '.P.......R..................', 24: '.........R..................' });
+    Object.assign(m.player, { x: 6 * TILE, y: 23 * TILE });
+    for (let t = 0; t < 40; t++) step(m, inp({ right: true }));
+    expect(m.player.x).toBeLessThanOrEqual(9 * TILE + 2 * SUB);
+    // nel modello di raggiungibilità non si salta attraverso la roccia friabile
+    const lastra = stanza({ 20: '..RRRRRR....................' }).level;
+    const sopra = pockets(lastra).reachable.some((p) => p.row === 18 && p.col >= 4 && p.col <= 8);
+    expect(sopra).toBe(false);
+    const ripiano = stanza({ 20: '..######....................' }).level;
+    expect(pockets(ripiano).reachable.some((p) => p.row === 18 && p.col >= 4 && p.col <= 8)).toBe(true);
+    // nel modello di raggiungibilità le stanzette chiuse della Miniera non si raggiungono
+    const mn = parseLevel(CAVA.find((d) => d.name === 'Miniera')!);
+    const raggiunti = new Set(pockets(mn).reachable.map((p) => `${p.col},${p.row}`));
+    const dentro = mn.enemies.filter((e) => raggiunti.has(`${e.col},${e.row}`));
+    expect(dentro).toEqual([]);
+  });
+
+  it('SSR-PELOSETTO-01: il Pelosetto regge due bolle arretrando un poco; alla terza si imbolla e la bolla scatta in alto', () => {
+    const s = stanza({});
+    const p = s.player;
+    Object.assign(p, { x: 4 * TILE, y: 23 * TILE, facing: 1 });
+    const e = nemico(s, 'pelosetto', 8 * TILE, 23 * TILE);
+    run(s, 2);
+    const xs: number[] = [];
+    for (let colpo = 1; colpo <= 2; colpo++) {
+      e.x = 8 * TILE;
+      e.facing = -1; // cammina verso la rana: se arretra, è la bolla
+      p.fireCd = 0;
+      const x0 = e.x;
+      step(s, inp({ fire: true }));
+      for (let t = 0; t < 14; t++) step(s, NO_INPUT);
+      expect(e.colpi, `colpo ${colpo}`).toBe(colpo);
+      expect(s.enemies).toContain(e);
+      expect(s.bubbles.some((b) => b.trapped)).toBe(false);
+      xs.push(e.x - x0);
+    }
+    for (const dx of xs) expect(dx).toBeGreaterThan(4 * SUB);
+    e.x = 8 * TILE;
+    p.fireCd = 0;
+    step(s, inp({ fire: true }));
+    for (let t = 0; t < 14 && s.enemies.includes(e); t++) step(s, NO_INPUT);
+    expect(s.enemies).not.toContain(e);
+    const bolla = s.bubbles.find((b) => b.trapped?.kind === 'pelosetto')!;
+    expect(bolla.leggera).toBe(true);
+    // la bolla leggera sale molto più veloce di una normale
+    const normale = bubble(s, 20 * TILE, bolla.y, { kind: 'walker', angry: false });
+    normale.phase = 'float';
+    bolla.phase = 'float';
+    const [y1, y2] = [bolla.y, normale.y];
+    step(s, NO_INPUT);
+    expect(y1 - bolla.y).toBe(BOLLA_LEGGERA_V);
+    expect(y2 - normale.y).toBeLessThan(BOLLA_LEGGERA_V / 2);
+    expect(PELOSETTO_COLPI).toBe(3);
+  });
+
+  it('SSR-VENTO-01: nella Grotta del Vento le raffiche arrivano dopo un po\', a intervalli, e portano le bolle dal soffitto al pavimento; le rane no', () => {
+    const s = playing(livello('Grotta del Vento'));
+    expect(s.level.vento).toBe(true);
+    s.enemies = [];
+    s.mode = 'clear';
+    s.modeTimer = 1e9;
+    s.levelTick = 0;
+    expect(raffica(s)).toBe(false);
+    s.levelTick = VENTO_PRIMA - 1;
+    expect(raffica(s)).toBe(false);
+    s.levelTick = VENTO_PRIMA;
+    expect(raffica(s)).toBe(true);
+    s.levelTick = VENTO_PRIMA + VENTO_RAFFICA;
+    expect(raffica(s)).toBe(false);
+    s.levelTick = VENTO_PRIMA + VENTO_CICLO;
+    expect(raffica(s)).toBe(true);
+    // durante la raffica una bolla in alto esce dal soffitto e rientra dal pavimento
+    const p = s.player;
+    Object.assign(p, { x: 2 * TILE, y: 23 * TILE, invuln: 1e9 });
+    run(s, 2);
+    // nella sandbox il tempo dello schema è fermo: lo si mette all'inizio della prima raffica
+    s.levelTick = VENTO_PRIMA;
+    const b = bubble(s, 6 * TILE, TOP_Y, { kind: 'walker', angry: false });
+    b.phase = 'float';
+    b.age = 0;
+    const yRana = p.y;
+    const eventi: string[] = [];
+    for (let t = 0; t < 3; t++) { step(s, NO_INPUT); eventi.push(...s.events); }
+    expect(eventi).toContain('vento');
+    let rientrata = false;
+    for (let t = 0; t < 20; t++) { step(s, NO_INPUT); if (b.y > FIELD_H / 2) rientrata = true; }
+    expect(rientrata).toBe(true);
+    expect(p.y).toBe(yRana);
+    // negli altri schemi niente vento
+    const altro = playing(1);
+    altro.levelTick = VENTO_PRIMA;
+    expect(raffica(altro)).toBe(false);
+  });
+
+  it('SSR-P2-01: dove lo schema lo dice (Q), la seconda rana nasce lì; altrimenti come prima', () => {
+    for (const nome of ['Miniera', 'Imbocco della tana']) {
+      const c = coop(livello(nome));
+      const lv = c.level;
+      expect(lv.player2, nome).not.toBeNull();
+      expect(spawnOf(c, c.player2!), nome).toEqual({ x: lv.player2!.col * TILE, y: lv.player2!.row * TILE });
+      expect(spawnOf(c, c.player2!)).not.toEqual(spawnOf(c, c.player));
+    }
+    const o = coop(livello('Celle'));
+    expect(o.level.player2).toBeNull();
+    expect(spawnOf(o, o.player2!).x).toBe((COLS - 2 - o.level.player.col) * TILE);
+    expect(() => parseLevel({ name: 'qq', theme: 0, inner: Array.from({ length: ROWS }, (_, r) => r === 23 ? '.P..Q...Q...................' : r === 25 || r === 0 ? '#'.repeat(28) : '.'.repeat(28)) })).toThrow(/più di un 'Q'/);
+  });
+
+  it('SSR-FRIABILE-04: la roccia friabile si disegna chiara e crepata, con più crepe a ogni colpo; le raffiche si vedono', () => {
+    const disegna = (s: GameState): string[] => {
+      const { ctx, log } = registratore();
+      const tele: string[][] = [];
+      const r = new Renderer(ctx, () => {
+        const reg = registratore();
+        tele.push(reg.log);
+        return { width: 0, height: 0, getContext: () => reg.ctx } as unknown as HTMLCanvasElement;
+      });
+      r.draw(s, false);
+      return [...log, ...tele.flat()];
+    };
+    const s = playing(livello('Miniera'));
+    const intatta = disegna(s).filter((l) => l === 'fillStyle=#2a1a0c').length;
+    expect(intatta).toBeGreaterThan(0);
+    const k = Object.keys(s.level.grid).length;
+    expect(k).toBe(ROWS);
+    const idx = s.level.grid.findIndex((r) => r.includes('R'));
+    const col = s.level.grid[idx]!.indexOf('R');
+    s.crepe = { [idx * COLS + col]: 2 };
+    expect(disegna(s)).toContain('fillStyle=#4a3420');
+    const g = playing(livello('Grotta del Vento'));
+    g.levelTick = 0;
+    expect(disegna(g)).not.toContain('fillStyle=rgba(210,240,255,0.35)');
+    g.levelTick = VENTO_PRIMA;
+    expect(disegna(g)).toContain('fillStyle=rgba(210,240,255,0.35)');
   });
 });

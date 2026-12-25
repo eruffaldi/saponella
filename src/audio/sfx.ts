@@ -37,6 +37,11 @@ export const SFX: Readonly<Record<SfxName, SfxDef>> = {
   pianto: { wave: 'triangle', seq: [740, 620, 700, 560], noteDur: 0.07, slide: 0.85, vol: 0.12 },
   // serie, soglie dei mostri e premi di fine schema (SR-SERIE, SR-MOSTRI)
   serie: { wave: 'square', seq: [784, 988, 1175, 1568, 1175, 1568], noteDur: 0.05, slide: 1, vol: 0.09 },
+  // roccia friabile colpita e roccia che frana (SR-FRIABILE)
+  crepa: { wave: 'square', seq: [196, 147], noteDur: 0.04, slide: 0.8, vol: 0.12 },
+  frana: { wave: 'sawtooth', seq: [220, 165, 123, 98, 73], noteDur: 0.05, slide: 0.7, vol: 0.14 },
+  // raffica della Grotta del Vento (SR-VENTO)
+  vento: { wave: 'triangle', seq: [300, 420, 560, 700, 560], noteDur: 0.09, slide: 1.1, vol: 0.06 },
 };
 
 type AudioCtor = typeof AudioContext;

@@ -5,7 +5,7 @@
  */
 import { LEVELS, parseRooms, standableSpots, type LevelDef } from './levels';
 import { SCHEMI } from './schemi';
-import { CAVA } from './cava';
+import { CAVA, CAVA_ALTRI } from './cava';
 import { ENEMY_KINDS, type EnemyKind, type ParsedLevel } from './types';
 
 /** Quanto pesa ogni tipo di nemico nella difficoltà. Tabella esaustiva. */
@@ -24,6 +24,7 @@ export const DANGER: Readonly<Record<EnemyKind, number>> = {
   guizzo: 1.3,
   /** Imprevedibile come la balena dell'originale: veloce, rimbalza ovunque. */
   pipistrello: 2,
+  pelosetto: 2.2,
 };
 
 /**
@@ -94,6 +95,7 @@ function ordina(defs: readonly LevelDef[]): CampaignEntry[] {
   return defs
     .map((def) => ({ def, score: difficultyOf(def) }))
     .sort((a, b) => rangoAtto(a.def.atto) - rangoAtto(b.def.atto)
+      || (a.def.posto ?? Infinity) - (b.def.posto ?? Infinity)
       || a.score - b.score || a.def.name.localeCompare(b.def.name));
 }
 
@@ -115,7 +117,7 @@ export function partiDi(defs: readonly LevelDef[]): Parte[] {
   return out;
 }
 
-export const CAMPAGNA_ENTRIES: readonly CampaignEntry[] = ordina([...LEVELS, ...SCHEMI, ...CAVA]);
+export const CAMPAGNA_ENTRIES: readonly CampaignEntry[] = ordina([...LEVELS, ...SCHEMI, ...CAVA, ...CAVA_ALTRI]);
 export const CAMPAGNA: readonly LevelDef[] = CAMPAGNA_ENTRIES.map((e) => e.def);
 export const PARTI_CAMPAGNA: readonly Parte[] = partiDi(CAMPAGNA);
 

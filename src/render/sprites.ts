@@ -8,7 +8,7 @@ import type { PowerKind } from '../game/types';
 export const SPRITE_NAMES = [
   'frog', 'frog2', 'walker', 'walker2', 'flier', 'flier2', 'hopper', 'storm',
   'spitter', 'bouncer', 'ghost', 'seme', 'popper', 'cubo', 'cubo2', 'pesce', 'libellula', 'libellula2', 'goccia',
-  'guizzo', 'pipistrello', 'pipistrello2', 'ape', 'ape2',
+  'guizzo', 'pipistrello', 'pipistrello2', 'ape', 'ape2', 'pelosetto',
   'mela', 'stella', 'diamante', 'pannocchia', 'torta',
   'scarpe', 'caramella', 'clessidra', 'bomba', 'cuore', 'scudo', 'bastone',
 ] as const;
@@ -134,6 +134,11 @@ export const SPRITES: Readonly<Record<SpriteName, readonly string[]>> = {
     B, '.....k..', '.....kk.', 'k....kgg', 'kdk.kggg', 'kddkkgrg', 'kdddkggg', 'kddddggg',
     '.kdddkgw', '..kddkgg', '...kdkgg', '....kkkg', '......kk', B, B, B,
   ],
+  // Pelosetto (SR-PELOSETTO): batuffolo di lana biancastro, a ciuffi, che spicca sulla roccia scura
+  pelosetto: [
+    B, '...kkk.k', '..kgggkg', '.kgwgggg', 'kggggggg', 'kgwggggg', 'kggggggg', 'kggggggg',
+    '.kgggwgg', 'kggggggg', 'kgwggggg', '.kgggggg', '..kggkgg', '...kk.kk', '...kk...', B,
+  ],
   // ape del Fiore (SR-FIORE): lo Svolazzo in veste d'ape, a righe, con le ali
   ape: [
     B, '......kk', '.....kgg', 'kkk.kggg', 'kwwkkgwg', 'kwwwkggg', '.kkkkkkk', '....kggg',
@@ -194,7 +199,7 @@ export const BODY: Readonly<Record<SpriteName, string>> = {
   walker: '#ff8c2b', walker2: '#ff8c2b',
   cubo: '#7fc8ff', cubo2: '#7fc8ff',
   pesce: '#ff8f3a', libellula: '#2fd0b0', libellula2: '#2fd0b0', goccia: '#6fe6ff',
-  guizzo: '#4f8cff', pipistrello: '#9a6ad0', pipistrello2: '#9a6ad0', ape: '#ffd23f', ape2: '#ffd23f',
+  guizzo: '#4f8cff', pipistrello: '#9a6ad0', pipistrello2: '#9a6ad0', ape: '#ffd23f', ape2: '#ffd23f', pelosetto: '#ece6da',
   pannocchia: '#5fbf3a', torta: '#ff7ab6', bastone: '#b67cff',
   flier: '#b67cff', flier2: '#b67cff',
   hopper: '#3fa7ff',
@@ -234,6 +239,7 @@ export const EYES: Readonly<Partial<Record<SpriteName, Eyes>>> = {
   walker: { y: 6, w: 1, h: 2, right: [5, 12], left: [3, 10] },
   walker2: { y: 6, w: 1, h: 2, right: [5, 12], left: [3, 10] },
   cubo: { y: 7, w: 2, h: 2, right: [4, 11], left: [3, 10] },
+  pelosetto: { y: 6, w: 2, h: 2, right: [5, 10], left: [4, 9] },
   pesce: { y: 5, w: 1, h: 2, right: [6, 10], left: [5, 9] },
   libellula: { y: 3, w: 1, h: 1, right: [6, 10], left: [5, 9] },
   libellula2: { y: 3, w: 1, h: 1, right: [6, 10], left: [5, 9] },

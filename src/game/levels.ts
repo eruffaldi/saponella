@@ -39,6 +39,10 @@ export interface LevelDef {
   readonly dallAlto?: boolean;
   /** Acqua vera (SR-ACQUA): riga del pelo dell'acqua; da lì al pavimento c'è acqua. */
   readonly acqua?: number;
+  /** Vento a raffiche che spinge in alto le bolle, fuori dal soffitto e dentro dal pavimento (SR-VENTO). */
+  readonly vento?: boolean;
+  /** Posto fisso dentro la parte della discesa, per seguire la trama invece della difficoltà (SR-ATTI). */
+  readonly posto?: number;
 }
 
 /** Stanza aggiuntiva di uno schema multi-stanza. */
@@ -253,7 +257,7 @@ export const LEVELS: readonly LevelDef[] = [
 
 /** Carattere di spawn per ogni tipo di nemico (esaustivo). */
 export const KIND_MARK: Readonly<Record<EnemyKind, string>> = {
-  walker: 'a', flier: 'b', hopper: 'c', spitter: 'd', bouncer: 'e', ghost: 'f', popper: 'g', cubo: 'h',
+  walker: 'a', flier: 'b', hopper: 'c', spitter: 'd', bouncer: 'e', ghost: 'f', popper: 'g', cubo: 'h', pelosetto: 'k',
   guizzo: 'i', pipistrello: 'j',
 };
 const MARKS: Readonly<Record<string, EnemyKind>> = Object.fromEntries(
@@ -270,6 +274,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
   const grid: string[] = [];
   const enemies: ParsedLevel['enemies'] = [];
   let player: { col: number; row: number } | null = null;
+  let player2: { col: number; row: number } | null = null;
   def.inner.forEach((line, row) => {
     const full = `##${line}##`;
     if (full.length !== COLS) {
@@ -278,7 +283,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     let clean = '';
     for (let col = 0; col < COLS; col++) {
       const ch = full.charAt(col);
-      if (ch === '#' || ch === '.' || ch === ':' || ch === 'B' || ch === '|' || ch === ',') {
+      if (ch === '#' || ch === '.' || ch === ':' || ch === 'B' || ch === '|' || ch === ',' || ch === 'R') {
         clean += ch;
         continue;
       }
@@ -286,6 +291,9 @@ export function parseLevel(def: LevelDef): ParsedLevel {
       if (ch === 'P') {
         if (player) throw new LevelError(`${def.name}: più di un 'P'`);
         player = { col, row };
+      } else if (ch === 'Q') {
+        if (player2) throw new LevelError(`${def.name}: più di un 'Q'`);
+        player2 = { col, row };
       } else {
         const kind = MARKS[ch];
         if (!kind) throw new LevelError(`${def.name}: carattere '${ch}' non valido a ${col},${row}`);
@@ -319,6 +327,9 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     notte: def.notte ?? false,
     dallAlto: def.dallAlto ?? false,
     acqua: def.acqua ?? null,
+    vento: def.vento ?? false,
+    posto: def.posto ?? null,
+    player2,
   };
 }
 
@@ -351,7 +362,7 @@ export function solidAt(grid: readonly string[], col: number, row: number): bool
   if (row < 0 || row >= ROWS) return false;
   if (col < 0 || col >= COLS) return true;
   const ch = grid[row]?.charAt(col);
-  return ch === '#' || ch === 'B';
+  return ch === '#' || ch === 'B' || ch === 'R';
 }
 
 /** Blocco pieno: ferma anche il movimento laterale e quello verso l'alto (SR-BLOCK). */
@@ -373,7 +384,14 @@ export function gridMostri(grid: readonly string[]): readonly string[] {
 
 export function blockAt(grid: readonly string[], col: number, row: number): boolean {
   if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
-  return grid[row]?.charAt(col) === 'B';
+  const ch = grid[row]?.charAt(col);
+  return ch === 'B' || ch === 'R';
+}
+
+/** Roccia friabile (SR-FRIABILE): piena da ogni lato, anche dal basso, finché le bolle non la rompono. */
+export function friabileAt(grid: readonly string[], col: number, row: number): boolean {
+  if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+  return grid[row]?.charAt(col) === 'R';
 }
 
 /** Vero se un'entità 2x2 con angolo in (col,row) non si sovrappone a blocchi. */

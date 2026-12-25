@@ -11,13 +11,14 @@ import {
   WATER_DROPS, WATER_FREE, WATER_LIFE, WATER_MAX, WATER_RISE, WATER_VX, WATER_DRAG,
   WALK, WALK_FAST, WALL_L,
   WALL_R, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
-  TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO,
+  TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, FRIABILE_COLPI, PELOSETTO_COLPI, PELOSETTO_ARRETRA,
+  BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, VENTO_V,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
   type Variant, VARIANTS,
 } from './types';
 import { FAMILIES, generate, generateLevel, type Family } from './generator';
-import { LEVELS, blockAt, parseLevel, parseRooms, solidAt, standableSpots, type LevelDef, gridMostri } from './levels';
+import { LEVELS, blockAt, friabileAt, parseLevel, parseRooms, solidAt, standableSpots, type LevelDef, gridMostri } from './levels';
 import { PALESTRE } from './palestra';
 import { CAMPAGNA, PARTI_CAMPAGNA } from './campaign';
 import { randInt } from './rng';
@@ -49,6 +50,8 @@ export const ENEMY_SPEC: Readonly<Record<EnemyKind, EnemySpec>> = {
   guizzo: { speed: 14, angrySpeed: 22, item: 'diamante', value: 1000, flies: true },
   // la balena dell'originale, vestita da pipistrello: calmo e piatto, poi impazzisce (SR-PIPI)
   pipistrello: { speed: 16, angrySpeed: 22, item: 'stella', value: 1200, flies: true },
+  // Pelosetto (SR-PELOSETTO): cammina come la Molla, ma ci vogliono tre bolle per imbollarlo
+  pelosetto: { speed: 12, angrySpeed: 20, item: 'diamante', value: 1500, flies: false },
 };
 
 /** Valore di una pannocchia nata da una bolla a fine schema (SR-RACCOLTO). */
@@ -118,7 +121,7 @@ export function createGame(seed: number): GameState {
   const level = parsedLevel('classic', 0);
   return {
     mode: 'title', variant: 'classic', menu: 'classic', randSeed: 0, modeTimer: 0, levelIndex: 0, loop: 0, level,
-    levelTick: 0, hurry: false, score: 0, hiScore: 0, bastone: false, natale: false,
+    levelTick: 0, hurry: false, score: 0, hiScore: 0, bastone: false, natale: false, crepe: {},
     player: newPlayer(level), player2: null, score2: 0, menuPlayers: 1, menuRow: 0, allow2P: false,
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
     room: 0, rooms: [], transit: null, scroll: null,
@@ -248,6 +251,7 @@ export function loadLevel(s: GameState, idx: number): void {
       : generateLevel(s.randSeed, idx))];
   s.levelIndex = idx;
   s.bastone = false;
+  s.crepe = {};
   for (const p of players(s)) {
     p.mortoQui = false;
     p.spinta = 0;
@@ -380,6 +384,8 @@ export function spawnOf(s: GameState, p: Player): { x: number; y: number } {
   const { col, row } = s.level.player;
   const base = { x: col * TILE, y: row * TILE };
   if (p !== s.player2) return base;
+  // lo schema può dire dove nasce la seconda rana (SR-P2)
+  if (s.level.player2) return { x: s.level.player2.col * TILE, y: s.level.player2.row * TILE };
   const mcol = COLS - 2 - col;
   for (let r = Math.max(0, row - 1); r <= Math.min(ROWS - 1, row + 2); r++) {
     const riga = s.level.grid[r] ?? '';
@@ -490,10 +496,25 @@ function moveVertical(b: Body, grid: readonly string[], aggancio = 0): void {
         b.grounded = true;
       }
     }
-  } else if (ny < TOP_Y) {
-    // salendo nulla ferma la testa, blocchi compresi: nel genere si sale attraverso tutto (SR-ONEWAY)
-    ny = TOP_Y;
-    b.vy = 0;
+  } else {
+    // salendo nulla ferma la testa, blocchi compresi: nel genere si sale attraverso tutto (SR-ONEWAY);
+    // solo la roccia friabile è piena anche da sotto (SR-FRIABILE)
+    const rTesta = Math.floor(ny / TILE);
+    if (rTesta < Math.floor(b.y / TILE) || ny % TILE === 0) {
+      const c0 = Math.floor((b.x + 2 * SUB) / TILE);
+      const c1 = Math.floor((b.x + ENT - 3 * SUB) / TILE);
+      for (let c = c0; c <= c1; c++) {
+        if (friabileAt(grid, c, rTesta)) {
+          ny = (rTesta + 1) * TILE;
+          b.vy = 0;
+          break;
+        }
+      }
+    }
+    if (ny < TOP_Y) {
+      ny = TOP_Y;
+      b.vy = 0;
+    }
   }
   b.y = ny;
   if (b.y >= FIELD_H) b.y -= FIELD_H + ENT;
@@ -648,6 +669,7 @@ function trapLimit(b: Bubble): number {
 }
 
 function updateBubbles(s: GameState): void {
+  if (s.level.vento && s.levelTick >= VENTO_PRIMA && (s.levelTick - VENTO_PRIMA) % VENTO_CICLO === 0) emit(s, 'vento');
   for (const b of s.bubbles) {
     b.age += 1;
     if (b.squash > 0) b.squash -= 1;
@@ -658,13 +680,25 @@ function updateBubbles(s: GameState): void {
         b.vx = 0;
       }
       b.vx = b.vx > 0 ? Math.max(0, b.vx - BUBBLE_DECEL) : Math.min(0, b.vx + BUBBLE_DECEL);
+      if (b.trapped === null && bollaSullaRoccia(s, b)) continue;
       // si imbolla solo fuori dall'acqua: la bolla sparata nell'acqua non cattura (SR-ACQUA)
       if (b.trapped === null && !inAcqua(s.level, b)) {
         const idx = s.enemies.findIndex((e) => !e.phased && !inAcqua(s.level, e) && overlap(e, b, 2 * SUB));
         const e = s.enemies[idx];
+        if (e && e.kind === 'pelosetto' && (e.colpi ?? 0) < PELOSETTO_COLPI - 1) {
+          // il Pelosetto regge le prime bolle: arretra un poco e la bolla scoppia (SR-PELOSETTO)
+          e.colpi = (e.colpi ?? 0) + 1;
+          e.knock = 8;
+          e.knockVx = (b.vx >= 0 ? 1 : -1) * PELOSETTO_ARRETRA;
+          e.knockVy = 0;
+          s.bubbles = s.bubbles.filter((x) => x !== b);
+          emit(s, 'pop');
+          continue;
+        }
         if (e) {
           s.enemies.splice(idx, 1);
           b.trapped = { kind: e.kind, angry: e.angry };
+          if (e.kind === 'pelosetto') b.leggera = true;
           b.x = clampX(e.x);
           b.y = Math.max(TOP_Y, e.y);
           b.vx = 0;
@@ -674,12 +708,24 @@ function updateBubbles(s: GameState): void {
       }
       if (b.trapped === null && b.di !== undefined && bollaSulCompagno(s, b)) continue;
       if (Math.abs(b.vx) <= 8) b.phase = 'float';
+    } else if (raffica(s)) {
+      // la raffica spinge in alto tutte le bolle, fuori dal soffitto e di nuovo dentro dal pavimento (SR-VENTO)
+      b.y -= VENTO_V;
+      if (b.y + ENT < 0) b.y += FIELD_H + ENT;
+      b.x = clampX(b.x + ((b.age >> 3) & 1 ? 3 : -3));
     } else if (s.level.acqua !== null && b.y >= s.level.acqua * TILE - ENT / 2) {
       // nell'acqua la bolla risale fino al pelo e lì resta a galla, senza andare al soffitto (SR-ACQUA)
       b.y = Math.max(s.level.acqua * TILE - ENT / 2, b.y - FLOAT_V);
       b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
     } else if (b.y > TOP_Y) {
-      b.y = Math.max(TOP_Y, b.y - FLOAT_V);
+      const sale = b.leggera ? BOLLA_LEGGERA_V : FLOAT_V;
+      const prima = b.y;
+      b.y = Math.max(TOP_Y, b.y - sale);
+      // la roccia friabile ferma le bolle anche da sotto: quelle vuote la colpiscono (SR-FRIABILE)
+      if (rocciaSopraBolla(s, b)) {
+        if (b.trapped === null && bollaSullaRoccia(s, b)) continue;
+        b.y = Math.max(prima, (Math.floor(b.y / TILE) + 1) * TILE);
+      }
       b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
     } else if (b.x < CENTER_X) {
       b.x = Math.min(CENTER_X, b.x + 4);
@@ -734,6 +780,53 @@ function updateBubbles(s: GameState): void {
  */
 export function ghiaccio(s: GameState): boolean {
   return s.natale && s.variant === 'classic' && s.levelIndex === 1 && !s.level.palestra;
+}
+
+/** C'è una raffica ora? La prima arriva dopo un po', così all'inizio non ci si accorge del vento (SR-VENTO). */
+export function raffica(s: GameState): boolean {
+  if (!s.level.vento || s.levelTick < VENTO_PRIMA) return false;
+  return (s.levelTick - VENTO_PRIMA) % VENTO_CICLO < VENTO_RAFFICA;
+}
+
+/** Tassello di roccia friabile toccato dalla bolla: davanti, in volo orizzontale, o sopra, salendo. */
+function rocciaToccata(s: GameState, b: Bubble): number | null {
+  const g = s.level.grid;
+  const cy = Math.floor((b.y + ENT / 2) / TILE);
+  const top = Math.floor((b.y + 2 * SUB) / TILE);
+  const cx = Math.floor((b.x + ENT / 2) / TILE);
+  const lato = b.vx > 0 ? Math.floor((b.x + ENT - SUB) / TILE) : Math.floor((b.x + SUB) / TILE);
+  for (const [c, r] of [[lato, cy], [cx, top], [Math.floor((b.x + 3 * SUB) / TILE), top], [Math.floor((b.x + ENT - 3 * SUB) / TILE), top]] as const) {
+    if (friabileAt(g, c, r)) return r * COLS + c;
+  }
+  return null;
+}
+
+function rocciaSopraBolla(s: GameState, b: Bubble): boolean {
+  return rocciaToccata(s, b) !== null;
+}
+
+/**
+ * Bolla vuota contro la roccia friabile (SR-FRIABILE): scoppia e la crepa; al terzo colpo la roccia
+ * frana e lascia il passaggio. Ritorna true se la bolla è scoppiata.
+ */
+function bollaSullaRoccia(s: GameState, b: Bubble): boolean {
+  const k = rocciaToccata(s, b);
+  if (k === null) return false;
+  s.bubbles = s.bubbles.filter((x) => x !== b);
+  const colpi = (s.crepe[k] ?? 0) + 1;
+  if (colpi >= FRIABILE_COLPI) {
+    delete s.crepe[k];
+    const r = Math.floor(k / COLS);
+    const c = k % COLS;
+    const grid = [...s.level.grid];
+    grid[r] = grid[r]!.slice(0, c) + '.' + grid[r]!.slice(c + 1);
+    s.level = { ...s.level, grid };
+    emit(s, 'frana');
+  } else {
+    s.crepe[k] = colpi;
+    emit(s, 'crepa');
+  }
+  return true;
 }
 
 /**
@@ -1134,7 +1227,8 @@ function updateEnemy(s: GameState, e: Enemy): void {
   switch (e.kind) {
     // il Chicco cammina come la Molla: la sua particolarità è nella bolla (SR-POPPER)
     case 'walker':
-    case 'popper': {
+    case 'popper':
+    case 'pelosetto': {
       if (e.timer > 0) e.timer -= 1;
       if (e.grounded) {
         if (alive && randInt(s, 120) === 0) e.facing = towardPlayer(p, e);
@@ -1596,10 +1690,11 @@ function pioggiaDiTorte(s: GameState, n: number): void {
   const { spots, reached } = reachability(s.level);
   const buoni = spots.filter((sp) => reached.has(sp.row * COLS + sp.col));
   const usate = new Set<number>();
-  for (let i = 0; i < TORTE && buoni.length > 0; i++) {
-    let sp = buoni[randInt(s, buoni.length)];
-    for (let t = 0; t < 8 && sp && usate.has(sp.col); t++) sp = buoni[randInt(s, buoni.length)];
-    if (!sp) break;
+  for (let i = 0; i < TORTE; i++) {
+    // una colonna nuova ogni volta, fra quelle ancora libere (v1.34: niente tentativi a caso)
+    const liberi = buoni.filter((b) => !usate.has(b.col));
+    if (liberi.length === 0) break;
+    const sp = liberi[randInt(s, liberi.length)]!;
     usate.add(sp.col);
     s.items.push({
       id: s.nextId++, kind: 'torta', value: TORTA_VALUE, age: -i * TORTA_PASSO,

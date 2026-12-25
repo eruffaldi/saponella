@@ -12,7 +12,7 @@
  * La portata è verificata contro la simulazione reale nei test (SSR-REACH-02).
  */
 import { COLS, GRAVITY, JUMP_V, JUMP_V_ACQUA, MAX_FALL, ROWS, TILE, WALK, type ParsedLevel, type Spawn } from './types';
-import { blockAt, freeBox, standableSpots, supported } from './levels';
+import { blockAt, freeBox, friabileAt, standableSpots, supported } from './levels';
 
 /** Traiettoria del salto: altezza dei piedi (sub) a ogni tick, finché si è 8 righe sotto il via. */
 function trajectory(v0: number = JUMP_V): number[] {
@@ -100,6 +100,18 @@ function blockedCorridor(grid: readonly string[], c1: number, r1: number, c2: nu
 }
 
 /** Archi del grafo: per ogni posizione, quelle raggiungibili con una sola mossa. */
+/**
+ * La roccia friabile ferma la testa (SR-FRIABILE): un salto verso l'alto che la incontra, sulla colonna
+ * di partenza o su quella d'arrivo, fra le due quote, non si fa.
+ */
+function rocciaSopra(grid: readonly string[], c0: number, r0: number, c1: number, r1: number): boolean {
+  if (r1 >= r0) return false;
+  for (const c of [c0, c0 + 1, c1, c1 + 1]) {
+    for (let r = r1; r < r0; r++) if (friabileAt(grid, c, r)) return true;
+  }
+  return false;
+}
+
 export function graph(level: ParsedLevel): { spots: Spawn[]; edges: Map<number, number[]> } {
   const grid = level.grid;
   const spots = standableSpots(grid);
@@ -144,7 +156,7 @@ export function graph(level: ParsedLevel): { spots: Spawn[]; edges: Map<number, 
       for (let rr = row - (bagnato ? APEX_ROWS_ACQUA : APEX_ROWS); rr < t.row && !caught; rr++) {
         if (rr >= 0 && supported(grid, t.col, rr) && freeBox(grid, t.col, rr)) caught = true;
       }
-      if (!caught && !blockedCorridor(grid, col, row, t.col, t.row)) add(t);
+      if (!caught && !blockedCorridor(grid, col, row, t.col, t.row) && !rocciaSopra(grid, col, row, t.col, t.row)) add(t);
     }
     edges.set(key(col, row), out);
   }

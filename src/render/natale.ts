@@ -29,9 +29,9 @@ export function tasselliInnevati(grid: readonly string[]): { col: number; row: n
     if (r === 0) return;
     for (let c = 2; c < riga.length - 2; c++) {
       const t = riga.charAt(c);
-      if (t !== '#' && t !== 'B') continue;
+      if (t !== '#' && t !== 'B' && t !== 'R') continue;
       const sopra = grid[r - 1]?.charAt(c);
-      if (sopra === '#' || sopra === 'B') continue;
+      if (sopra === '#' || sopra === 'B' || sopra === 'R') continue;
       out.push({ col: c, row: r });
     }
   });

@@ -47,6 +47,7 @@ export const ENEMY_ART: Readonly<Record<EnemyKind, readonly [string, string]>> =
   cubo: ['[]', 'LL'],
   guizzo: ['><', '~~'],
   pipistrello: ['^^', 'WW'],
+  pelosetto: ['%%', 'mm'],
 };
 
 export const PLAYER_ART: readonly [string, string] = ['oo', '/\\'];
@@ -171,6 +172,10 @@ export class MatrixRenderer {
           } else if (t === 'B') {
             g.fillStyle = GREEN.mid;
             g.fillText(TILE_GLYPH.block, cx, cy);
+          } else if (t === 'R') {
+            // roccia friabile (SR-FRIABILE): un segno diverso dal blocco
+            g.fillStyle = GREEN.bright;
+            g.fillText('%', cx, cy);
           } else if (t === ':') {
             g.fillStyle = GREEN.dim;
             g.fillText(TILE_GLYPH.decor, cx, cy);

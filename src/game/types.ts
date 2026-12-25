@@ -147,12 +147,23 @@ export const LAMPO_PREMIO_2 = 1000;
 export const TORTE = 8;
 export const TORTA_VALUE = 2000;
 /** Ghiaccio (SR-GHIACCIO): accelerazione e attrito a terra, in subpixel per tick per tick. */
+/** Roccia friabile (SR-FRIABILE): colpi di bolla per romperla. */
+export const FRIABILE_COLPI = 3;
+/** Pelosetto (SR-PELOSETTO): colpi per imbollarlo, spinta all'indietro dei primi, salita della sua bolla. */
+export const PELOSETTO_COLPI = 3;
+export const PELOSETTO_ARRETRA = 28;
+export const BOLLA_LEGGERA_V = 40;
+/** Vento a raffiche (SR-VENTO): prima raffica dopo VENTO_PRIMA tick, poi raffiche di VENTO_RAFFICA ogni VENTO_CICLO; spinta in subpixel per tick. */
+export const VENTO_PRIMA = 480;
+export const VENTO_RAFFICA = 110;
+export const VENTO_CICLO = 300;
+export const VENTO_V = 44;
 export const GHIACCIO_ACC = 2;
 export const GHIACCIO_ATTRITO = 1;
 /** Velocità della spinta della bolla del compagno (SR-SPINTA), in subpixel per tick. */
 export const SPINTA_V = 40;
 
-export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper', 'cubo', 'guizzo', 'pipistrello'] as const;
+export const ENEMY_KINDS = ['walker', 'flier', 'hopper', 'spitter', 'bouncer', 'ghost', 'popper', 'cubo', 'guizzo', 'pipistrello', 'pelosetto'] as const;
 export type EnemyKind = (typeof ENEMY_KINDS)[number];
 
 export const ITEM_KINDS = ['mela', 'stella', 'diamante', 'pannocchia', 'torta'] as const;
@@ -173,7 +184,7 @@ export interface Powers {
 export const SFX_NAMES = [
   'jump', 'shoot', 'trap', 'pop', 'pickup', 'death',
   'clear', 'hurry', 'escape', 'start', 'bounce', 'powerup', 'spit', 'menu', 'shield', 'empty', 'stun',
-  'water', 'splash', 'split', 'door', 'pianto', 'serie',
+  'water', 'splash', 'split', 'door', 'pianto', 'serie', 'crepa', 'frana', 'vento',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 
@@ -253,6 +264,8 @@ export interface Enemy extends Body {
   quota?: number;
   /** Fase d'ingresso che finisce appena il mostro si posa (dal terzo schema, SR-SETTLE). */
   sveglia?: boolean;
+  /** Pelosetto: bolle già prese senza essere imbollato (SR-PELOSETTO). */
+  colpi?: number;
 }
 
 export interface Trapped {
@@ -270,6 +283,8 @@ export interface Bubble {
   trapped: Trapped | null;
   /** Tick residui di schiacciamento visivo dopo un rimbalzo. */
   squash: number;
+  /** Bolla leggera del Pelosetto: sale molto più veloce (SR-PELOSETTO). */
+  leggera?: boolean;
   /** Chi l'ha soffiata, in cooperativa (SR-SPINTA): 1 o 2. */
   di?: 1 | 2;
 }
@@ -354,9 +369,15 @@ export interface ParsedLevel {
   dallAlto: boolean;
   /** Riga del pelo dell'acqua vera (SR-ACQUA): da lì al pavimento c'è acqua. null = niente acqua. */
   acqua: number | null;
-  /** ROWS stringhe di COLS caratteri: '#' pieno, '.' vuoto. */
+  /** Vento a raffiche che spinge in alto tutte le bolle (SR-VENTO). */
+  vento: boolean;
+  /** Ordine dentro la parte della discesa, se lo schema lo fissa (SR-ATTI). */
+  posto: number | null;
+  /** ROWS stringhe di COLS caratteri: '#' ripiano, 'B' blocco, 'R' roccia friabile, '.' vuoto. */
   grid: string[];
   player: Spawn;
+  /** Dove nasce la seconda rana, se lo schema lo dice ('Q', SR-P2): altrimenti come oggi (SR-2P). */
+  player2: Spawn | null;
   enemies: { kind: EnemyKind; col: number; row: number }[];
 }
 
@@ -452,6 +473,8 @@ export interface GameState {
   bastone: boolean;
   /** Periodo natalizio (SR-NATALE), deciso all'avvio: rende scivoloso lo schema 2 (SR-GHIACCIO). */
   natale: boolean;
+  /** Colpi presi da ogni tassello di roccia friabile (indice riga·COLS+colonna), SR-FRIABILE. */
+  crepe: Record<number, number>;
   hurry: boolean;
   score: number;
   hiScore: number;
