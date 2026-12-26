@@ -75,7 +75,7 @@ prima di chiudere.
 - **PREDEFINITI QUI** (per giocatore) e **TUTTO PREDEFINITO**, con conferma.
 
 Tutto resta salvato nel browser. I nomi dei tasti seguono la tastiera vera dove il browser li fornisce (sulla
-tastiera italiana il tasto della bolla del 2UP si chiama "-"). Sotto lo schermo, e nella pausa, c'è sempre
+tastiera italiana il tasto della bolla del 2UP si chiama "-"). Nella pausa c'è sempre
 l'elenco dei tasti in uso. Se la finestra perde il fuoco, nessun tasto resta premuto e la partita si ferma.
 
 - Le piattaforme si attraversano dal basso; cadendo dal varco del pavimento si rientra dall'alto.
@@ -90,7 +90,7 @@ mentre la rana scende nella sua bolla fino alla partenza nuova. È la discesa ve
 
 ### Due giocatori
 
-Su PC, nel titolo SCUDO porta alla riga dei giocatori e ← → sceglie **2 GIOCATORI**. Due rane insieme in
+Su PC, nel menu del titolo si sceglie **2 GIOCATORI**. Due rane insieme in
 campo, la seconda azzurra, sulla stessa tastiera:
 
 | | 1UP (parte sinistra) | 2UP (parte destra) |
@@ -144,7 +144,7 @@ mostro. Due scritte a schermo dicono quale delle due regole è scattata.
 ### Natale
 
 Dall'8 dicembre al 6 gennaio il gioco si veste a festa da solo: neve che cade e sui ripiani, una ghirlanda
-di lucine, il cappello da Babbo Natale alla rana e gli auguri nel titolo. Sott'acqua niente neve.
+di lucine e il cappello da Babbo Natale alla rana, anche in quella della demo del titolo. Sott'acqua niente neve.
 A Natale lo **schema 2 è ghiacciato**: si scivola. `?natale=1` lo accende in qualunque giorno, `?natale=0`
 lo spegne.
 
@@ -290,7 +290,12 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
   (lettera dell'alfabeto, specchio, gradinata, arcipelago). I nemici nuovi si sbloccano man mano, e dallo
   schema 13 partono già arrabbiati. Ogni schema viene scartato se contiene un punto non raggiungibile.
 
-Nel titolo, ← → scelgono la modalità e BOLLA avvia; su PC SCUDO passa alla riga dei giocatori.
+### Schermata d'inizio
+
+Come nei cabinati: il logo e PREMI UN TASTO (sul telefono TOCCA UN PULSANTE), e dietro una demo che si
+gioca da sola su uno schema a caso, mai buio. Un tasto apre il menu: 1 GIOCATORE, 2 GIOCATORI (dove c'è
+una tastiera per due) e OPZIONI, dove si sceglie fra CAMPAGNA e CASUALE. SU e GIU' scelgono, BOLLA
+conferma. Dopo 30 secondi senza tasti si torna alla demo.
 
 ### Power-up
 

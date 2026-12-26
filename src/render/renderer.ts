@@ -4,8 +4,8 @@ import {
   type Bubble, type EnemyKind, type Facing, type GameState, type ParsedLevel,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
-import { ghiaccio, isOut, raffica, players, selectCount, selectLabel, selectTitle } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti } from './texts';
+import { ghiaccio, isOut, raffica, players, selectCount, selectLabel, selectTitle, vociMenu } from '../game/sim';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti, invitoTitolo, etichettaVoce, aiutoMenu } from './texts';
 import { fiocchi, LUCINE, lucinaAccesa, tasselliInnevati } from './natale';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
@@ -113,7 +113,10 @@ export const ACQUA_VERA = { velo: 'rgba(40,130,215,0.42)', pelo: '#d8f6ff', rifl
 /** Tenda d'alghe (SR-TENDA). */
 const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
 /** Opacità del velo dietro il titolo (SR-TITOLO). */
-export const TITLE_VEIL = 0.62;
+/** Velo sopra la demo nell'attesa: la demo si vede bene, il logo resta leggibile (SR-TITOLO). */
+export const TITLE_VEIL = 0.35;
+/** Velo più scuro col menu aperto, perché le voci si leggano. */
+export const TITLE_VEIL_MENU = 0.6;
 /** Ombra del rifugio dietro la tenda (SR-TENDA). */
 export const GROTTA = 'rgba(4,10,24,0.45)';
 
@@ -697,7 +700,9 @@ export class Renderer {
   private tema = 0;
 
   draw(s: GameState, paused: boolean): void {
-    this.tema = s.level.theme;
+    // sul titolo il campo mostra la demo che si gioca da sola (SR-DEMO); HUD e scritte restano del titolo
+    const w = s.mode === 'title' && s.demo ? s.demo.s : s;
+    this.tema = w.level.theme;
     const g = this.ctx;
     if (!g) return;
     g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -707,72 +712,72 @@ export class Renderer {
       this.scroll(s, s.scroll);
       return;
     }
-    g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
-    this.grass(s);
-    this.wet(s);
-    this.sea(s);
-    this.doors(s);
+    g.drawImage(this.levelLayer(w), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
+    this.grass(w);
+    this.wet(w);
+    this.sea(w);
+    this.doors(w);
 
     g.save();
     g.beginPath();
     g.rect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
     g.clip();
 
-    if (this.natale) this.neveCheCade(s);
-    if (s.mode !== 'title') this.raffiche(s);
-    if (s.mode === 'title') {
-      this.titleBubbles(s.tick);
+    if (this.natale) this.neveCheCade(w);
+    if (w.mode !== 'title') this.raffiche(w);
+    if (w.mode === 'title') {
+      this.titleBubbles(w.tick);
     } else {
-      for (const it of s.items) {
+      for (const it of w.items) {
         if (it.age <= 0) continue; // torta non ancora spuntata (SR-BASTONE)
-        if (it.age > T.ITEM_LIFE - 90 && (s.tick >> 2) & 1) continue;
+        if (it.age > T.ITEM_LIFE - 90 && (w.tick >> 2) & 1) continue;
         this.drawSprite(it.kind, BODY[it.kind], px(it.x), px(it.y) + HUD_H, 0);
       }
-      for (const pu of s.powerups) {
-        if (pu.age > T.POWER_LIFE - 120 && (s.tick >> 2) & 1) continue;
+      for (const pu of w.powerups) {
+        if (pu.age > T.POWER_LIFE - 120 && (w.tick >> 2) & 1) continue;
         const look = POWER_LOOK[pu.kind];
-        const bob = pu.grounded ? Math.round(Math.sin((s.tick + pu.id * 13) / 8)) : 0;
-        g.fillStyle = `rgba(255,255,255,${0.12 + 0.08 * Math.sin(s.tick / 5)})`;
+        const bob = pu.grounded ? Math.round(Math.sin((w.tick + pu.id * 13) / 8)) : 0;
+        g.fillStyle = `rgba(255,255,255,${0.12 + 0.08 * Math.sin(w.tick / 5)})`;
         g.beginPath();
         g.arc(px(pu.x) + 8, px(pu.y) + HUD_H + 8 + bob, 9, 0, Math.PI * 2);
         g.fill();
         this.drawSprite(look.sprite, look.body, px(pu.x), px(pu.y) + HUD_H + bob, 0);
       }
-      const frozen = s.freeze > 0;
-      for (const e of s.enemies) {
+      const frozen = w.freeze > 0;
+      for (const e of w.enemies) {
         const moving = !frozen && (e.kind === 'flier' || !e.grounded || e.vx !== 0);
-        const sp = spriteOf(e.kind, s.level.theme)[moving ? (s.tick >> 3) & 1 : 0] ?? 'walker';
-        const thaw = frozen && s.freeze < 90 && (s.tick >> 3) & 1;
+        const sp = spriteOf(e.kind, w.level.theme)[moving ? (w.tick >> 3) & 1 : 0] ?? 'walker';
+        const thaw = frozen && w.freeze < 90 && (w.tick >> 3) & 1;
         const dazed = e.stun > 0 || e.knock > 0;
         const body = (frozen && !thaw) || dazed ? FROZEN_BODY : e.angry ? ANGRY_BODY : BODY[sp];
-        if (e.phased) g.globalAlpha = 0.22 + 0.1 * ((s.tick >> 2) & 1);
+        if (e.phased) g.globalAlpha = 0.22 + 0.1 * ((w.tick >> 2) & 1);
         this.drawSprite(sp, body, px(e.x), px(e.y) + HUD_H, e.facing);
         g.globalAlpha = 1;
       }
-      for (const sd of s.seeds) {
-        const acqua = THEMES[s.level.theme % THEMES.length]?.acquatico === true;
+      for (const sd of w.seeds) {
+        const acqua = THEMES[w.level.theme % THEMES.length]?.acquatico === true;
         this.drawSprite(acqua ? 'goccia' : 'seme', acqua ? BODY.goccia : BODY.seme, px(sd.x), px(sd.y) + HUD_H + Math.round(Math.sin(sd.age / 3)), 0);
       }
-      this.water(s);
-      for (const b of s.bubbles) this.bubble(b, s.tick);
-      for (const p of players(s)) {
+      this.water(w);
+      for (const b of w.bubbles) this.bubble(b, w.tick);
+      for (const p of players(w)) {
         if (isOut(p)) continue;
-        this.player(p, bodyOf(s, p));
+        this.player(p, bodyOf(w, p));
         this.shieldAura(p);
       }
-      this.acquaVera(s.level, s.tick, HUD_H);
-      if (s.storm) {
-        const wob = Math.round(Math.sin(s.tick / 6));
-        this.drawSprite('storm', frozen ? FROZEN_BODY : BODY.storm, px(s.storm.x) + (frozen ? 0 : wob), px(s.storm.y) + HUD_H, 0);
+      this.acquaVera(w.level, w.tick, HUD_H);
+      if (w.storm) {
+        const wob = Math.round(Math.sin(w.tick / 6));
+        this.drawSprite('storm', frozen ? FROZEN_BODY : BODY.storm, px(w.storm.x) + (frozen ? 0 : wob), px(w.storm.y) + HUD_H, 0);
       }
       this.zone = 'popup';
-      for (const pu of s.popups) {
+      for (const pu of w.popups) {
         this.text(pu.text, Math.max(measure(pu.text, 1) / 2 + 1, Math.min(VIEW_W - measure(pu.text, 1) / 2 - 1, px(pu.x) + 8)), px(pu.y) + HUD_H, 1, pu.text.endsWith('!') ? '#ff5a7a' : '#ffffff');
       }
       this.zone = 'testo';
     }
     g.restore();
-    drawNight(g, this.nightMask(), s);
+    drawNight(g, this.nightMask(), w);
     this.hud(s);
     if (this.natale) this.ghirlanda(s.tick);
     this.rientro(s);
@@ -1033,16 +1038,17 @@ export class Renderer {
   }
 
   /** Voce del menu: scelta = riquadro; nella riga col cursore il riquadro è acceso. */
-  private menuItem(label: string, on: boolean, attiva: boolean, x: number, y: number): void {
+  private menuItem(label: string, on: boolean, attiva: boolean, x: number, y: number, larga = 72): void {
     const g = this.ctx;
     if (!g) return;
+    const m = larga / 2;
     if (on) {
       g.fillStyle = attiva ? 'rgba(143,232,255,0.18)' : 'rgba(143,232,255,0.06)';
-      g.fillRect(x - 36, y - 7, 72, 14);
+      g.fillRect(x - m, y - 7, larga, 14);
       g.strokeStyle = attiva ? '#8fe8ff' : '#3a4a7a';
       g.lineWidth = 1;
-      g.strokeRect(x - 35.5, y - 6.5, 71, 13);
-      this.textLog?.push({ text: '', x: x - 36, y: y - 7, w: 72, h: 14, scale: 1, zone: 'testo' });
+      g.strokeRect(x - m + 0.5, y - 6.5, larga - 1, 13);
+      this.textLog?.push({ text: '', x: x - m, y: y - 7, w: larga, h: 14, scale: 1, zone: 'testo' });
     }
     this.text(label, x, y, 1, on ? (attiva ? '#ffffff' : '#a8b4e0') : '#9496c4');
   }
@@ -1126,35 +1132,22 @@ export class Renderer {
   private overlayTesti(s: GameState, paused: boolean): void {
     const blink = (s.tick >> 5) & 1;
     switch (s.mode) {
-      case 'title':
-        // velo più scuro dietro le scritte del titolo (SR-TITOLO): lo schema resta visibile ma non disturba
-        this.veil(TITLE_VEIL);
-        this.text('SAPONELLA', 128, 62, 4, '#8fe8ff');
-        this.text('UNA RANA, MILLE BOLLE', 128, 90, 1, '#ffd23f');
-        this.drawSprite('frog', BODY.frog, 120, 108, (s.tick >> 6) & 1 ? 1 : -1);
-        if (this.natale) {
-          this.cappello(120, 108, (s.tick >> 6) & 1 ? 1 : -1);
-          // gli auguri ai due lati della rana, a colori alterni
-          const rosso = (s.tick >> 4) & 1;
-          this.text('BUONE', 84, 117, 1, rosso ? '#ff4a5a' : '#5ad85a');
-          this.text('FESTE!', 172, 117, 1, rosso ? '#5ad85a' : '#ff4a5a');
+      case 'title': {
+        // schermata pulita come nei cabinati (SR-TITOLO): logo e invito sopra la demo; il menu dopo un tasto
+        const menu = s.titolo !== 'attesa';
+        this.veil(menu ? TITLE_VEIL_MENU : TITLE_VEIL);
+        this.text('SAPONELLA', 128, menu ? 58 : 82, 4, '#8fe8ff');
+        if (!menu) {
+          if (blink) this.text(invitoTitolo(s), 128, 152, 1, '#ffd23f');
+          break;
         }
-        this.text('INTRAPPOLA I NEMICI NELLE BOLLE', 128, 134, 1, '#ffffff');
-        this.text('TIENI SALTO PER RIMBALZARCI SOPRA', 128, 145, 1, '#ffffff');
-        {
-          const due = s.allow2P;
-          const r0 = s.menuRow === 0 || !due;
-          this.menuItem('CAMPAGNA', s.menu === 'classic', r0, 78, 161);
-          this.menuItem('CASUALE', s.menu === 'random', r0, 178, 161);
-          if (due) {
-            this.menuItem('1 GIOCATORE', s.menuPlayers === 1, !r0, 78, 177);
-            this.menuItem('2 GIOCATORI', s.menuPlayers === 2, !r0, 178, 177);
-          }
-          this.text(menuSubtitle(s), 128, due ? 192 : 180, 1, '#8fe8ff');
-          if (blink) this.text(due ? '< > SCEGLI  SCUDO RIGA  BOLLA VIA' : '< > SCEGLI   BOLLA INIZIA', 128, due ? 203 : 196, 1, '#ff7ab6');
-          this.text(s.dev.enabled ? 'COMANDI SVILUPPATORE ATTIVI' : 'F1 O PULSANTE DEV: SVILUPPATORE', 128, due ? 214 : 210, 1, '#8ad63a');
-        }
+        const voci = vociMenu(s);
+        const y0 = 118 - (voci.length - 2) * 8;
+        voci.forEach((v, i) => this.menuItem(etichettaVoce(s, v), i === s.menuVoce, true, 128, y0 + i * 18, 104));
+        if (s.titolo === 'opzioni') this.text(menuSubtitle(s), 128, y0 + voci.length * 18 + 4, 1, '#8fe8ff');
+        this.text(aiutoMenu(s), 128, 206, 1, '#6f7cb0');
         break;
+      }
       case 'intro':
         this.veil(0.45);
         this.text(introTitle(s), 128, 96, 3, '#ffd23f');

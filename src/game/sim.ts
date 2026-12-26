@@ -15,8 +15,9 @@ import {
   BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, VENTO_V,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
-  type Variant, VARIANTS,
+  type Variant, VARIANTS, type Demo, type VoceMenu, DEMO_DURATA, DEMO_FINE, MENU_ATTESA,
 } from './types';
+import { pilota, schemiDemo } from './demo';
 import { FAMILIES, generate, generateLevel, type Family } from './generator';
 import { LEVELS, blockAt, friabileAt, parseLevel, parseRooms, solidAt, standableSpots, type LevelDef, gridMostri } from './levels';
 import { PALESTRE } from './palestra';
@@ -122,7 +123,7 @@ export function createGame(seed: number): GameState {
   return {
     mode: 'title', variant: 'classic', menu: 'classic', randSeed: 0, modeTimer: 0, levelIndex: 0, loop: 0, level,
     levelTick: 0, hurry: false, score: 0, hiScore: 0, bastone: false, natale: false, crepe: {},
-    player: newPlayer(level), player2: null, score2: 0, menuPlayers: 1, menuRow: 0, allow2P: false,
+    player: newPlayer(level), player2: null, score2: 0, titolo: 'attesa', menuVoce: 0, demo: null, demoConta: 0, allow2P: false,
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
     room: 0, rooms: [], transit: null, scroll: null,
     freeze: 0, popups: [], storm: null,
@@ -218,6 +219,8 @@ function makeEnemy(s: GameState, kind: EnemyKind, x: number, y: number, angry: b
 }
 
 export function startGame(s: GameState, variant: Variant = 'classic', giocatori: 1 | 2 = 1): void {
+  s.demo = null;
+  s.titolo = 'attesa';
   s.score = 0;
   s.score2 = 0;
   s.loop = 0;
@@ -1815,6 +1818,110 @@ function rientro(s: GameState, ins: readonly Turno[]): void {
 }
 
 /** Avanza la simulazione di un tick. `input2` comanda il secondo giocatore, se c'è. */
+// ---------------------------------------------------------------- titolo e demo (SR-TITOLO, SR-DEMO)
+
+/** Torna alla schermata d'inizio, sulla schermata d'attesa con la demo dietro. */
+function tornaAlTitolo(s: GameState): void {
+  s.mode = 'title';
+  s.titolo = 'attesa';
+  s.menuVoce = 0;
+  s.modeTimer = 0;
+}
+
+/** Voci del menu del titolo: due giocatori solo dove c'è una tastiera per due. */
+export function vociMenu(s: GameState): VoceMenu[] {
+  if (s.titolo === 'opzioni') return ['gioco', 'indietro'];
+  return s.allow2P ? ['uno', 'due', 'opzioni'] : ['uno', 'opzioni'];
+}
+
+/**
+ * Schermata d'inizio (SR-TITOLO). In attesa qualunque tasto apre il menu. Nel menu SU (salto) e GIU'
+ * (scudo) spostano il cursore, come anche sinistra e destra; BOLLA conferma. Nelle opzioni sinistra e
+ * destra cambiano il gioco. Senza tasti per MENU_ATTESA si torna all'attesa. La demo va sempre avanti.
+ */
+function titolo(s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean, pressedShield: boolean): void {
+  passoDemo(s);
+  const pl = input.left && !s.prevInput.left;
+  const pr = input.right && !s.prevInput.right;
+  const qualcosa = pressedJump || pressedFire || pressedShield || pl || pr;
+  if (s.titolo === 'attesa') {
+    if (qualcosa) {
+      s.titolo = 'menu';
+      s.menuVoce = 0;
+      s.modeTimer = 0;
+      emit(s, 'menu');
+    }
+    return;
+  }
+  s.modeTimer = qualcosa ? 0 : s.modeTimer + 1;
+  if (s.modeTimer >= MENU_ATTESA) {
+    tornaAlTitolo(s);
+    return;
+  }
+  const voci = vociMenu(s);
+  const voce = voci[s.menuVoce] ?? voci[0]!;
+  const nelleOpzioni = s.titolo === 'opzioni';
+  if (nelleOpzioni && voce === 'gioco' && (pl || pr || pressedFire)) {
+    const d = pr || pressedFire ? 1 : VARIANTS.length - 1;
+    s.menu = VARIANTS[(VARIANTS.indexOf(s.menu) + d) % VARIANTS.length] ?? 'classic';
+    emit(s, 'menu');
+    return;
+  }
+  const su = pressedJump || (pl && !nelleOpzioni);
+  const giu = pressedShield || (pr && !nelleOpzioni);
+  if (su || giu) {
+    s.menuVoce = (s.menuVoce + (giu ? 1 : voci.length - 1)) % voci.length;
+    emit(s, 'menu');
+    return;
+  }
+  if (!pressedFire) return;
+  if (voce === 'uno' || voce === 'due') {
+    startGame(s, s.menu, voce === 'due' ? 2 : 1);
+  } else if (voce === 'opzioni') {
+    s.titolo = 'opzioni';
+    s.menuVoce = 0;
+    emit(s, 'menu');
+  } else if (voce === 'indietro') {
+    s.titolo = 'menu';
+    s.menuVoce = vociMenu(s).indexOf('opzioni');
+    emit(s, 'menu');
+  }
+}
+
+/** Una demo nuova su uno schema a caso della campagna, tranne quelli bui (SR-DEMO). */
+export function nuovaDemo(seme: number, natale: boolean): Demo {
+  const scelti = schemiDemo(CAMPAGNA);
+  const d = createGame(seme);
+  d.natale = natale;
+  startGame(d, 'classic');
+  const idx = scelti[randInt(d, scelti.length)] ?? 0;
+  if (idx > 0) loadLevel(d, idx);
+  d.mode = 'play';
+  // tante vite: la demo deve durare, non finire alla terza caduta
+  d.player.lives = MAX_LIVES;
+  d.events = [];
+  return { s: d, verso: 1, fermo: 0, ultimaX: d.player.x, svolta: 0, fine: 0 };
+}
+
+/**
+ * Un passo della demo del titolo (SR-DEMO). Senza suoni (i suoi eventi non arrivano alla pagina) e
+ * senza toccare punti e record della partita vera. Finito lo schema, perse le vite o passato
+ * DEMO_DURATA, dopo un attimo riparte su un altro schema a caso.
+ */
+export function passoDemo(s: GameState): void {
+  const d = s.demo;
+  if (!d || d.fine >= DEMO_FINE) {
+    s.demoConta += 1;
+    s.demo = nuovaDemo((Math.imul(s.rng ^ 0x5bd1e995, 31) + Math.imul(s.demoConta, 0x9e3779b1)) | 0, s.natale);
+    return;
+  }
+  const finita = d.s.mode !== 'play' || d.s.levelTick >= DEMO_DURATA;
+  if (finita) d.fine += 1;
+  // finito lo schema si lascia vedere lo scoppio delle ultime bolle, poi si cambia
+  // i suoi eventi restano nel suo stato: la pagina suona solo quelli della partita vera
+  if (d.s.mode === 'play' || d.s.mode === 'clear') step(d.s, pilota(d));
+}
+
 export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void {
   s.events.length = 0;
   if (s.dev.enabled && s.dev.select) {
@@ -1858,26 +1965,9 @@ export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void
     });
   }
   switch (s.mode) {
-    case 'title': {
-      const pl = input.left && !s.prevInput.left;
-      const pr = input.right && !s.prevInput.right;
-      // SCUDO scende alla riga dei giocatori e torna su; la riga c'è solo con una tastiera per due
-      if (pressedShield && s.allow2P) {
-        s.menuRow = s.menuRow === 0 ? 1 : 0;
-        emit(s, 'menu');
-      }
-      if (pl || pr) {
-        if (s.menuRow === 1 && s.allow2P) {
-          s.menuPlayers = s.menuPlayers === 1 ? 2 : 1;
-        } else {
-          const d = pr ? 1 : VARIANTS.length - 1;
-          s.menu = VARIANTS[(VARIANTS.indexOf(s.menu) + d) % VARIANTS.length] ?? 'classic';
-        }
-        emit(s, 'menu');
-      }
-      if (pressedAny) startGame(s, s.menu, s.allow2P ? s.menuPlayers : 1);
+    case 'title':
+      titolo(s, input, pressedJump, pressedFire, pressedShield);
       break;
-    }
     case 'intro':
       s.modeTimer -= 1;
       if (s.modeTimer <= 0) s.mode = 'play';
@@ -1907,7 +1997,7 @@ export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void
       break;
     case 'gameover':
       s.modeTimer -= 1;
-      if (s.modeTimer <= 0 || (s.modeTimer < T.GAMEOVER - 60 && pressedAny)) s.mode = 'title';
+      if (s.modeTimer <= 0 || (s.modeTimer < T.GAMEOVER - 60 && pressedAny)) tornaAlTitolo(s);
       break;
     case 'victory':
       s.modeTimer += 1;

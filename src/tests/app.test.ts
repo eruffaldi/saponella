@@ -20,15 +20,16 @@ import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
-  NO_INPUT, POWER_SPEC, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, raffica, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
+  NO_INPUT, POWER_SPEC, vociMenu, nuovaDemo, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, raffica, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
   CENTER_X, COLS, ENT, FIELD_H, MAX_FALL, TOP_Y, GRAVITY, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE,
   LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, WALK,
   FRIABILE_COLPI, PELOSETTO_COLPI, BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
-  type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind,
+  type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, DEMO_DURATA, DEMO_FINE, MENU_ATTESA,
 } from '../game/types';
+import { pilota, schemiDemo } from '../game/demo';
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
 import {
   ACTIONS, DEV_KEYS, RESERVED, SLOTS, assegna, confermaUscita, defaultKeys, helpLine, keyName, problems, specTable, unbind,
@@ -44,7 +45,7 @@ import {
 import { KeysDialog } from '../keysui';
 import { TouchLayoutUI, touchTransform } from '../touchui';
 import { InputController } from '../input';
-import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL } from '../render/renderer';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL, TITLE_VEIL_MENU } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
 import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
 import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
@@ -567,9 +568,12 @@ describe('Nemici e regole di gioco', () => {
     expect(s.enemies.every((e) => e.angry)).toBe(true);
   });
 
-  it('SSR-GAME-05: dal titolo, BOLLA o SALTO avviano la partita', () => {
+  it('SSR-GAME-05: dal titolo un tasto apre il menu e BOLLA su 1 GIOCATORE avvia la partita', () => {
     const s = createGame(3);
     step(s, inp({ jump: true }));
+    expect([s.mode, s.titolo]).toEqual(['title', 'menu']);
+    step(s, NO_INPUT);
+    step(s, inp({ fire: true }));
     expect(s.mode).toBe('intro');
     expect(s.player.lives).toBe(3);
     expect(s.events).toContain('start');
@@ -980,18 +984,24 @@ describe('Schemi casuali', () => {
     expect([...seen].sort()).toEqual([...FAMILIES].sort());
   });
 
-  it('SSR-GAME-06: nel titolo < > cambia modalità; CASUALE genera schemi senza fine', () => {
+  it('SSR-GAME-06: nelle opzioni del titolo < > cambia gioco; CASUALE genera schemi senza fine', () => {
     const s = createGame(11);
-    // il menu scorre le due modalità in tondo, nei due sensi
-    step(s, inp({ right: true }));
+    const premi = (i: Partial<Input>): void => { step(s, inp(i)); step(s, NO_INPUT); };
+    premi({ fire: true }); // dall'attesa al menu
+    premi({ shield: true }); // giù: OPZIONI
+    premi({ fire: true });
+    expect(s.titolo).toBe('opzioni');
+    // il gioco scorre le due modalità in tondo, nei due sensi
+    premi({ right: true });
     expect(s.menu).toBe('random');
-    step(s, NO_INPUT);
-    step(s, inp({ left: true }));
+    premi({ left: true });
     expect(s.menu).toBe('classic');
-    step(s, NO_INPUT);
-    step(s, inp({ left: true }));
+    premi({ left: true });
     expect(s.menu).toBe('random');
-    step(s, NO_INPUT);
+    premi({ shield: true }); // INDIETRO
+    premi({ fire: true });
+    expect([s.titolo, vociMenu(s)[s.menuVoce]]).toEqual(['menu', 'opzioni']);
+    premi({ jump: true }); // su: 1 GIOCATORE
     step(s, inp({ fire: true }));
     expect(s.variant).toBe('random');
     expect(s.mode).toBe('intro');
@@ -3117,11 +3127,12 @@ describe('Determinismo e architettura', () => {
 function galleria(): { nome: string; s: GameState; paused: boolean }[] {
   const out: { nome: string; s: GameState; paused: boolean }[] = [];
   const add = (nome: string, s: GameState, paused = false): void => void out.push({ nome, s, paused });
-  for (const menu of ['classic', 'random'] as const) {
+  for (const [titolo, menu] of [['attesa', 'classic'], ['menu', 'classic'], ['opzioni', 'classic'], ['opzioni', 'random']] as const) {
     const s = createGame(3);
+    s.titolo = titolo;
     s.menu = menu;
     s.tick = 32; // la scritta lampeggiante è accesa
-    add(`titolo ${menu}`, s);
+    add(`titolo ${titolo} ${menu}`, s);
   }
   const titoloDev = createGame(3);
   devEnable(titoloDev, true);
@@ -3163,13 +3174,13 @@ function galleria(): { nome: string; s: GameState; paused: boolean }[] {
     add(mode, s);
   }
   // cooperativa: titolo con la riga dei giocatori, HUD pieno dei due, invito a rientrare, fine partita
-  for (const row of [0, 1] as const) {
+  for (const titolo of ['attesa', 'menu'] as const) {
     const t = createGame(3);
     t.allow2P = true;
-    t.menuRow = row;
-    t.menuPlayers = 2;
+    t.titolo = titolo;
+    t.menuVoce = 1;
     t.tick = 32;
-    add(`titolo 2P riga ${row}`, t);
+    add(`titolo 2P ${titolo}`, t);
   }
   const due = coop(livello('Tre stanze'));
   devEnable(due, true);
@@ -3729,17 +3740,16 @@ describe('Comandi', () => {
 describe('Due giocatori', () => {
   it('SSR-2P-01: si sceglie dal titolo, solo dove c\'è una tastiera per due; ognuno ha vite e punti suoi', () => {
     const s = createGame(5);
-    step(s, inp({ shield: true }));
-    step(s, inp({ right: true }));
-    expect(s.menuRow).toBe(0); // senza tastiera per due la riga non c'è: → cambia la modalità
-    expect(s.menu).toBe('random');
+    step(s, inp({ fire: true }));
+    // senza tastiera per due la voce non c'è
+    expect(vociMenu(s)).toEqual(['uno', 'opzioni']);
     const t = createGame(5);
     t.allow2P = true;
-    step(t, inp({ shield: true }));
-    expect(t.menuRow).toBe(1);
+    step(t, inp({ fire: true }));
+    expect(vociMenu(t)).toEqual(['uno', 'due', 'opzioni']);
     step(t, inp());
-    step(t, inp({ right: true }));
-    expect(t.menuPlayers).toBe(2);
+    step(t, inp({ shield: true }));
+    expect(vociMenu(t)[t.menuVoce]).toBe('due');
     expect(t.menu).toBe('classic');
     step(t, inp());
     step(t, inp({ fire: true }));
@@ -4662,11 +4672,13 @@ describe('Grafica e audio', () => {
       return r.log;
     };
     const titolo = disegna('title');
-    expect(TITLE_VEIL).toBeGreaterThanOrEqual(0.6);
+    // nell'attesa il velo è leggero, perché la demo si veda; col menu aperto più scuro (SR-TITOLO)
+    expect(TITLE_VEIL).toBeLessThan(TITLE_VEIL_MENU);
+    expect(TITLE_VEIL_MENU).toBeGreaterThanOrEqual(0.6);
     expect(titolo).toContain(`fillStyle=rgba(8,6,24,${TITLE_VEIL})`);
-    // e il sottotitolo è disegnato proprio col contorno
+    // e il logo è disegnato proprio col contorno
     const atteso = registratore();
-    drawPixelText(atteso.ctx, 'UNA RANA, MILLE BOLLE', 128, 90, 1, '#ffd23f', 'center', '#0b0820', true);
+    drawPixelText(atteso.ctx, 'SAPONELLA', 128, 82, 4, '#8fe8ff', 'center', '#0b0820', true);
     for (const l of atteso.log.filter((x) => x.startsWith('fillRect('))) expect(titolo).toContain(l);
     // in gioco le scritte restano con la sola ombra: il contorno non si porta dietro dal titolo
     const s = playing(livello('Omaggio'));
@@ -4841,9 +4853,13 @@ describe('Packaging single-file', () => {
     expect(canvas.width).toBe(768);
     expect(game!.state.tick).toBeGreaterThan(0);
     expect(game!.state.mode).toBe('title');
-    w.document.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyX', bubbles: true }));
-    w.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyX' }));
-    await new Promise((r) => setTimeout(r, 200));
+    // un tasto apre il menu, BOLLA su 1 GIOCATORE fa partire
+    for (let k = 0; k < 2; k++) {
+      w.dispatchEvent(new w.KeyboardEvent('keydown', { code: 'KeyX' }));
+      await new Promise((r) => setTimeout(r, 120));
+      w.dispatchEvent(new w.KeyboardEvent('keyup', { code: 'KeyX' }));
+      await new Promise((r) => setTimeout(r, 120));
+    }
     expect(game!.state.mode).not.toBe('title');
     // la modalità sviluppatore non si accende da sola né con i tasti di gioco
     expect(game!.state.dev.enabled).toBe(false);
@@ -5806,7 +5822,7 @@ describe('Tema di Natale (v1.30)', () => {
     expect([0, 1, 2].filter((i) => lucinaAccesa(i, 0))).toHaveLength(2);
   });
 
-  it('SSR-NATALE-04: col tema, titolo con gli auguri che non coprono nulla, cappello, ghirlanda e neve; senza tema niente', () => {
+  it('SSR-NATALE-04: col tema, titolo pulito con la ghirlanda e la rana della demo col cappello; in partita cappello e neve; senza tema niente', () => {
     const disegna = (s: GameState, natale: boolean): { testi: DrawnText[]; log: string[] } => {
       const { ctx, log } = registratore();
       const r = new Renderer(ctx, telaFinta());
@@ -5816,10 +5832,12 @@ describe('Tema di Natale (v1.30)', () => {
       return { testi: r.textLog, log };
     };
     const t = createGame(1);
+    t.natale = true;
+    step(t, NO_INPUT); // parte la demo
     const con = disegna(t, true);
     const testi = con.testi.map((x) => x.text);
-    expect(testi).toContain('BUONE');
-    expect(testi).toContain('FESTE!');
+    // dalla 1.35 il titolo ha solo il logo e l'invito: niente auguri scritti (SR-TITOLO)
+    expect(testi).not.toContain('BUONE');
     const fissi = con.testi.filter((x) => x.zone !== 'popup');
     for (let i = 0; i < fissi.length; i++) for (let j = i + 1; j < fissi.length; j++) {
       expect(siToccano(fissi[i]!, fissi[j]!), `'${fissi[i]!.text}' / '${fissi[j]!.text}'`).toBe(false);
@@ -5827,15 +5845,9 @@ describe('Tema di Natale (v1.30)', () => {
     expect(con.log).toContain('fillStyle=#e23040'); // cappello
     expect(con.log).toContain('fillStyle=#1f5a2a'); // il filo della ghirlanda
     expect(con.log.filter((l) => l === 'fillStyle=#2a2440').length).toBeGreaterThan(3); // lucine spente
-    // gli auguri ai due lati della rana del titolo (16 px a 120,108), simmetrici
-    const b = con.testi.find((x) => x.text === 'BUONE')!;
-    const f = con.testi.find((x) => x.text === 'FESTE!')!;
-    expect(Math.abs(b.x + b.w / 2 + f.x + f.w / 2 - VIEW_W)).toBeLessThanOrEqual(2);
-    expect(b.x + b.w).toBeLessThan(120);
-    expect(f.x).toBeGreaterThan(136);
     const senza = disegna(t, false);
-    expect(senza.testi.map((x) => x.text)).not.toContain('FESTE!');
     expect(senza.log).not.toContain('fillStyle=#e23040');
+    expect(senza.log).not.toContain('fillStyle=#1f5a2a');
     // in partita: cappello sulla rana e fiocchi; sott'acqua niente neve che cade
     const p = playing(livello('Scaffali'));
     const g = disegna(p, true);
@@ -6242,5 +6254,220 @@ describe('Cava a dungeon (v1.34)', () => {
     expect(disegna(g)).not.toContain('fillStyle=rgba(210,240,255,0.35)');
     g.levelTick = VENTO_PRIMA;
     expect(disegna(g)).toContain('fillStyle=rgba(210,240,255,0.35)');
+  });
+});
+
+describe('Schermata d\'inizio e demo (v1.35)', () => {
+  const testiTitolo = (s: GameState): string[] => {
+    const { ctx } = registratore();
+    const r = new Renderer(ctx, telaFinta());
+    r.textLog = [];
+    r.draw(s, false);
+    // solo le scritte del titolo: fuori l'HUD in alto e le scritte dei punti della demo
+    return r.textLog.filter((t) => t.zone !== 'popup' && t.text !== '' && t.y > HUD_H).map((t) => t.text);
+  };
+
+  it('SSR-TITOLO-02: nell\'attesa solo il logo e l\'invito lampeggiante; il menu ha le sue voci e una riga d\'aiuto', () => {
+    const s = createGame(4);
+    step(s, NO_INPUT);
+    s.tick = 32; // invito acceso
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'TOCCA UN PULSANTE']);
+    s.tick = 0; // invito spento: resta solo il logo
+    expect(testiTitolo(s)).toEqual(['SAPONELLA']);
+    s.allow2P = true;
+    s.tick = 32;
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'PREMI UN TASTO']);
+    s.titolo = 'menu';
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', '1 GIOCATORE', '2 GIOCATORI', 'OPZIONI', "SU GIU' SCEGLI   BOLLA CONFERMA"]);
+    s.allow2P = false;
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', '1 GIOCATORE', 'OPZIONI', '< > SCEGLI   BOLLA CONFERMA']);
+    s.titolo = 'opzioni';
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', '< CAMPAGNA >', 'INDIETRO', '40 schemi, dal più facile al più duro', '< > SCEGLI   BOLLA CONFERMA']);
+    s.menu = 'random';
+    expect(testiTitolo(s)).toContain('< CASUALE >');
+    // la riga dei comandi sotto lo schermo non si mostra più: i tasti sono nella pausa e in COMANDI
+    const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    expect(html).toMatch(/#help\{flex:none;[^}]*display:none/);
+  });
+
+  it('SSR-TITOLO-03: il cursore gira in tondo con SU, GIU\', sinistra e destra; da fermi si torna all\'attesa', () => {
+    const s = createGame(4);
+    s.allow2P = true;
+    const premi = (i: Partial<Input>): void => { step(s, inp(i)); step(s, NO_INPUT); };
+    premi({ right: true }); // anche un tasto di direzione apre il menu
+    expect([s.titolo, s.menuVoce]).toEqual(['menu', 0]);
+    premi({ jump: true }); // su dalla prima: l'ultima
+    expect(vociMenu(s)[s.menuVoce]).toBe('opzioni');
+    premi({ shield: true }); // giù dall'ultima: la prima
+    expect(s.menuVoce).toBe(0);
+    premi({ right: true });
+    expect(s.menuVoce).toBe(1);
+    premi({ left: true });
+    expect(s.menuVoce).toBe(0);
+    // nelle opzioni sinistra e destra cambiano il gioco, non la voce
+    premi({ jump: true });
+    premi({ fire: true });
+    expect(s.titolo).toBe('opzioni');
+    premi({ right: true });
+    expect([s.menuVoce, s.menu]).toEqual([0, 'random']);
+    premi({ fire: true }); // BOLLA sulla voce del gioco la cambia anche lei
+    expect(s.menu).toBe('classic');
+    // fermi per quasi MENU_ATTESA: resta; un tasto azzera l'attesa
+    run(s, MENU_ATTESA - 10);
+    expect(s.titolo).toBe('opzioni');
+    premi({ shield: true });
+    run(s, MENU_ATTESA - 10);
+    expect(s.titolo).toBe('opzioni');
+    run(s, 20);
+    expect([s.titolo, s.menuVoce]).toEqual(['attesa', 0]);
+    expect(s.mode).toBe('title');
+  });
+
+  it('SSR-DEMO-01: dietro il titolo si gioca da sola una demo su uno schema a caso della campagna, mai buio', () => {
+    const scelti = schemiDemo(CAMPAGNA);
+    expect(scelti.length).toBeGreaterThan(30);
+    for (let i = 0; i < CAMPAGNA.length; i++) expect(scelti.includes(i), CAMPAGNA[i]!.name).toBe(!CAMPAGNA[i]!.notte);
+    const s = createGame(7);
+    expect(s.demo).toBeNull();
+    step(s, NO_INPUT);
+    expect(s.demo).not.toBeNull();
+    const d = s.demo!;
+    expect(d.s.mode).toBe('play');
+    expect(d.s.level.notte).toBe(false);
+    expect(d.s.player.lives).toBe(MAX_LIVES);
+    // a ogni giro uno schema nuovo, scelto a caso: tanti schemi diversi, nessuno buio
+    const visti = new Set<string>();
+    for (let k = 0; k < 80; k++) {
+      s.demo!.fine = DEMO_FINE;
+      step(s, NO_INPUT);
+      expect(s.demo!.s.level.notte, s.demo!.s.level.name).toBe(false);
+      visti.add(s.demo!.s.level.name);
+    }
+    expect(visti.size).toBeGreaterThanOrEqual(15);
+    // la demo gira davvero: i suoi tick avanzano con quelli del titolo
+    const t0 = s.demo!.s.tick;
+    run(s, 30);
+    expect(s.demo!.s.tick).toBe(t0 + 30);
+    // e prende il tema di Natale dalla partita vera
+    const n = nuovaDemo(5, true);
+    expect(n.s.natale).toBe(true);
+  });
+
+  it('SSR-DEMO-02: la demo non suona e non tocca punti, record e schema della partita vera', () => {
+    const s = createGame(8);
+    s.hiScore = 1234;
+    const griglia = s.level.grid.join('');
+    const eventi: string[] = [];
+    for (let k = 0; k < 1200; k++) { step(s, NO_INPUT); eventi.push(...s.events); }
+    expect(eventi).toEqual([]);
+    expect([s.score, s.score2, s.hiScore]).toEqual([0, 0, 1234]);
+    expect(s.level.grid.join('')).toBe(griglia);
+    expect(s.enemies).toEqual([]);
+    // la partita vera spegne la demo
+    s.titolo = 'menu';
+    step(s, inp({ fire: true }));
+    expect(s.mode).toBe('intro');
+    expect(s.demo).toBeNull();
+    // e tornando al titolo dalla fine della partita si riparte dall'attesa, con una demo nuova
+    s.mode = 'gameover';
+    s.modeTimer = 1;
+    s.titolo = 'opzioni';
+    step(s, NO_INPUT);
+    expect([s.mode, s.titolo]).toEqual(['title', 'attesa']);
+    step(s, NO_INPUT);
+    expect(s.demo).not.toBeNull();
+  });
+
+  it('SSR-DEMO-03: finito lo schema, perse le vite o passato il tempo, dopo un attimo la demo cambia schema', () => {
+    for (const fine of ['clear', 'gameover', 'tempo'] as const) {
+      const s = createGame(9);
+      step(s, NO_INPUT);
+      const prima = s.demo!;
+      const conta = s.demoConta;
+      if (fine === 'tempo') prima.s.levelTick = DEMO_DURATA;
+      else { prima.s.mode = fine; prima.s.modeTimer = 1e6; }
+      run(s, DEMO_FINE);
+      expect(s.demo, fine).toBe(prima);
+      step(s, NO_INPUT);
+      expect(s.demo, fine).not.toBe(prima);
+      expect(s.demoConta).toBe(conta + 1);
+    }
+    // finché si gioca la demo resta la stessa
+    const s = createGame(9);
+    step(s, NO_INPUT);
+    const d = s.demo!;
+    run(s, 200);
+    expect(s.demo).toBe(d);
+    expect(d.fine).toBe(0);
+  });
+
+  it('SSR-DEMO-04: la rana della demo gioca davvero, coi soli comandi del giocatore', () => {
+    let catture = 0;
+    let scoppi = 0;
+    for (let k = 0; k < 8; k++) {
+      const d = nuovaDemo(100 + k * 37, false);
+      const x0 = d.s.player.x;
+      let mossa = false;
+      for (let t = 0; t < 1500 && d.s.mode === 'play'; t++) {
+        const i = pilota(d);
+        expect(i.shield).toBe(false);
+        expect(i.left && i.right).toBe(false);
+        step(d.s, i);
+        catture += d.s.events.filter((e) => e === 'trap').length;
+        scoppi += d.s.events.filter((e) => e === 'pop').length;
+        if (d.s.player.x !== x0) mossa = true;
+      }
+      expect(mossa, d.s.level.name).toBe(true);
+    }
+    expect(catture).toBeGreaterThanOrEqual(20);
+    expect(scoppi).toBeGreaterThanOrEqual(15);
+    // una bolla piena vicina, alla stessa altezza: ci va contro prima di cercare i mostri
+    for (const lato of [1, -1] as const) {
+      const b = nuovaDemo(3, false);
+      const p = b.s.player;
+      bubble(b.s, p.x + lato * 4 * TILE, p.y, { kind: 'walker', angry: false });
+      b.s.bubbles[b.s.bubbles.length - 1]!.phase = 'float';
+      const i = pilota(b);
+      expect([i.left, i.right], `lato ${lato}`).toEqual([lato < 0, lato > 0]);
+      expect(i.fire).toBe(false);
+    }
+    // ferma contro un muro, dopo un poco cambia verso
+    const d = nuovaDemo(3, false);
+    d.s.enemies = [];
+    d.s.bubbles = [];
+    d.verso = -1;
+    d.ultimaX = d.s.player.x;
+    for (let t = 0; t <= 40; t++) pilota(d);
+    // al tick in cui cambia verso fa già il primo passo della svolta
+    expect([d.verso, d.svolta]).toEqual([1, 39]);
+  });
+
+  it('SSR-DEMO-05: sul titolo lo schermo disegna la demo, non lo schema della partita', () => {
+    const s = createGame(10);
+    step(s, NO_INPUT);
+    run(s, 120);
+    const disegna = (t: GameState): string[] => {
+      const { ctx, log } = registratore();
+      new Renderer(ctx, telaFinta()).draw(t, false);
+      return log;
+    };
+    const conDemo = disegna(s);
+    const senza = disegna({ ...s, demo: null });
+    const soloDemo = disegna(s.demo!.s);
+    expect(conDemo).not.toEqual(senza);
+    // col menu aperto il velo è più scuro
+    expect(conDemo).toContain(`fillStyle=rgba(8,6,24,${TITLE_VEIL})`);
+    const menu = disegna({ ...s, titolo: 'menu' });
+    expect(menu).toContain(`fillStyle=rgba(8,6,24,${TITLE_VEIL_MENU})`);
+    expect(menu).not.toContain(`fillStyle=rgba(8,6,24,${TITLE_VEIL})`);
+    // le prime operazioni (il campo) sono quelle della demo
+    expect(conDemo.slice(0, 40)).toEqual(soloDemo.slice(0, 40));
+    // anche col disegno a caratteri
+    const m = (t: GameState): string[] => {
+      const { ctx, log } = registratore();
+      new MatrixRenderer(ctx, telaFinta()).draw(t, false);
+      return log;
+    };
+    expect(m(s)).not.toEqual(m({ ...s, demo: null }));
   });
 });

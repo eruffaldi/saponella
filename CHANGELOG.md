@@ -14,10 +14,6 @@ lo decide.
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
   dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
-- **Schermata d'inizio pulita, come nei cabinati**: solo il logo Saponella grande e una scritta che
-  lampeggia, "PREMI UN TASTO"; dietro, in modalità demo, si gioca da sola una partita su uno schema
-  qualunque scelto a caso, esclusi quelli bui (non si apprezzano). Niente elenco dei comandi a schermo: va nella pausa e nella finestra dei tasti.
-  Dopo il tasto, un menu corto: un giocatore, due giocatori, opzioni. I pulsanti in alto a destra restano.
 
 ### In discussione
 
@@ -70,6 +66,24 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.35.0 — 2026-12-26
+
+Una schermata d'inizio pulita, come nei cabinati.
+
+- **Attesa**: solo il logo SAPONELLA e la scritta lampeggiante PREMI UN TASTO (sul telefono TOCCA UN
+  PULSANTE). Niente elenco dei comandi, niente istruzioni, niente sottotitolo.
+- **Demo dietro il titolo**: una partita che si gioca da sola su uno schema a caso della campagna, mai uno
+  buio. La rana è guidata dal computer con gli stessi comandi del giocatore. È muta e non tocca punti né
+  record. Finito lo schema, perse le vite o dopo 45 secondi, riparte su un altro schema.
+- **Menu** dopo un tasto: 1 GIOCATORE, 2 GIOCATORI (dove c'è una tastiera per due) e OPZIONI, con una sola
+  riga d'aiuto. SU e GIU' scelgono, BOLLA conferma. In OPZIONI si sceglie fra campagna e casuale. Dopo 30
+  secondi senza tasti si torna all'attesa.
+- La riga dei comandi sotto lo schermo non c'è più: i tasti sono nella pausa e nella finestra COMANDI. I
+  pulsanti in alto a destra restano.
+- A Natale il titolo non ha più gli auguri scritti: restano la neve, la ghirlanda e il cappello sulla rana
+  della demo.
+- 259 test; 27 difetti iniettati per mutazione, tutti intercettati.
 
 ## 1.34.1 — 2026-12-25
 

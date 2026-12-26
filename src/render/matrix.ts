@@ -7,8 +7,8 @@ import {
   COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type EnemyKind, type Facing, type GameState, type ItemKind, type ParsedLevel, type PowerKind,
 } from '../game/types';
-import { isOut, players, selectCount, selectLabel, selectTitle } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle, scrollProgress } from './texts';
+import { isOut, players, selectCount, selectLabel, selectTitle, vociMenu } from '../game/sim';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle, scrollProgress, invitoTitolo, etichettaVoce, aiutoMenu } from './texts';
 import { drawNight } from './night';
 import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
 
@@ -352,29 +352,23 @@ export class MatrixRenderer {
     const blink = (s.tick >> 5) & 1;
     switch (s.mode) {
       case 'title': {
-        this.veil(0.7);
-        this.text('SAPONELLA', 128, 64, 24, GREEN.bright, 'center', true);
-        this.text('> una rana, mille bolle_', 128, 88, 8, GREEN.mid);
-        this.art(PLAYER_ART, 120, 102, GREEN.head, (s.tick >> 6) & 1 ? 1 : -1);
-        this.text('Intrappola i nemici nelle bolle e scoppiale', 128, 132, 6, GREEN.bright);
-        this.text('Tieni SALTO per rimbalzare sulle bolle', 128, 142, 6, GREEN.bright);
-        const voce = (label: string, v: GameState['menu'], x: number): void => {
-          const on = s.menu === v;
-          this.text(on && (s.menuRow === 0 || !s.allow2P) ? `[ ${label} ]` : label, x, s.allow2P ? 156 : 162, on ? 9 : 7, on ? GREEN.head : GREEN.mid);
-        };
-        voce('CAMPAGNA', 'classic', 78);
-        voce('CASUALE', 'random', 178);
-        if (s.allow2P) {
-          const gioc = (label: string, n: 1 | 2, x: number): void => {
-            const on = s.menuPlayers === n;
-            this.text(on && s.menuRow === 1 ? `[ ${label} ]` : label, x, 168, on ? 9 : 7, on ? GREEN.head : GREEN.dim);
-          };
-          gioc('1 GIOCATORE', 1, 78);
-          gioc('2 GIOCATORI', 2, 178);
+        // schermata pulita (SR-TITOLO): logo e invito sopra la demo; il menu dopo un tasto
+        const menu = s.titolo !== 'attesa';
+        this.veil(menu ? 0.7 : 0.45);
+        this.text('SAPONELLA', 128, menu ? 58 : 82, 24, GREEN.bright, 'center', true);
+        if (!menu) {
+          if (blink) this.text(invitoTitolo(s), 128, 152, 8, GREEN.head);
+          break;
         }
-        this.text(menuSubtitle(s), 128, 178, 6, GREEN.mid);
-        if (blink) this.text('< > scegli   BOLLA inizia', 128, 196, 7, GREEN.head);
-        this.text(s.dev.enabled ? 'comandi sviluppatore attivi' : 'T cambia grafica   F1 o DEV: sviluppatore', 128, 210, 6, GREEN.dim);
+        const voci = vociMenu(s);
+        const y0 = 118 - (voci.length - 2) * 8;
+        voci.forEach((v, i) => {
+          const on = i === s.menuVoce;
+          const label = etichettaVoce(s, v);
+          this.text(on ? `> ${label} <` : label, 128, y0 + i * 18, on ? 9 : 8, on ? GREEN.head : GREEN.mid);
+        });
+        if (s.titolo === 'opzioni') this.text(menuSubtitle(s), 128, y0 + voci.length * 18 + 4, 6, GREEN.mid);
+        this.text(aiutoMenu(s), 128, 206, 6, GREEN.dim);
         break;
       }
       case 'intro':
@@ -501,14 +495,16 @@ export class MatrixRenderer {
       this.scanlines();
       return;
     }
-    g.drawImage(this.levelLayer(s), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
-    for (const d of s.level.doors) {
-      if ((s.tick >> 4) & 1) continue;
+    // sul titolo il campo mostra la demo (SR-DEMO); HUD e scritte restano del titolo
+    const w = s.mode === 'title' && s.demo ? s.demo.s : s;
+    g.drawImage(this.levelLayer(w), 0, HUD_H, COLS * TILE_PX, ROWS * TILE_PX);
+    for (const d of w.level.doors) {
+      if ((w.tick >> 4) & 1) continue;
       this.glyph(d.side === 'sx' ? '<' : '>', d.side === 'sx' ? 8 : VIEW_W - 8, HUD_H + (d.row + 1.5) * TILE_PX, 9, GREEN.gold);
     }
-    if (s.mode !== 'title') this.entities(s);
+    if (w.mode !== 'title') this.entities(w);
     g.restore();
-    drawNight(g, this.nightMask(), s, '0,4,1');
+    drawNight(g, this.nightMask(), w, '0,4,1');
     this.hud(s);
     this.curtain(s);
     this.overlay(s, paused);

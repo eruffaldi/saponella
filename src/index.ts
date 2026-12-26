@@ -132,10 +132,12 @@ function main(): void {
     const pagina = ['P PAUSA', 'M AUDIO', 'T GRAFICA', 'O COMANDI', 'F1 SVILUPPATORE'];
     // riepilogo anche nella pausa, disegnato sullo schermo (SR-INPUT-UI)
     // due righe per giocatore, perché stiano nei 256 pixel dello schermo
-    const riepilogo = righe.flatMap(([chi, , parti]) => [
+    const riepilogo = [...righe.flatMap(([chi, , parti]) => [
       [chi, parti[0], parti[1]].filter(Boolean).join('  '),
       [parti[2], parti[3]].filter(Boolean).join('  '),
-    ]);
+    ]),
+    // i tasti della pagina, che prima stavano nella riga sotto lo schermo (SR-TITOLO)
+    'M AUDIO  T GRAFICA  O COMANDI  F1 DEV'];
     // sul telefono non c'è tastiera: la pausa non elenca tasti che non si possono premere
     for (const r of Object.values(renderers)) r.riepilogo = state.allow2P ? riepilogo : [];
     const firma = JSON.stringify([righe, dialog.layout.size]);

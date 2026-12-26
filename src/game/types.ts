@@ -73,6 +73,11 @@ export const MAX_POWERUPS = 2;
 export const TICKS_PER_SEC = 60;
 
 /** Durate in tick (60 Hz). */
+/** Schermata d'inizio (SR-TITOLO, SR-DEMO). */
+export const DEMO_DURATA = 60 * 45;
+export const DEMO_FINE = 90;
+export const MENU_ATTESA = 60 * 30;
+
 export const T = {
   FIRE_CD: 14,
   /** Dopo un rimbalzo le bolle non scoppiano al contatto per questi tick. */
@@ -456,6 +461,22 @@ export interface Scroll {
   t: number;
 }
 
+export type Titolo = 'attesa' | 'menu' | 'opzioni';
+
+/** Voci dei menu del titolo (SR-TITOLO). */
+export type VoceMenu = 'uno' | 'due' | 'opzioni' | 'gioco' | 'indietro';
+
+/** Partita dimostrativa del titolo (SR-DEMO): uno schema a caso giocato da una rana guidata dal computer. */
+export interface Demo {
+  s: GameState;
+  /** Memoria della guida automatica: verso di marcia, tempo da fermi, salto in corso, fine. */
+  verso: Facing;
+  fermo: number;
+  ultimaX: number;
+  svolta: number;
+  fine: number;
+}
+
 export interface GameState {
   mode: Mode;
   variant: Variant;
@@ -483,10 +504,17 @@ export interface GameState {
   player2: Player | null;
   /** Punti del secondo giocatore: ognuno ha i suoi, come nei cabinati. */
   score2: number;
-  /** Voce del titolo: quanti giocatori (2 solo se il dispositivo lo consente). */
-  menuPlayers: 1 | 2;
-  /** Riga del menu del titolo con il cursore: 0 = modalità, 1 = giocatori. */
-  menuRow: 0 | 1;
+  /**
+   * Schermata d'inizio (SR-TITOLO): 'attesa' col solo logo e PREMI UN TASTO sopra la demo; 'menu' con
+   * un giocatore, due giocatori e opzioni; 'opzioni' con la scelta del gioco (campagna o casuale).
+   */
+  titolo: Titolo;
+  /** Voce del menu del titolo col cursore. */
+  menuVoce: number;
+  /** Partita dimostrativa che si gioca da sola dietro il titolo (SR-DEMO); null fuori dal titolo. */
+  demo: Demo | null;
+  /** Quante demo sono partite: dà il seme della prossima (SR-DEMO). */
+  demoConta: number;
   /** Il dispositivo ha una tastiera per due (deciso dalla pagina, non dalla simulazione). */
   allow2P: boolean;
   enemies: Enemy[];

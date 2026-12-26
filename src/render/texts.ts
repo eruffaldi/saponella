@@ -2,7 +2,7 @@
  * Testi a schermo condivisi dai backend grafici: un solo posto dove cambiarli, così il backend a
  * pixel e quello a caratteri non possono divergere nel contenuto (SR-GFX).
  */
-import { ENT, SUB, T, type GameState } from '../game/types';
+import { ENT, SUB, T, type GameState, type VoceMenu } from '../game/types';
 import { levelCount, players } from '../game/sim';
 
 /**
@@ -57,12 +57,30 @@ export function devPanelRect(s: GameState, viewW: number, viewH: number, hudH: n
 }
 
 export function menuSubtitle(s: GameState): string {
-  if (s.allow2P && s.menuRow === 1) {
-    return s.menuPlayers === 2 ? 'DUE RANE INSIEME, STESSA TASTIERA' : 'UNA RANA SOLA CONTRO TUTTI';
-  }
   return s.menu === 'classic'
     ? `${levelCount({ ...s, variant: 'classic' })} schemi, dal più facile al più duro`
     : 'schemi infiniti, anche a forma di lettera';
+}
+
+/** Invito della schermata d'attesa (SR-TITOLO): dove c'è una tastiera un tasto, sul telefono un pulsante. */
+export function invitoTitolo(s: GameState): string {
+  return s.allow2P ? 'PREMI UN TASTO' : 'TOCCA UN PULSANTE';
+}
+
+/** Etichetta di una voce del menu del titolo (SR-TITOLO). */
+export function etichettaVoce(s: GameState, v: VoceMenu): string {
+  switch (v) {
+    case 'uno': return '1 GIOCATORE';
+    case 'due': return '2 GIOCATORI';
+    case 'opzioni': return 'OPZIONI';
+    case 'gioco': return `< ${s.menu === 'classic' ? 'CAMPAGNA' : 'CASUALE'} >`;
+    case 'indietro': return 'INDIETRO';
+  }
+}
+
+/** Una sola riga d'aiuto sotto il menu del titolo. */
+export function aiutoMenu(s: GameState): string {
+  return s.allow2P ? "SU GIU' SCEGLI   BOLLA CONFERMA" : '< > SCEGLI   BOLLA CONFERMA';
 }
 
 /** Punteggio finale: in due, quello di ciascuno. */
