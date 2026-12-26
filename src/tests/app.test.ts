@@ -29,7 +29,7 @@ import {
   FRIABILE_COLPI, PELOSETTO_COLPI, BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, type Player, DEMO_DURATA, DEMO_FINE, MENU_ATTESA, SPIRITO_VX, SPIRITO_VY,
-  GUARDIANO_VITA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_Y_MIN, GUARDIANO_Y_MAX, GUARDIANO_FUGA, GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO,
+  GUARDIANO_VITA, GUARDIANO_TREMA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_Y_MIN, GUARDIANO_Y_MAX, GUARDIANO_FUGA, GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO,
   LUCE_V, LUCI_MAX, SAETTA_V, FULMINE_OGNI, FULMINI_MAX, FULMINE_QUOTA_MIN, FULMINE_QUOTA_RIGHE, FULMINE_VAGA, type Saetta, type Guardiano,
 } from '../game/types';
 import { G_LATO, pixelGuardiano, portone } from '../render/guardiano';
@@ -7015,7 +7015,7 @@ describe('Il Guardiano del portone (v1.41)', () => {
     expect(g).toEqual(nuovoGuardiano());
     expect(LATO_GUARDIANO).toBe(2 * ENT);
     expect(g.vita).toBe(GUARDIANO_VITA);
-    expect(GUARDIANO_VITA).toBe(12); // dodici fulmini, deciso (DEC-152)
+    expect(GUARDIANO_VITA).toBe(5); // cinque fulmini, deciso dopo averlo giocato (DEC-160)
     expect(g.y).toBeLessThan(4 * TILE);
     expect(s.luci).toEqual([]);
     expect(s.saette).toEqual([]);
@@ -7382,14 +7382,43 @@ describe('Il Guardiano del portone (v1.41)', () => {
     expect(bronzo(pixelGuardiano(-1, 0), true)).toBe(0);
     expect(pixelGuardiano(1, 0, true).flat().filter((c) => c === '#ffffff').length).toBeGreaterThan(200);
     const s = guardiano();
-    s.guardiano!.vita = 5;
+    s.guardiano!.vita = 3;
     const reg = registratore();
     new Renderer(reg.ctx, telaFinta()).draw(s, false);
-    expect(reg.log.filter((l) => l === 'fillStyle=#e63042')).toHaveLength(5);
-    expect(reg.log.filter((l) => l === 'fillStyle=#502e46')).toHaveLength(GUARDIANO_VITA - 5);
+    expect(reg.log.filter((l) => l === 'fillStyle=#e63042')).toHaveLength(3);
+    expect(reg.log.filter((l) => l === 'fillStyle=#502e46')).toHaveLength(GUARDIANO_VITA - 3);
     const m = registratore();
     new MatrixRenderer(m.ctx, telaFinta()).draw(s, false);
-    expect(m.testi).toContain('▮▮▮▮▮▯▯▯▯▯▯▯');
+    expect(m.testi).toContain('▮▮▮▯▯');
+    // trema solo negli ultimi GUARDIANO_TREMA colpi: fra due tick vicini cambia la posizione del disegno
+    const differenze = (vita: number): number => {
+      const q = guardiano();
+      q.guardiano!.vita = vita;
+      const disegni = [0, 2].map((t) => {
+        q.tick = t;
+        const r = registratore();
+        new Renderer(r.ctx, telaFinta()).draw(q, false);
+        return r.log.filter((l) => l.startsWith('drawImage('));
+      });
+      return disegni[0]!.filter((l) => !disegni[1]!.includes(l)).length;
+    };
+    expect(differenze(GUARDIANO_TREMA)).toBeGreaterThan(differenze(GUARDIANO_TREMA + 1));
+    // la barra resta lunga circa 70 pixel: segmenti larghi quando i colpi sono pochi
+    const seg = Math.floor(72 / GUARDIANO_VITA) - 1;
+    const segmenti = reg.log.filter((l) => /^fillRect\([^,]+,[^,]+,([^,]+),4\.00\)$/.test(l)).map((l) => Number(l.split(',')[2]));
+    expect(segmenti).toHaveLength(GUARDIANO_VITA);
+    for (const w of segmenti) expect(w).toBe(seg);
+    // a caratteri, l'occhio diventa rosso negli ultimi colpi
+    const occhio = (vita: number): string => {
+      const q = guardiano();
+      q.guardiano!.vita = vita;
+      const r = registratore();
+      new MatrixRenderer(r.ctx, telaFinta()).draw(q, false);
+      const i = r.log.findIndex((l) => l.startsWith('fillText(◉'));
+      return r.log.slice(0, i).reverse().find((l) => l.startsWith('fillStyle='))!;
+    };
+    expect(occhio(GUARDIANO_TREMA)).toBe('fillStyle=#ff4d5e');
+    expect(occhio(GUARDIANO_TREMA + 1)).not.toBe('fillStyle=#ff4d5e');
     expect(m.testi).toContain('◉');
     // la bolla fulmine vecchia non lampeggia come quelle che stanno per sparire (non scade)
     const archi = (eta: number, fulmine: boolean): number => {

@@ -1,6 +1,6 @@
 /** Rendering Canvas 2D. Legge lo stato di gioco, non lo modifica mai. */
 import {
-  COLS, ENT_PX, GUARDIANO_FUGA, GUARDIANO_VITA, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
+  COLS, ENT_PX, GUARDIANO_FUGA, GUARDIANO_TREMA, GUARDIANO_VITA, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type Bubble, type EnemyKind, type Facing, type GameState, type ParsedLevel,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
@@ -922,7 +922,7 @@ export class Renderer {
     const gd = w.guardiano;
     if (!gd) return;
     const rosso = 1 - gd.vita / GUARDIANO_VITA;
-    const trema = gd.imbollato === 0 && gd.vita <= 3 ? ((w.tick >> 1) & 1 ? 1 : -1) : 0;
+    const trema = gd.imbollato === 0 && gd.vita <= GUARDIANO_TREMA ? ((w.tick >> 1) & 1 ? 1 : -1) : 0;
     const x = px(gd.x) + trema;
     const y = px(gd.y) + HUD_H + (gd.imbollato === 0 ? Math.round(Math.sin(w.tick / 10)) : 0);
     g.drawImage(this.guardianoImg(gd.facing, Math.round(rosso * GUARDIANO_VITA), gd.colpito > 0 && (gd.colpito >> 2) & 1 ? 1 : 0), x, y);
@@ -940,7 +940,8 @@ export class Renderer {
       g.fillRect(x + 4, y + 2, 3, 2);
     }
     // la barra della vita sul soffitto, a segmenti
-    const seg = 5;
+    // segmenti larghi quanto basta perché la barra resti lunga circa 70 pixel, quanti che siano i colpi
+    const seg = Math.max(5, Math.floor(72 / GUARDIANO_VITA) - 1);
     const tot = GUARDIANO_VITA * (seg + 1) - 1;
     const bx = Math.round((VIEW_W - tot) / 2);
     g.fillStyle = '#140c1e';

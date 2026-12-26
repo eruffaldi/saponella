@@ -4,7 +4,7 @@
  * funzione pura di colonna, riga e tick, quindi due disegni dello stesso stato sono identici.
  */
 import {
-  GUARDIANO_VITA, COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
+  GUARDIANO_TREMA, GUARDIANO_VITA, COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type EnemyKind, type Facing, type GameState, type ItemKind, type ParsedLevel, type PowerKind,
 } from '../game/types';
 import { posaRana } from './posa';
@@ -323,7 +323,7 @@ export class MatrixRenderer {
     const avanti = gd.facing > 0;
     this.glyph('(', x + 6, y + 16, 26, colore);
     this.glyph(')', x + 26, y + 16, 26, colore);
-    this.glyph('◉', x + 16 + (avanti ? 3 : -3), y + 16, 16, gd.vita <= 3 ? GREEN.danger : GREEN.head);
+    this.glyph('◉', x + 16 + (avanti ? 3 : -3), y + 16, 16, gd.vita <= GUARDIANO_TREMA ? GREEN.danger : GREEN.head);
     this.glyph(avanti ? '[' : ']', x + (avanti ? 2 : 30), y + 16, 12, GREEN.gold);
     this.glyph('\'', x + 16, y + 3, 8, colore);
     if (gd.imbollato > 0) this.glyph('O', x + 16, y + 16, 44, GREEN.cold);

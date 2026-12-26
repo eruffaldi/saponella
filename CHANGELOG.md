@@ -71,6 +71,13 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.42.1 — 2026-12-26
+
+- **Il Guardiano si imbolla dopo cinque saette** invece di dodici. Trema negli ultimi due colpi (prima
+  negli ultimi tre) e la barra della vita sul soffitto resta lunga come prima, con cinque segmenti più
+  larghi.
+- 282 test; 4 difetti iniettati, tutti intercettati.
+
 ## 1.42.0 — 2026-12-26
 
 - **Il Guardiano si può battere.** Nella 1.41 era praticamente impossibile: stava sempre in alto, si

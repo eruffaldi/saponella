@@ -75,7 +75,9 @@ export const TICKS_PER_SEC = 60;
 /** Durate in tick (60 Hz). */
 /** Schermata d'inizio (SR-TITOLO, SR-DEMO). */
 /** Il Guardiano (SR-GUARDIANO): fulmini per imbollarlo, velocità, tempi, mostri in campo. */
-export const GUARDIANO_VITA = 12;
+export const GUARDIANO_VITA = 5;
+/** Negli ultimi colpi trema. */
+export const GUARDIANO_TREMA = 2;
 export const GUARDIANO_V = 5;
 export const GUARDIANO_SPARO = 240;
 export const GUARDIANO_NASCITA = 720;
