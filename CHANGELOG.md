@@ -17,8 +17,10 @@ lo decide.
   imbollare e ogni tanto fa nascere altri mostri. Deciso: si colpisce coi fulmini, e solo di spalle,
   come nell'originale. Le bolle fulmine compaiono solo in questo schema; quando le scoppi il fulmine
   corre in orizzontale e lo ferisce solo se lo prende da dietro. Davanti, dove guarda, le bolle
-  svaniscono: il suo sguardo le spegne. Dopo un certo numero di colpi viene imbollato. Da decidere
-  quanti colpi, quali mostri genera e il nome.
+  svaniscono: il suo sguardo le spegne. Dopo un certo numero di colpi viene imbollato. Lo schema è
+  aperto, con pochi ripiani e tanto spazio libero; sullo sfondo un grande portone, il segno
+  dell'ingresso al castello, e il boss davanti che fa da guardiano. Da decidere quanti colpi, quali
+  mostri genera e il nome.
 
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
