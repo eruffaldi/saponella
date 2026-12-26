@@ -19,8 +19,9 @@ lo decide.
   corre in orizzontale e lo ferisce solo se lo prende da dietro. Davanti, dove guarda, le bolle
   svaniscono: il suo sguardo le spegne. Dopo un certo numero di colpi viene imbollato. Lo schema è
   aperto, con pochi ripiani e tanto spazio libero; sullo sfondo un grande portone, il segno
-  dell'ingresso al castello, e il boss davanti che fa da guardiano. Da decidere quanti colpi, quali
-  mostri genera e il nome.
+  dell'ingresso al castello, e il boss davanti che fa da guardiano. Fa nascere soprattutto Pelosetti
+  (coriacei, tre colpi) e ogni tanto un pipistrello, al massimo cinque mostri in campo insieme. Da
+  decidere quanti colpi servono e il nome.
 
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
