@@ -829,8 +829,8 @@ export class Renderer {
     if (!ferma || dal === undefined || dal > tick) this.fermaDal.set(p, tick);
     const posa = posaRana(p, tick, ferma ? tick - (this.fermaDal.get(p) ?? tick) : 0, seme);
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
-    const y = y0 + posa.tutto + posa.corpo;
-    this.rana(posa, body, x, y0 + posa.tutto, p.facing);
+    const y = y0 + posa.corpo;
+    this.rana(posa, body, x, y0, p.facing);
     if (this.natale) this.cappello(x, y, p.facing);
     if (p.fireCd > T.FIRE_CD - 5) {
       // guance gonfie mentre soffia

@@ -71,6 +71,11 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.40.1 — 2026-12-26
+
+- Camminando la rana non sobbalza più: resta alla stessa altezza e si alternano solo le zampe.
+- 268 test; 3 difetti iniettati per mutazione, tutti intercettati.
+
 ## 1.40.0 — 2026-12-26
 
 - **Rana animata**: camminando il passo ha quattro tempi, con le zampe che si alternano e un piccolo

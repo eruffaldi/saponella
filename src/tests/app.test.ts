@@ -6886,16 +6886,17 @@ describe('Bolle, mostri in volo e aculei (v1.39)', () => {
 describe('Rana animata (v1.40)', () => {
   const rana = (over: Partial<Player> = {}): Player => ({ ...createGame(1).player, grounded: true, vx: 0, dead: 0, anim: 0, ...over });
 
-  it('SSR-RANA-ANIM-01: camminando le zampe si alternano col sobbalzo; ferma respira e dopo un po\' si gonfia; sbatte le palpebre', () => {
-    // cammina: quattro tempi di PASSO_TEMPO tick, nei tempi dispari zampe aperte e un pixel più su
-    const passi = [0, 1, 2, 3].map((k) => posaRana(rana({ vx: 20, anim: k * PASSO_TEMPO }), 10, 0));
-    expect(passi.map((q) => [q.sprite, q.tutto])).toEqual([['frog', 0], ['frog2', -1], ['frog', 0], ['frog2', -1]]);
+  it('SSR-RANA-ANIM-01: camminando si alternano solo le zampe, il corpo resta alla stessa altezza; ferma respira e dopo un po\' si gonfia; sbatte le palpebre', () => {
+    // cammina: quattro tempi di PASSO_TEMPO tick, nei tempi dispari le zampe dell'altro passo; nessun sobbalzo
+    const passi = [0, 1, 2, 3].map((k) => posaRana(rana({ vx: 20, anim: k * PASSO_TEMPO }), 10 + k * 17, 0));
+    expect(passi.map((q) => q.sprite)).toEqual(['frog', 'frog2', 'frog', 'frog2']);
+    expect(passi.map((q) => q.corpo)).toEqual([0, 0, 0, 0]);
+    expect(Object.keys(passi[0]!).sort()).toEqual(['corpo', 'gola', 'occhiChiusi', 'sprite']);
     expect(passi.every((q) => q.corpo === 0 && q.gola === 0)).toBe(true);
     // ferma: il corpo si abbassa di un pixel per metà respiro, le zampe no
     const ferma = rana();
     expect(posaRana(ferma, 10, 10).corpo).toBe(0);
     expect(posaRana(ferma, 10 + RESPIRO / 2, 10).corpo).toBe(1);
-    expect(posaRana(ferma, 10, 10).tutto).toBe(0);
     // la gola: non prima di GOLA_DOPO, poi ogni GOLA_OGNI per GOLA_DURA tick, piena nel mezzo
     expect(posaRana(ferma, 10, GOLA_DOPO - 1).gola).toBe(0);
     expect(posaRana(ferma, 10, GOLA_DOPO).gola).toBe(1);
@@ -6908,7 +6909,7 @@ describe('Rana animata (v1.40)', () => {
     expect(chiusi(0)).toBe(PALPEBRE);
     expect(posaRana(ferma, 0, 0, 0).occhiChiusi).not.toBe(posaRana(ferma, 0, 0, 1).occhiChiusi);
     // in aria e da morta nessuna posa
-    expect(posaRana(rana({ grounded: false, vx: 20, anim: 4 }), 40, 0)).toMatchObject({ sprite: 'frog', corpo: 0, tutto: 0, gola: 0 });
+    expect(posaRana(rana({ grounded: false, vx: 20, anim: 4 }), 40, 0)).toMatchObject({ sprite: 'frog', corpo: 0, gola: 0 });
     expect(posaRana(rana({ dead: 5 }), 40, 500)).toMatchObject({ corpo: 0, gola: 0 });
   });
 
@@ -6951,5 +6952,12 @@ describe('Rana animata (v1.40)', () => {
     expect(occhi(m(1), 0)).toBe(true);
     expect(occhi(m(1 + RESPIRO / 2), 1)).toBe(true);
     expect(occhi(m(1 + RESPIRO / 2), 0)).toBe(false);
+    // camminando, nel tempo con le zampe dell'altro passo, il corpo resta all'altezza delle zampe
+    s.player.vx = 20;
+    s.player.anim = PASSO_TEMPO;
+    const passo = disegna(10_000 + RESPIRO / 2 + 1);
+    expect(passo).toContain(`drawImage(·,0.00,0.00,16.00,${ZAMPE_RIGA.toFixed(2)},${x.toFixed(2)},${y0.toFixed(2)},16.00,${ZAMPE_RIGA.toFixed(2)})`);
+    expect(passo).toContain(`drawImage(·,0.00,${ZAMPE_RIGA.toFixed(2)},16.00,3.00,${x.toFixed(2)},${(y0 + ZAMPE_RIGA).toFixed(2)},16.00,3.00)`);
+
   });
 });

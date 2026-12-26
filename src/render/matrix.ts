@@ -304,9 +304,9 @@ export class MatrixRenderer {
       return;
     }
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
-    // il sobbalzo del passo e il respiro da ferma (SR-RANA-ANIM)
+    // il respiro da ferma (SR-RANA-ANIM)
     const posa = posaRana(p, s.tick, 0, p === s.player2 ? 1 : 0);
-    this.art(PLAYER_ART, x, y + posa.tutto + posa.corpo, colore, p.facing);
+    this.art(PLAYER_ART, x, y + posa.corpo, colore, p.facing);
     if (p.shieldTicks > 0) {
       // aura dello scudo: un anello di glifi che si allarga
       const k = 1 - p.shieldTicks / SHIELD_TICKS;

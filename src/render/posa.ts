@@ -2,7 +2,8 @@
  * Posa della rana in ogni fotogramma (SR-RANA-ANIM): solo presentazione, funzione pura del suo stato,
  * del tempo e di quanto è ferma. La simulazione non ne sa niente.
  *
- * - Cammina: quattro tempi, le zampe si alternano e il corpo sobbalza di un pixel a ogni passo.
+ * - Cammina: quattro tempi in cui si alternano solo le zampe; il corpo resta alla stessa altezza
+ *   (il sobbalzo distraeva, v1.40.1).
  * - Ferma: respira (il corpo si abbassa di un pixel e risale, le zampe restano a terra); dopo un po'
  *   gonfia la gola, ogni tanto, come le rane vere.
  * - Sempre: sbatte le palpebre ogni tanto, ogni rana col suo ritmo.
@@ -13,8 +14,6 @@ export interface PosaRana {
   sprite: 'frog' | 'frog2';
   /** Spostamento verticale del solo corpo, in pixel (le zampe restano dove sono). */
   corpo: number;
-  /** Spostamento verticale di tutta la rana, in pixel (il sobbalzo del passo). */
-  tutto: number;
   occhiChiusi: boolean;
   /** Gola gonfia: 0 no, 1 un poco, 2 piena. */
   gola: 0 | 1 | 2;
@@ -38,14 +37,11 @@ export const GOLA_DURA = 30;
  */
 export function posaRana(p: Player, tick: number, fermaDa: number, seme = 0): PosaRana {
   const occhiChiusi = (tick + seme * 71) % BATTITO < PALPEBRE;
-  const posa: PosaRana = { sprite: 'frog', corpo: 0, tutto: 0, occhiChiusi, gola: 0 };
+  const posa: PosaRana = { sprite: 'frog', corpo: 0, occhiChiusi, gola: 0 };
   if (!p.grounded || p.dead > 0) return posa;
   if (p.vx !== 0) {
     const tempo = Math.floor(p.anim / PASSO_TEMPO) & 3;
-    if (tempo % 2 === 1) {
-      posa.sprite = 'frog2';
-      posa.tutto = -1;
-    }
+    if (tempo % 2 === 1) posa.sprite = 'frog2';
     return posa;
   }
   posa.corpo = (tick + seme * 23) % RESPIRO < RESPIRO / 2 ? 0 : 1;
