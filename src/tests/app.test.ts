@@ -7002,7 +7002,7 @@ function diSpalle(s: GameState): Saetta {
 }
 
 describe('Il Guardiano del portone (v1.41)', () => {
-  it('SSR-GUARDIANO-01: il primo schema del palazzo è il Portone, col Guardiano grande il doppio in alto, a vita piena; finché c\'è lui lo schema non finisce e la tempesta non arriva', () => {
+  it('SSR-GUARDIANO-01: il primo schema del palazzo è il Portone, col Guardiano grande il doppio in alto, a vita piena, due Quadrotti e un pipistrello; finché c\'è lui lo schema non finisce e la tempesta non arriva', () => {
     expect(PARTI_CAMPAGNA[4]!.indici.map((i) => CAMPAGNA[i]!.name)[0]).toBe('Portone');
     const s = guardiano();
     const g = s.guardiano!;
@@ -7020,6 +7020,8 @@ describe('Il Guardiano del portone (v1.41)', () => {
     // negli altri schemi non c'è
     expect(playing(livello('Mais')).guardiano).toBeNull();
     expect(unreachable(parseLevel(CASTELLO[0]!))).toEqual([]);
+    // di guardia all'inizio: due Quadrotti, i camminatori del primo schema, e un pipistrello; niente Pelosetti
+    expect(parseLevel(CASTELLO[0]!).enemies.map((e) => e.kind).sort()).toEqual(['cubo', 'cubo', 'pipistrello']);
   });
 
   it('SSR-GUARDIANO-02: fluttua in orizzontale di GUARDIANO_V a tick, alla stessa altezza, e torna indietro ai lati', () => {
@@ -7124,7 +7126,7 @@ describe('Il Guardiano del portone (v1.41)', () => {
     run(s, 10);
     expect(g.x).toBe(x);
     expect(s.player.dead).toBe(0);
-    s.enemies = [nemico(s, 'pelosetto', 6 * TILE, 23 * TILE)];
+    s.enemies = [nemico(s, 'cubo', 6 * TILE, 23 * TILE)];
     const punti = s.score;
     s.player.x = g.x;
     s.player.y = g.y;
@@ -7132,7 +7134,7 @@ describe('Il Guardiano del portone (v1.41)', () => {
     expect(s.guardiano).toBeNull();
     expect(s.score - punti).toBeGreaterThanOrEqual(GUARDIANO_PREMIO);
     expect(s.enemies).toEqual([]);
-    expect(s.items.some((it) => it.spirito === 'pelosetto')).toBe(true);
+    expect(s.items.some((it) => it.spirito === 'cubo')).toBe(true);
     expect(s.luci).toEqual([]);
     run(s, 300);
     expect(s.mode).not.toBe('play');
@@ -7197,7 +7199,7 @@ describe('Il Guardiano del portone (v1.41)', () => {
     expect(m.player.dead).toBeGreaterThan(0);
   });
 
-  it('SSR-GUARDIANO-09: fa nascere Pelosetti e a volte pipistrelli ogni GUARDIANO_NASCITA tick, ma mai oltre GUARDIANO_MOSTRI_MAX in campo', () => {
+  it('SSR-GUARDIANO-09: fa nascere Quadrotti e a volte pipistrelli ogni GUARDIANO_NASCITA tick, ma mai oltre GUARDIANO_MOSTRI_MAX in campo', () => {
     const s = guardiano();
     const visti = new Set<EnemyKind>();
     let max = 0;
@@ -7208,7 +7210,7 @@ describe('Il Guardiano del portone (v1.41)', () => {
     }
     expect(GUARDIANO_MOSTRI_MAX).toBe(5);
     expect(max).toBe(GUARDIANO_MOSTRI_MAX);
-    expect([...visti].sort()).toEqual(['pelosetto', 'pipistrello']);
+    expect([...visti].sort()).toEqual(['cubo', 'pipistrello']);
     // cadenza: il primo nasce dopo GUARDIANO_NASCITA tick
     const t = guardiano();
     run(t, GUARDIANO_NASCITA - 1);

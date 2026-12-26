@@ -9,7 +9,7 @@ export const CASTELLO: readonly LevelDef[] = [
   {
     // Portone (SR-GUARDIANO): schema aperto, ripiani corti ai lati a passi di salto, tanto spazio al
     // centro per schivare le palle di luce; sullo sfondo il grande portone ad arco (solo disegno). Il
-    // Guardiano fluttua in alto; due Pelosetti e un pipistrello di guardia, poi ne fa nascere lui.
+    // Guardiano fluttua in alto; due Quadrotti e un pipistrello di guardia, poi ne fa nascere lui.
     name: 'Portone',
     atto: 5,
     posto: 1,
@@ -34,7 +34,7 @@ export const CASTELLO: readonly LevelDef[] = [
       '####....................####',
       '............................',
       '............................',
-      '.k........................k.',
+      '.h........................h.',
       '............................',
       '#####..................#####',
       '............................',

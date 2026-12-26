@@ -263,8 +263,8 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
   le **Stalattiti** e, in fondo, la **Tana**, una camera rotonda al buio.
 
   Il palazzo si apre col **Portone**: davanti all'ingresso del castello fluttua il **Guardiano**, un
-  grande occhio che spara palle di luce (una bolla le spegne) e fa nascere Pelosetti e pipistrelli, fino a
-  cinque. Davanti al suo sguardo le bolle svaniscono. Si batte con le **bolle fulmine**, che salgono dal
+  grande occhio che spara palle di luce (una bolla le spegne) e fa nascere Quadrotti e qualche pipistrello,
+  fino a cinque. Davanti al suo sguardo le bolle svaniscono. Si batte con le **bolle fulmine**, che salgono dal
   fondo solo qui: scoppiata, una lancia una saetta nel verso in cui guardi, che sconfigge i mostri e ferisce
   il Guardiano solo se lo prende **alle spalle**. Dopo dodici saette resta imbollato: toccalo per
   scoppiarlo (10000 punti). La barra sul soffitto dice quanta vita gli resta.

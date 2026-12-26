@@ -1010,7 +1010,7 @@ function giocatore(s: GameState, di: 1 | 2 | undefined): Player {
 
 /**
  * Il Guardiano a ogni tick: fluttua da un lato all'altro, si gira verso la rana più vicina (al più ogni
- * GUARDIANO_GIRATA tick, così gli si può passare alle spalle), spara palle di luce, fa nascere Pelosetti
+ * GUARDIANO_GIRATA tick, così gli si può passare alle spalle), spara palle di luce, fa nascere Quadrotti
  * e qualche pipistrello fino a GUARDIANO_MOSTRI_MAX mostri in campo, e col suo sguardo spegne le bolle
  * che ha davanti. Imbollato sale piano; una rana che lo tocca lo scoppia, se no dopo GUARDIANO_FUGA ne
  * esce con un terzo della vita. Fa entrare dal basso le bolle fulmine.
@@ -1071,7 +1071,7 @@ function updateGuardiano(s: GameState): void {
   if (g.nascita <= 0) {
     g.nascita = GUARDIANO_NASCITA;
     if (s.enemies.length < GUARDIANO_MOSTRI_MAX) {
-      const kind: EnemyKind = randInt(s, 4) === 0 ? 'pipistrello' : 'pelosetto';
+      const kind: EnemyKind = randInt(s, 4) === 0 ? 'pipistrello' : 'cubo';
       const e = makeEnemy(s, kind, g.x + ENT / 2, g.y + ENT, startsAngry(s));
       s.enemies.push(e);
       emit(s, 'spit');

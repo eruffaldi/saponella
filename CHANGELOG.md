@@ -71,12 +71,20 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.41.1 — 2026-12-26
+
+- **Il Guardiano fa nascere Quadrotti**, i camminatori del primo schema, al posto dei Pelosetti: i
+  Pelosetti imbollati volavano in alto e lo schema era praticamente impossibile. Anche i due mostri di
+  guardia all'inizio del Portone sono Quadrotti. Il pipistrello, una volta su quattro, resta.
+- 282 test (nella 1.41.0 il conto diceva 283 perché includeva un file di prova poi tolto); 3 difetti
+  iniettati, tutti intercettati.
+
 ## 1.41.0 — 2026-12-26
 
 - **Il Guardiano**, boss di passaggio all'ingresso del castello: è il primo schema del palazzo, il
   Portone, subito dopo la cava. Un grande occhio originale, il doppio degli altri mostri, che fluttua in
   alto davanti a un portone ad arco con due torce. Spara palle di luce verso la rana (una bolla le spegne,
-  100 punti) e fa nascere Pelosetti e a volte un pipistrello, mai più di cinque mostri in campo. Davanti al
+  100 punti) e fa nascere Pelosetti e a volte un pipistrello, mai più di cinque mostri in campo (dalla 1.41.1 Quadrotti). Davanti al
   suo sguardo le bolle svaniscono.
 - **Bolle fulmine**, solo in questo schema: salgono dal fondo, una subito e poi una ogni tre secondi e
   mezzo, fino a tre, e restano finché non le scoppi. Scoppiata, la bolla lancia una saetta nel verso in cui
