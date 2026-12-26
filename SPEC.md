@@ -756,6 +756,7 @@ e la cava di PIAN-06) sono diventati UR-63, UR-64 e UR-66 coi loro SR; quelli de
 
 | ID | Requisito pianificato | Stato |
 |---|---|---|
+| PIAN-15 | La schermata d'inizio shall mostrare solo il logo e la scritta lampeggiante "PREMI UN TASTO" sopra una demo che si gioca da sola su uno schema scelto a caso; i comandi shall passare nella pausa e nella finestra dei tasti; dopo il tasto shall comparire un menu di tre voci (un giocatore, due giocatori, opzioni); i pulsanti in alto a destra restano. | decisa (2026-12-26), da implementare |
 | PIAN-50 | Allagamento: l'acqua sale fino al livello dichiarato dallo schema, resta e poi scende; regole dell'acqua vera (SR-ACQUA). | sospeso |
 | PIAN-51 | Bolla fulmine: rompendola, una saetta orizzontale elimina i mostri della sua riga con punti che raddoppiano; la rana resta stordita per un attimo. | sospeso |
 | PIAN-52 | Temporale: a ogni passaggio una saetta trasforma un mostro in diamante, al massimo cinque passaggi per schema; nessun effetto sulla rana. | sospeso |
