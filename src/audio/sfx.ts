@@ -43,6 +43,11 @@ export const SFX: Readonly<Record<SfxName, SfxDef>> = {
   frana: { wave: 'sawtooth', seq: [220, 165, 123, 98, 73], noteDur: 0.05, slide: 0.7, vol: 0.14 },
   // raffica della Grotta del Vento (SR-VENTO)
   vento: { wave: 'triangle', seq: [300, 420, 560, 700, 560], noteDur: 0.09, slide: 1.1, vol: 0.06 },
+  // il Guardiano (SR-GUARDIANO)
+  luce: { wave: 'sine', seq: [880, 1320], noteDur: 0.06, slide: 1.2, vol: 0.08 },
+  saetta: { wave: 'sawtooth', seq: [1400, 300], noteDur: 0.08, slide: 0.3, vol: 0.12 },
+  colpo: { wave: 'square', seq: [220, 160, 110], noteDur: 0.06, slide: 0.8, vol: 0.16 },
+  sguardo: { wave: 'triangle', seq: [600, 400], noteDur: 0.05, slide: 0.7, vol: 0.06 },
   // eventi dei jingle (SR-MUSICA): suonano il jingle; queste note servono solo se il jingle non c'è
   partita: { wave: 'triangle', seq: [392, 523, 659, 784], noteDur: 0.09, slide: 1, vol: 0.18 },
   schema: { wave: 'square', seq: [659, 784, 1047], noteDur: 0.07, slide: 1, vol: 0.1 },

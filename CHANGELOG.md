@@ -11,20 +11,6 @@ lo decide.
 
 ### Decise
 
-- **Il Guardiano, boss di passaggio all'ingresso del castello** (deciso a voce, 26 dicembre): primo schema del
-  palazzo, subito dopo la cava. Un mostro originale ispirato all'idea del beholder (non quello di D&D):
-  un grande occhio che fluttua, grosso il doppio degli altri. Spara palle di luce che si possono
-  imbollare e ogni tanto fa nascere altri mostri. Deciso: si colpisce coi fulmini, e solo di spalle,
-  come nell'originale. Le bolle fulmine compaiono solo in questo schema; quando le scoppi il fulmine
-  corre in orizzontale e lo ferisce solo se lo prende da dietro. Davanti, dove guarda, le bolle
-  svaniscono: il suo sguardo le spegne. Dopo un certo numero di colpi viene imbollato. Lo schema è
-  aperto, con pochi ripiani e tanto spazio libero; sullo sfondo un grande portone, il segno
-  dell'ingresso al castello, e il boss davanti che fa da guardiano. Fa nascere soprattutto Pelosetti
-  (coriacei, tre colpi) e ogni tanto un pipistrello, al massimo cinque mostri in campo insieme. Si
-  chiama Guardiano; per imbollarlo servono fulmini presi di spalle, più di cinque (cinque sono troppo
-  pochi; numero da decidere). Prima di procedere, un
-  disegno del Guardiano e dello schema come anteprima.
-
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
   dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
@@ -84,6 +70,27 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.41.0 — 2026-12-26
+
+- **Il Guardiano**, boss di passaggio all'ingresso del castello: è il primo schema del palazzo, il
+  Portone, subito dopo la cava. Un grande occhio originale, il doppio degli altri mostri, che fluttua in
+  alto davanti a un portone ad arco con due torce. Spara palle di luce verso la rana (una bolla le spegne,
+  100 punti) e fa nascere Pelosetti e a volte un pipistrello, mai più di cinque mostri in campo. Davanti al
+  suo sguardo le bolle svaniscono.
+- **Bolle fulmine**, solo in questo schema: salgono dal fondo, una subito e poi una ogni tre secondi e
+  mezzo, fino a tre, e restano finché non le scoppi. Scoppiata, la bolla lancia una saetta nel verso in cui
+  guardi: sconfigge i mostri che incontra e ferisce il Guardiano solo se lo prende alle spalle. Lui si gira
+  verso di te al più ogni secondo e mezzo, così gli si può passare dietro.
+- Dopo **dodici** saette resta imbollato: toccalo e scoppia, 10000 punti, e tutti i mostri volano via. Se
+  aspetti troppo (10 secondi) scappa dalla bolla con un terzo della vita. La vita si vede in una barra di
+  dodici segmenti sul soffitto e nel corpo che arrossisce; negli ultimi colpi trema. Nel suo schema non
+  arriva la tempesta.
+- Anche a caratteri, e in due giocatori. La demo del titolo non usa il suo schema. La campagna ha 41 schemi.
+- 283 test; 38 difetti iniettati per mutazione, 37 intercettati e 1 equivalente. Dal primo giro: 4
+  sopravvissuti hanno rinforzato i test di palle di luce, bolle fulmine e fine schema, e hanno fatto
+  decidere che le bolle fulmine non scadono (prima scadevano prima che il tetto di tre servisse); un
+  quinto era codice inutile ed è stato tolto.
 
 ## 1.40.1 — 2026-12-26
 

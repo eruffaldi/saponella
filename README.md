@@ -18,7 +18,7 @@ e da `file://`. Personaggi, nemici, schemi, grafica e suoni sono originali; del 
 meccaniche, non i contenuti.
 
 Sei una ranocchia che soffia bolle di sapone. Intrappola i nemici nelle bolle, poi falle scoppiare (anche a
-catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **40 schemi** disegnati a
+catena, per moltiplicare i punti) prima che si liberino più arrabbiati. Ci sono **41 schemi** disegnati a
 mano lungo una discesa — il prato, la riva e lo stagno, gli scogli sott'acqua, e più giù, verso il palazzo
 sotterraneo dei mostri; alcuni a più stanze collegate da porte, alcuni al buio, uno con l'acqua vera, uno col vento — undici
 tipi di nemici, bonus, power-up, scudo, acqua che travolge, SBRIGATI! e una tempesta inseguitrice se te la prendi
@@ -262,6 +262,13 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
   La **Miniera**: gallerie a zig-zag e roccia friabile da rompere con tre bolle, nell'ordine giusto. Poi
   le **Stalattiti** e, in fondo, la **Tana**, una camera rotonda al buio.
 
+  Il palazzo si apre col **Portone**: davanti all'ingresso del castello fluttua il **Guardiano**, un
+  grande occhio che spara palle di luce (una bolla le spegne) e fa nascere Pelosetti e pipistrelli, fino a
+  cinque. Davanti al suo sguardo le bolle svaniscono. Si batte con le **bolle fulmine**, che salgono dal
+  fondo solo qui: scoppiata, una lancia una saetta nel verso in cui guardi, che sconfigge i mostri e ferisce
+  il Guardiano solo se lo prende **alle spalle**. Dopo dodici saette resta imbollato: toccalo per
+  scoppiarlo (10000 punti). La barra sul soffitto dice quanta vita gli resta.
+
 ### Nemici
 
 | Nemico | Comportamento | Punti |
@@ -280,12 +287,13 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
 
 ### Modalità
 
-- **CAMPAGNA**: 40 schemi disegnati a mano in un unico elenco: le parti della discesa nell'ordine (gli
+- **CAMPAGNA**: 41 schemi disegnati a mano in un unico elenco: le parti della discesa nell'ordine (gli
   schemi non ancora assegnati prima del palazzo), dentro ogni parte **dal più facile al più duro**, poi un giro nuovo con tutti i nemici arrabbiati. L'ordine non è
   scritto a mano: viene dall'atto e da una metrica (pericolosità dei nemici presenti + quanto lo schema è
   stretto), e un test verifica che l'elenco sia ordinato, così aggiungere uno schema lo colloca da sé.
   Fra gli schemi da assegnare il più duro è **Cattedrale** (undici nemici); in mezzo gli altri due più
-  ampi, **Anello** e **Corona**. Chiude, per ora, **Mais**, la cucina del palazzo.
+  ampi, **Anello** e **Corona**. Il palazzo si apre col **Portone** del Guardiano e per ora chiude **Mais**,
+  la cucina del palazzo.
   Sono tutti originali: l'impianto del genere, non il ricalco dei livelli di un gioco esistente.
   La **Piramide** ha i mostri sui gradoni, trattenuti da blocchi finché non li scavalcano.
   In **Mais** la parola è scritta in blocchi, sotto c'è una fila di pioli e in basso una vasca piena di

@@ -8,6 +8,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import { LEVELS, LevelError, blockAt, gridMostri, parseLevel, parseRooms, solidAt, type LevelDef } from '../game/levels';
 import { SCHEMI } from '../game/schemi';
 import { CAVA, CAVA_ALTRI } from '../game/cava';
+import { CASTELLO } from '../game/castello';
 import { THEMES } from '../render/renderer';
 import { fiocchi, LUCINE, lucinaAccesa, periodoNatalizio, tasselliInnevati, temaNatale } from '../render/natale';
 import { PALESTRA, PALESTRE, SCALA_DOPPIA } from '../game/palestra';
@@ -20,7 +21,7 @@ import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
-  NO_INPUT, POWER_SPEC, vociMenu, nuovaDemo, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, raffica, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
+  NO_INPUT, POWER_SPEC, vociMenu, LATO_GUARDIANO, nuovoGuardiano, nuovaDemo, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, raffica, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
   CENTER_X, COLS, ENT, FIELD_H, MAX_FALL, TOP_Y, GRAVITY, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE,
@@ -28,7 +29,10 @@ import {
   FRIABILE_COLPI, PELOSETTO_COLPI, BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, type Player, DEMO_DURATA, DEMO_FINE, MENU_ATTESA, SPIRITO_VX, SPIRITO_VY,
+  GUARDIANO_VITA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_GIRATA, GUARDIANO_FUGA, GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO,
+  SGUARDO_LUNGO, LUCE_V, LUCI_MAX, SAETTA_V, FULMINE_OGNI, FULMINI_MAX, type Saetta,
 } from '../game/types';
+import { G_LATO, pixelGuardiano, portone } from '../render/guardiano';
 import { pilota, schemiDemo } from '../game/demo';
 import { BODY, POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
 import {
@@ -107,6 +111,7 @@ function run(s: GameState, n: number, input: Input = NO_INPUT): void {
 /** Toglie nemici e bolle occupate da tutte le stanze dello schema. */
 function svuotaTutto(s: GameState): void {
   s.enemies = [];
+  s.guardiano = null; // anche il boss di passaggio (SR-GUARDIANO)
   s.bubbles = s.bubbles.filter((b) => !b.trapped);
   for (const r of s.rooms) {
     r.enemies = [];
@@ -921,7 +926,7 @@ describe('Raggiungibilità', () => {
     const roofed = ledge.slice();
     put(roofed, 21, 17, 22); // tetto 3 righe sopra: fra l'apice del salto e la sporgenza
     const blocked = (grid: string[]): boolean =>
-      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false, acqua: null, vento: false, posto: null, player2: null, waterEvery: 540 })
+      unreachable({ name: 't', theme: 0, grid, player: { col: 2, row: 23 }, enemies: [], waterFrom: 'sotto', waterAfter: 0, doors: [], palestra: false, notte: false, dallAlto: false, acqua: null, vento: false, guardiano: false, posto: null, player2: null, waterEvery: 540 })
         .some((sp) => sp.row === 22 && sp.col === 19);
     expect(blocked(ledge)).toBe(false); // senza tetto ci si arriva con un salto
     expect(blocked(roofed)).toBe(true); // con il tetto la discesa si fermerebbe sul tetto
@@ -2293,10 +2298,10 @@ describe('Acqua', () => {
 
 describe('Campagna', () => {
   it('SSR-CAMP-01: un solo elenco con i livelli iniziali e tutti gli schemi, senza doppioni', () => {
-    expect(CAMPAGNA).toHaveLength(LEVELS.length + SCHEMI.length + CAVA.length + CAVA_ALTRI.length);
+    expect(CAMPAGNA).toHaveLength(LEVELS.length + SCHEMI.length + CAVA.length + CAVA_ALTRI.length + CASTELLO.length);
     const nomi = CAMPAGNA.map((d) => d.name);
     expect(new Set(nomi).size).toBe(nomi.length);
-    for (const d of [...LEVELS, ...SCHEMI, ...CAVA, ...CAVA_ALTRI]) expect(nomi).toContain(d.name);
+    for (const d of [...LEVELS, ...SCHEMI, ...CAVA, ...CAVA_ALTRI, ...CASTELLO]) expect(nomi).toContain(d.name);
   });
 
   it('SSR-CAMP-02: è ordinata per atto della storia e, dentro l\'atto, per posto fissato o per difficoltà crescente', () => {
@@ -5287,7 +5292,7 @@ describe('Prato e parti della discesa (SR-PARTI, SR-FIORE, SR-RIVA2)', () => {
     expect(PARTI_CAMPAGNA[0]!.indici).toHaveLength(5);
     expect(PARTI_CAMPAGNA[1]!.indici).toHaveLength(10);
     expect(PARTI_CAMPAGNA[2]!.indici).toHaveLength(6);
-    expect(PARTI_CAMPAGNA[4]!.indici.map((i) => CAMPAGNA[i]!.name)).toEqual(['Mais']);
+    expect(PARTI_CAMPAGNA[4]!.indici.map((i) => CAMPAGNA[i]!.name)).toEqual(['Portone', 'Mais']);
     // ogni schema in una sola parte, in ordine
     expect(PARTI_CAMPAGNA.flatMap((p) => p.indici)).toEqual(CAMPAGNA.map((_, i) => i));
   });
@@ -6298,7 +6303,7 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
     s.allow2P = false;
     expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', '1 GIOCATORE', 'OPZIONI', '< > SCEGLI   BOLLA CONFERMA']);
     s.titolo = 'opzioni';
-    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', 'GIOCO: CAMPAGNA', 'ABOUT', 'INDIETRO', '40 schemi, dal più facile al più duro', '< > SCEGLI   BOLLA CONFERMA']);
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', 'GIOCO: CAMPAGNA', 'ABOUT', 'INDIETRO', '41 schemi, dal più facile al più duro', '< > SCEGLI   BOLLA CONFERMA']);
     // la firma è nell'angolo in basso a destra
     {
       const { ctx } = registratore();
@@ -6354,7 +6359,7 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
   it('SSR-DEMO-01: dietro il titolo si gioca da sola una demo su uno schema a caso della campagna, mai buio', () => {
     const scelti = schemiDemo(CAMPAGNA);
     expect(scelti.length).toBeGreaterThan(30);
-    for (let i = 0; i < CAMPAGNA.length; i++) expect(scelti.includes(i), CAMPAGNA[i]!.name).toBe(!CAMPAGNA[i]!.notte);
+    for (let i = 0; i < CAMPAGNA.length; i++) expect(scelti.includes(i), CAMPAGNA[i]!.name).toBe(!CAMPAGNA[i]!.notte && !CAMPAGNA[i]!.guardiano);
     const s = createGame(7);
     expect(s.demo).toBeNull();
     step(s, NO_INPUT);
@@ -6959,5 +6964,410 @@ describe('Rana animata (v1.40)', () => {
     expect(passo).toContain(`drawImage(·,0.00,0.00,16.00,${ZAMPE_RIGA.toFixed(2)},${x.toFixed(2)},${y0.toFixed(2)},16.00,${ZAMPE_RIGA.toFixed(2)})`);
     expect(passo).toContain(`drawImage(·,0.00,${ZAMPE_RIGA.toFixed(2)},16.00,3.00,${x.toFixed(2)},${(y0 + ZAMPE_RIGA).toFixed(2)},16.00,3.00)`);
 
+  });
+});
+
+
+// ---------------------------------------------------------------- il Guardiano (v1.41)
+
+/** Lo schema del Guardiano senza i mostri d'inizio, con la rana che non muore: si prova il boss da solo. */
+function guardiano(): GameState {
+  const s = playing(livello('Portone'));
+  s.enemies = [];
+  s.bubbles = [];
+  s.dev.godMode = true;
+  return s;
+}
+
+/** Gli eventi sonori di n tick. */
+function eventiDi(s: GameState, n: number): string[] {
+  const visti: string[] = [];
+  for (let i = 0; i < n; i++) {
+    step(s, NO_INPUT);
+    visti.push(...s.events);
+  }
+  return visti;
+}
+
+function saetta(s: GameState, x: number, y: number, vx: number, di: 1 | 2 = 1): Saetta {
+  const z: Saetta = { id: s.nextId++, x, y, vx, di };
+  s.saette.push(z);
+  return z;
+}
+
+/** Saetta che arriva sul Guardiano da dietro, cioè correndo nel verso in cui guarda. */
+function diSpalle(s: GameState): Saetta {
+  const g = s.guardiano!;
+  return saetta(s, g.facing > 0 ? g.x - ENT : g.x + LATO_GUARDIANO, g.y + ENT / 2, g.facing * SAETTA_V);
+}
+
+describe('Il Guardiano del portone (v1.41)', () => {
+  it('SSR-GUARDIANO-01: il primo schema del palazzo è il Portone, col Guardiano grande il doppio in alto, a vita piena; finché c\'è lui lo schema non finisce e la tempesta non arriva', () => {
+    expect(PARTI_CAMPAGNA[4]!.indici.map((i) => CAMPAGNA[i]!.name)[0]).toBe('Portone');
+    const s = guardiano();
+    const g = s.guardiano!;
+    expect(g).toEqual(nuovoGuardiano());
+    expect(LATO_GUARDIANO).toBe(2 * ENT);
+    expect(g.vita).toBe(GUARDIANO_VITA);
+    expect(GUARDIANO_VITA).toBe(12); // dodici fulmini, deciso (DEC-152)
+    expect(g.y).toBeLessThan(4 * TILE);
+    expect(s.luci).toEqual([]);
+    expect(s.saette).toEqual([]);
+    run(s, T.STORM + 60);
+    expect(s.mode).toBe('play');
+    expect(s.storm).toBeNull();
+    expect(s.guardiano).not.toBeNull();
+    // negli altri schemi non c'è
+    expect(playing(livello('Mais')).guardiano).toBeNull();
+    expect(unreachable(parseLevel(CASTELLO[0]!))).toEqual([]);
+  });
+
+  it('SSR-GUARDIANO-02: fluttua in orizzontale di GUARDIANO_V a tick, alla stessa altezza, e torna indietro ai lati', () => {
+    const s = guardiano();
+    const g = s.guardiano!;
+    const y = g.y;
+    const x0 = g.x;
+    run(s, 1);
+    expect(Math.abs(g.x - x0)).toBe(GUARDIANO_V);
+    let min = Infinity;
+    let max = -Infinity;
+    for (let i = 0; i < 1500; i++) {
+      run(s, 1);
+      min = Math.min(min, g.x);
+      max = Math.max(max, g.x);
+      expect(g.y).toBe(y);
+    }
+    expect(min).toBe(WALL_L + TILE);
+    expect(max).toBe(WALL_R - ENT - TILE);
+  });
+
+  it('SSR-GUARDIANO-03: si gira verso la rana, ma non più spesso di una volta ogni GUARDIANO_GIRATA tick: gli si può passare alle spalle', () => {
+    const s = guardiano();
+    const g = s.guardiano!;
+    g.vx = 0;
+    s.player.x = WALL_R; // a destra
+    run(s, 1);
+    expect(g.facing).toBe(1);
+    expect(g.girata).toBe(GUARDIANO_GIRATA);
+    s.player.x = WALL_L; // subito a sinistra: per un po' gli resta alle spalle
+    run(s, GUARDIANO_GIRATA - 1);
+    expect(g.facing).toBe(1);
+    run(s, 1);
+    expect(g.facing).toBe(-1);
+  });
+
+  it('SSR-GUARDIANO-04: lo sguardo spegne le bolle che ha davanti o addosso, non quelle alle spalle, né le bolle fulmine o con un mostro', () => {
+    const s = guardiano();
+    const g = s.guardiano!;
+    g.vx = 0;
+    s.player.x = WALL_R;
+    run(s, 1);
+    expect(g.facing).toBe(1);
+    s.bubbles = [];
+    const davanti = bubble(s, g.x + LATO_GUARDIANO + (SGUARDO_LUNGO * SUB) / 2 - ENT / 2, g.y + ENT / 2);
+    const lontana = bubble(s, g.x + LATO_GUARDIANO + SGUARDO_LUNGO * SUB + ENT, g.y + ENT / 2);
+    const dietro = bubble(s, g.x - 2 * ENT, g.y + ENT / 2);
+    const fulmine = bubble(s, davanti.x, davanti.y);
+    fulmine.fulmine = true;
+    const piena = bubble(s, davanti.x, davanti.y, { kind: 'pelosetto', angry: false });
+    for (const b of [davanti, lontana, dietro, fulmine, piena]) b.phase = 'float';
+    const visti = eventiDi(s, 1);
+    expect(s.bubbles).not.toContain(davanti);
+    expect(visti).toContain('sguardo');
+    for (const b of [lontana, dietro, fulmine, piena]) expect(s.bubbles).toContain(b);
+    const addosso = bubble(s, g.x + ENT / 2, g.y + ENT / 2);
+    run(s, 1);
+    expect(s.bubbles).not.toContain(addosso);
+  });
+
+  it('SSR-GUARDIANO-05: una saetta lo ferisce solo di spalle: un colpo, 1000 punti e il lampo; di fronte si spegne senza fargli niente', () => {
+    const s = guardiano();
+    const g = s.guardiano!;
+    g.vx = 0;
+    s.player.x = WALL_R;
+    run(s, 1);
+    const davanti = saetta(s, g.x + LATO_GUARDIANO + ENT, g.y + ENT / 2, -SAETTA_V);
+    const visti = eventiDi(s, 5);
+    expect(s.saette).not.toContain(davanti);
+    expect(g.vita).toBe(GUARDIANO_VITA);
+    expect(visti).toContain('sguardo');
+    const punti = s.score;
+    const z = diSpalle(s);
+    const colpi = eventiDi(s, 5);
+    expect(s.saette).not.toContain(z);
+    expect(g.vita).toBe(GUARDIANO_VITA - 1);
+    expect(g.colpito).toBeGreaterThan(0);
+    expect(colpi).toContain('colpo');
+    expect(s.score - punti).toBe(1000);
+  });
+
+  it('SSR-GUARDIANO-06: al dodicesimo colpo resta imbollato e fermo; la rana che lo tocca lo scoppia: premio grande, i mostri volano via, e lo schema finisce', () => {
+    const s = guardiano();
+    const g = s.guardiano!;
+    g.vx = 0;
+    s.player.x = WALL_R;
+    run(s, 1);
+    const visti: string[] = [];
+    for (let k = 0; k < GUARDIANO_VITA; k++) {
+      expect(g.imbollato).toBe(0);
+      diSpalle(s);
+      visti.push(...eventiDi(s, 5));
+    }
+    expect(g.vita).toBe(0);
+    expect(g.imbollato).toBeGreaterThan(0);
+    expect(visti.filter((e) => e === 'colpo')).toHaveLength(GUARDIANO_VITA);
+    expect(visti).toContain('trap');
+    // imbollato non uccide e non si muove di lato
+    s.dev.godMode = false;
+    s.player.invuln = 0;
+    const x = g.x;
+    run(s, 10);
+    expect(g.x).toBe(x);
+    expect(s.player.dead).toBe(0);
+    s.enemies = [nemico(s, 'pelosetto', 6 * TILE, 23 * TILE)];
+    const punti = s.score;
+    s.player.x = g.x;
+    s.player.y = g.y;
+    run(s, 1);
+    expect(s.guardiano).toBeNull();
+    expect(s.score - punti).toBeGreaterThanOrEqual(GUARDIANO_PREMIO);
+    expect(s.enemies).toEqual([]);
+    expect(s.items.some((it) => it.spirito === 'pelosetto')).toBe(true);
+    expect(s.luci).toEqual([]);
+    run(s, 300);
+    expect(s.mode).not.toBe('play');
+  });
+
+  it('SSR-GUARDIANO-07: se nessuno lo scoppia, dopo GUARDIANO_FUGA tick esce dalla bolla con un terzo della vita', () => {
+    const s = guardiano();
+    const g = s.guardiano!;
+    g.vita = 0;
+    g.imbollato = 1;
+    g.vx = 0;
+    s.player.x = WALL_L;
+    s.player.y = 23 * TILE;
+    run(s, GUARDIANO_FUGA - 2);
+    expect(g.imbollato).toBeGreaterThan(0);
+    const visti = eventiDi(s, 1);
+    expect(g.imbollato).toBe(0);
+    expect(g.vita).toBe(Math.ceil(GUARDIANO_VITA / 3));
+    expect(g.vx).toBe(GUARDIANO_V);
+    expect(visti).toContain('escape');
+  });
+
+  it('SSR-GUARDIANO-08: spara una palla di luce verso la rana ogni GUARDIANO_SPARO tick, al più LUCI_MAX; una bolla la spegne e chi l\'ha soffiata fa 100 punti; se tocca la rana la uccide', () => {
+    const s = guardiano();
+    const g = s.guardiano!;
+    g.vx = 0;
+    run(s, GUARDIANO_SPARO - 1);
+    expect(s.luci).toEqual([]);
+    expect(eventiDi(s, 1)).toContain('luce');
+    expect(s.luci).toHaveLength(1);
+    const l = s.luci[0]!;
+    expect(Math.hypot(l.vx, l.vy)).toBeGreaterThan(LUCE_V - 2);
+    expect(Math.hypot(l.vx, l.vy)).toBeLessThan(LUCE_V + 2);
+    expect(l.vy).toBeGreaterThan(0); // la rana è in basso
+    // luci ferme a mezz'aria: si accumulano fino a LUCI_MAX, non oltre
+    for (let i = 0; i < GUARDIANO_SPARO * (LUCI_MAX + 2); i++) {
+      run(s, 1);
+      for (const q of s.luci) { q.vx = 0; q.vy = 0; q.age = 0; }
+    }
+    expect(s.luci).toHaveLength(LUCI_MAX);
+    // una bolla del secondo giocatore la spegne
+    const c = coop(livello('Portone'));
+    c.enemies = [];
+    c.dev.godMode = true;
+    const luce = { id: c.nextId++, x: 14 * TILE, y: 12 * TILE, vx: 0, vy: 0, age: 0 };
+    c.luci = [luce];
+    const b = bubble(c, luce.x, luce.y);
+    b.di = 2;
+    const p2 = c.score2;
+    const p1 = c.score;
+    run(c, 1);
+    expect(c.luci).not.toContain(luce);
+    expect(c.bubbles).not.toContain(b);
+    expect(c.score2 - p2).toBe(100);
+    expect(c.score).toBe(p1);
+    // sulla rana: la uccide
+    const m = guardiano();
+    m.dev.godMode = false;
+    m.player.invuln = 0;
+    m.luci = [{ id: m.nextId++, x: m.player.x, y: m.player.y, vx: 0, vy: 0, age: 0 }];
+    run(m, 1);
+    expect(m.player.dead).toBeGreaterThan(0);
+  });
+
+  it('SSR-GUARDIANO-09: fa nascere Pelosetti e a volte pipistrelli ogni GUARDIANO_NASCITA tick, ma mai oltre GUARDIANO_MOSTRI_MAX in campo', () => {
+    const s = guardiano();
+    const visti = new Set<EnemyKind>();
+    let max = 0;
+    for (let i = 0; i < GUARDIANO_NASCITA * 40; i++) {
+      run(s, 1);
+      for (const e of s.enemies) visti.add(e.kind);
+      max = Math.max(max, s.enemies.length);
+    }
+    expect(GUARDIANO_MOSTRI_MAX).toBe(5);
+    expect(max).toBe(GUARDIANO_MOSTRI_MAX);
+    expect([...visti].sort()).toEqual(['pelosetto', 'pipistrello']);
+    // cadenza: il primo nasce dopo GUARDIANO_NASCITA tick
+    const t = guardiano();
+    run(t, GUARDIANO_NASCITA - 1);
+    expect(t.enemies).toHaveLength(0);
+    expect(eventiDi(t, 1)).toContain('spit');
+    expect(t.enemies).toHaveLength(1);
+  });
+
+  it('SSR-GUARDIANO-10: dal fondo salgono bolle fulmine, ogni FULMINE_OGNI tick, al più FULMINI_MAX; scoppiata, una manda una saetta dove guarda chi la scoppia, e la saetta sconfigge i mostri', () => {
+    const s = guardiano();
+    s.player.x = WALL_L; // lontano dal centro, dove salgono
+    let piu = 0;
+    for (let i = 0; i < FULMINE_OGNI * (FULMINI_MAX + 6); i++) {
+      run(s, 1);
+      s.player.y = TOP_Y; // in alto a sinistra: non le scoppia
+      const n = s.bubbles.filter((b) => b.fulmine).length;
+      expect(n).toBeLessThanOrEqual(FULMINI_MAX);
+      piu = Math.max(piu, n);
+    }
+    expect(piu).toBe(FULMINI_MAX);
+    // non scadono come le altre bolle: restano finché qualcuno non le scoppia
+    expect(s.bubbles.filter((b) => b.fulmine && b.age > T.BUBBLE_LIFE)).not.toHaveLength(0);
+    expect(s.bubbles.filter((b) => b.fulmine)).toHaveLength(FULMINI_MAX);
+    const t = guardiano();
+    const comparse: number[] = [];
+    let nuova: { y: number } | undefined;
+    for (let i = 1; i <= 2 * FULMINE_OGNI + 1; i++) {
+      const prima = new Set(t.bubbles.map((b) => b.id));
+      run(t, 1);
+      const qui = t.bubbles.find((b) => b.fulmine && !prima.has(b.id));
+      if (qui) { comparse.push(t.levelTick); nuova ??= { y: qui.y }; }
+    }
+    // la prima subito, poi una ogni FULMINE_OGNI tick
+    expect(comparse).toEqual([1, 1 + FULMINE_OGNI, 1 + 2 * FULMINE_OGNI]);
+    expect(nuova).toBeDefined();
+    if (!nuova) return;
+    expect(nuova.y).toBeGreaterThan((ROWS - 4) * TILE);
+    expect(nuova.y).toBeLessThanOrEqual((ROWS - 3) * TILE);
+    // scoppio con la rana girata a sinistra
+    const c = coop(livello('Portone'));
+    c.enemies = [];
+    c.bubbles = [];
+    c.dev.godMode = true;
+    const p2 = c.player2!;
+    p2.facing = -1;
+    p2.x = 16 * TILE;
+    p2.y = 18 * TILE;
+    const b = bubble(c, p2.x, p2.y);
+    b.fulmine = true;
+    const visti = eventiDi(c, 1);
+    expect(c.bubbles).not.toContain(b);
+    expect(c.saette).toHaveLength(1);
+    expect(c.saette[0]!.vx).toBe(-SAETTA_V);
+    expect(c.saette[0]!.di).toBe(2);
+    expect(visti).toContain('saetta');
+    const e = nemico(c, 'pelosetto', c.saette[0]!.x - 2 * SAETTA_V, c.saette[0]!.y);
+    e.asleep = 0;
+    c.enemies = [e];
+    const punti = c.score2;
+    run(c, 4);
+    expect(c.enemies).not.toContain(e);
+    expect(c.score2 - punti).toBeGreaterThanOrEqual(1000);
+    expect(c.items.some((it) => it.spirito === 'pelosetto')).toBe(true);
+  });
+
+  it('SSR-GUARDIANO-11: toccarlo libero uccide la rana', () => {
+    const s = guardiano();
+    s.dev.godMode = false;
+    s.player.invuln = 0;
+    const g = s.guardiano!;
+    g.vx = 0;
+    s.player.x = g.x + ENT / 2;
+    s.player.y = g.y + ENT / 2;
+    run(s, 1);
+    expect(s.player.dead).toBeGreaterThan(0);
+  });
+
+  it('SSR-GUARDIANO-12: in due giocatori si gira verso la rana più vicina e la saetta del secondo dà i punti al secondo', () => {
+    const c = coop(livello('Portone'));
+    c.enemies = [];
+    c.dev.godMode = true;
+    const g = c.guardiano!;
+    g.vx = 0;
+    c.player.x = WALL_L;
+    c.player.y = 23 * TILE;
+    c.player2!.x = g.x + LATO_GUARDIANO + 2 * ENT;
+    c.player2!.y = g.y;
+    run(c, 1);
+    expect(g.facing).toBe(1);
+    const p1 = c.score;
+    const p2 = c.score2;
+    const z = diSpalle(c);
+    z.di = 2;
+    run(c, 2);
+    expect(g.vita).toBe(GUARDIANO_VITA - 1);
+    expect(c.score2 - p2).toBe(1000);
+    expect(c.score).toBe(p1);
+  });
+
+  it('SSR-GUARDIANO-13: il disegno: arrossisce coi colpi, la cresta sta sul dorso, la barra della vita ha un segmento acceso per colpo che manca', () => {
+    const rossoMedio = (px: string[][]): number => {
+      let r = 0;
+      let n = 0;
+      for (const riga of px) for (const c of riga) if (c && c !== '#ffffff') { r += parseInt(c.slice(1, 3), 16) - parseInt(c.slice(5, 7), 16); n++; }
+      return r / n;
+    };
+    expect(pixelGuardiano(1, 1).length).toBe(G_LATO);
+    expect(rossoMedio(pixelGuardiano(1, 1))).toBeGreaterThan(rossoMedio(pixelGuardiano(1, 0)) + 20);
+    // la cresta sta nella metà bassa; la palpebra, anch'essa di bronzo, in alto
+    const bronzo = (px: string[][], sinistra: boolean): number =>
+      px.slice(17).flatMap((riga) => riga.filter((c, x) => c === '#c8a860' && (x < 16) === sinistra)).length;
+    // guarda a destra: la cresta è a sinistra, e viceversa
+    expect(bronzo(pixelGuardiano(1, 0), true)).toBeGreaterThan(4);
+    expect(bronzo(pixelGuardiano(1, 0), false)).toBe(0);
+    expect(bronzo(pixelGuardiano(-1, 0), true)).toBe(0);
+    expect(pixelGuardiano(1, 0, true).flat().filter((c) => c === '#ffffff').length).toBeGreaterThan(200);
+    const s = guardiano();
+    s.guardiano!.vita = 5;
+    const reg = registratore();
+    new Renderer(reg.ctx, telaFinta()).draw(s, false);
+    expect(reg.log.filter((l) => l === 'fillStyle=#e63042')).toHaveLength(5);
+    expect(reg.log.filter((l) => l === 'fillStyle=#502e46')).toHaveLength(GUARDIANO_VITA - 5);
+    const m = registratore();
+    new MatrixRenderer(m.ctx, telaFinta()).draw(s, false);
+    expect(m.testi).toContain('▮▮▮▮▮▯▯▯▯▯▯▯');
+    expect(m.testi).toContain('◉');
+    // la bolla fulmine vecchia non lampeggia come quelle che stanno per sparire (non scade)
+    const archi = (eta: number, fulmine: boolean): number => {
+      const q = guardiano();
+      q.tick = 4; // fase in cui le bolle in scadenza non si disegnano
+      const b = bubble(q, 14 * TILE, 12 * TILE);
+      b.age = eta;
+      if (fulmine) b.fulmine = true;
+      const r = registratore();
+      new Renderer(r.ctx, telaFinta()).draw(q, false);
+      return r.log.filter((l) => l.startsWith('arc(')).length;
+    };
+    expect(archi(T.BUBBLE_LIFE - 10, true)).toBe(archi(0, true));
+    expect(archi(T.BUBBLE_LIFE - 10, false)).toBeLessThan(archi(0, false));
+  });
+
+  it('SSR-GUARDIANO-14: il portone sta sullo sfondo dello schema del Guardiano e solo lì; ha la forma di un arco', () => {
+    const strati = (s: GameState): string[] => {
+      const log: string[] = [];
+      const tela = (): HTMLCanvasElement => {
+        const r = registratore();
+        return { width: 0, height: 0, getContext: () => { const c = r.ctx; queueMicrotask(() => undefined); return new Proxy(c as object, { get: (t, k) => { const v = (t as Record<string | symbol, unknown>)[k]; return v; } }) as CanvasRenderingContext2D; }, get log() { return r.log; } } as unknown as HTMLCanvasElement;
+      };
+      const tele: { log: string[] }[] = [];
+      new Renderer(registratore().ctx, () => { const t = tela(); tele.push(t as unknown as { log: string[] }); return t; }).draw(s, false);
+      for (const t of tele) log.push(...t.log);
+      return log;
+    };
+    const legno = (s: GameState): number => strati(s).filter((l) => l === 'fillStyle=#6e3e1e').length;
+    expect(legno(guardiano())).toBeGreaterThan(50);
+    expect(legno(playing(livello('Mais')))).toBe(0);
+    const p = portone(0, 0, 96, 128);
+    const larghezza = (y: number): number => Math.max(0, ...p.filter((q) => q[1] === y && q[4] === '#767096').map((q) => q[2]));
+    expect(larghezza(2)).toBeLessThan(larghezza(40));
+    expect(larghezza(100)).toBe(96);
   });
 });

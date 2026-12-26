@@ -4,7 +4,7 @@
  * funzione pura di colonna, riga e tick, quindi due disegni dello stesso stato sono identici.
  */
 import {
-  COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
+  GUARDIANO_VITA, COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type EnemyKind, type Facing, type GameState, type ItemKind, type ParsedLevel, type PowerKind,
 } from '../game/types';
 import { posaRana } from './posa';
@@ -161,6 +161,20 @@ export class MatrixRenderer {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.font = `bold ${TILE_PX}px ${FONT}`;
+      if (level.guardiano) {
+        // il portone sullo sfondo (SR-GUARDIANO): l'arco e le ante in glifi spenti
+        g.fillStyle = GREEN.dim;
+        for (let r = 9; r < ROWS - 1; r++) {
+          for (let col = 10; col < 22; col++) {
+            const dx = col + 0.5 - 16;
+            const dy = 15 - r;
+            const dentro = r >= 15 || dx * dx + dy * dy <= 36;
+            if (!dentro) continue;
+            const bordo = col === 10 || col === 21 || (r < 15 && dx * dx + dy * dy > 20);
+            g.fillText(bordo ? '▒' : col === 15 || col === 16 ? '|' : r % 4 === 0 ? '=' : '·', col * TILE_PX + TILE_PX / 2, r * TILE_PX + TILE_PX / 2);
+          }
+        }
+      }
       level.grid.forEach((row, r) => {
         for (let col = 0; col < row.length; col++) {
           const t = row.charAt(col);
@@ -271,7 +285,7 @@ export class MatrixRenderer {
     for (const b of s.bubbles) {
       const x = px(b.x);
       const y = px(b.y) + HUD_H;
-      if (!b.trapped && b.age > T.BUBBLE_LIFE - 90 && (s.tick >> 2) & 1) continue;
+      if (!b.trapped && !b.fulmine && b.age > T.BUBBLE_LIFE - 90 && (s.tick >> 2) & 1) continue;
       if (b.trapped) {
         const limite = b.trapped.angry ? T.TRAP_TIME_ANGRY : T.TRAP_TIME;
         const avviso = b.age > limite - 120 && (s.tick >> 3) & 1;
@@ -279,7 +293,9 @@ export class MatrixRenderer {
       }
       const r = b.phase === 'shot' ? 12 : 18;
       this.glyph('O', x + 8, y + 8, r, b.trapped ? GREEN.bright : GREEN.cold);
+      if (b.fulmine) this.glyph('ϟ', x + 8, y + 8, 10, GREEN.gold);
     }
+    this.guardiano(s);
     for (const p of players(s)) if (!isOut(p)) this.player(s, p, p === s.player2 ? GREEN.cold : GREEN.head);
     if (s.storm) {
       const blink = (s.tick >> 2) & 1 ? GREEN.danger : GREEN.gold;
@@ -288,6 +304,32 @@ export class MatrixRenderer {
     for (const pu of s.popups) {
       this.text(pu.text, px(pu.x) + 8, px(pu.y) + HUD_H, 7, pu.text.endsWith('!') ? GREEN.danger : GREEN.head);
     }
+  }
+
+  /**
+   * Il Guardiano in glifi (SR-GUARDIANO): un occhio grande "(◉)" su 4×4 caselle, con la cresta "]]"
+   * sul dorso; si fa rosso coi fulmini presi e imbollato sta in una "O" grande. Le palle di luce
+   * sono "*", le saette "≡>". La vita è una fila di "▮" sul soffitto.
+   */
+  private guardiano(s: GameState): void {
+    for (const l of s.luci) this.glyph('*', px(l.x) + 8, px(l.y) + HUD_H + 8, 12, GREEN.gold);
+    for (const z of s.saette) this.text(z.vx > 0 ? '≡>' : '<≡', px(z.x) + 8, px(z.y) + HUD_H + 8, 9, GREEN.head);
+    const gd = s.guardiano;
+    if (!gd) return;
+    const x = px(gd.x);
+    const y = px(gd.y) + HUD_H;
+    const colpito = gd.colpito > 0 && (gd.colpito >> 2) & 1;
+    const colore = colpito ? GREEN.head : gd.vita <= GUARDIANO_VITA / 2 ? GREEN.danger : GREEN.bright;
+    const avanti = gd.facing > 0;
+    this.glyph('(', x + 6, y + 16, 26, colore);
+    this.glyph(')', x + 26, y + 16, 26, colore);
+    this.glyph('◉', x + 16 + (avanti ? 3 : -3), y + 16, 16, gd.vita <= 3 ? GREEN.danger : GREEN.head);
+    this.glyph(avanti ? '[' : ']', x + (avanti ? 2 : 30), y + 16, 12, GREEN.gold);
+    this.glyph('\'', x + 16, y + 3, 8, colore);
+    if (gd.imbollato > 0) this.glyph('O', x + 16, y + 16, 44, GREEN.cold);
+    let barra = '';
+    for (let i = 0; i < GUARDIANO_VITA; i++) barra += i < gd.vita ? '▮' : '▯';
+    this.text(barra, VIEW_W / 2, HUD_H + 4, 7, GREEN.danger);
   }
 
   private player(s: GameState, p: GameState['player'], colore: string): void {

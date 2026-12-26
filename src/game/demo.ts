@@ -17,9 +17,9 @@ const ADDOSSO = 2 * TILE;
 const FERMO_MAX = 40;
 const SVOLTA = 40;
 
-/** Schemi buoni per la demo: tutti tranne quelli bui, che dietro il titolo non si apprezzano. */
+/** Schemi buoni per la demo: tutti tranne quelli bui, che dietro il titolo non si apprezzano, e il Guardiano. */
 export function schemiDemo(defs: readonly LevelDef[]): number[] {
-  return defs.flatMap((d, i) => (d.notte ? [] : [i]));
+  return defs.flatMap((d, i) => (d.notte || d.guardiano ? [] : [i]));
 }
 
 /** Comandi della rana della demo per questo tick. Aggiorna la memoria della guida dentro `d`. */

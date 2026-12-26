@@ -41,6 +41,8 @@ export interface LevelDef {
   readonly acqua?: number;
   /** Vento a raffiche che spinge in alto le bolle, fuori dal soffitto e dentro dal pavimento (SR-VENTO). */
   readonly vento?: boolean;
+  /** Schema del Guardiano (SR-GUARDIANO): il boss davanti al portone, con le bolle fulmine. */
+  readonly guardiano?: boolean;
   /** Posto fisso dentro la parte della discesa, per seguire la trama invece della difficoltà (SR-ATTI). */
   readonly posto?: number;
 }
@@ -328,6 +330,7 @@ export function parseLevel(def: LevelDef): ParsedLevel {
     dallAlto: def.dallAlto ?? false,
     acqua: def.acqua ?? null,
     vento: def.vento ?? false,
+    guardiano: def.guardiano ?? false,
     posto: def.posto ?? null,
     player2,
   };

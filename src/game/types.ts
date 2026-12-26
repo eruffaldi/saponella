@@ -74,6 +74,27 @@ export const TICKS_PER_SEC = 60;
 
 /** Durate in tick (60 Hz). */
 /** Schermata d'inizio (SR-TITOLO, SR-DEMO). */
+/** Il Guardiano (SR-GUARDIANO): fulmini per imbollarlo, velocità, tempi, mostri in campo, sguardo. */
+export const GUARDIANO_VITA = 12;
+export const GUARDIANO_V = 5;
+export const GUARDIANO_SPARO = 150;
+export const GUARDIANO_NASCITA = 480;
+export const GUARDIANO_GIRATA = 90;
+/** Dopo tanto tempo imbollato ne esce, con un terzo della vita. */
+export const GUARDIANO_FUGA = 600;
+export const GUARDIANO_MOSTRI_MAX = 5;
+export const GUARDIANO_PREMIO = 10_000;
+/** Davanti all'occhio, per quanti pixel le bolle svaniscono, e quanto sopra e sotto. */
+export const SGUARDO_LUNGO = 48;
+export const SGUARDO_ALTO = 16;
+export const LUCE_V = 14;
+export const LUCE_VITA = 600;
+export const LUCI_MAX = 4;
+export const SAETTA_V = 96;
+/** Ogni quanti tick entra dal basso una bolla fulmine, e quante al più insieme. */
+export const FULMINE_OGNI = 210;
+export const FULMINI_MAX = 3;
+
 /** Volo del mostro sconfitto (SR-SPIRITO): spinta di lato (più un poco a caso) e verso l'alto. */
 export const SPIRITO_VX = 28;
 export const SPIRITO_VX_CASO = 16;
@@ -195,6 +216,8 @@ export const SFX_NAMES = [
   'jump', 'shoot', 'trap', 'pop', 'pickup', 'death',
   'clear', 'hurry', 'escape', 'start', 'bounce', 'powerup', 'spit', 'menu', 'shield', 'empty', 'stun',
   'water', 'splash', 'split', 'door', 'pianto', 'serie', 'crepa', 'frana', 'vento',
+  // il Guardiano (SR-GUARDIANO): palla di luce sparata, saetta, colpo di spalle, sguardo che spegne
+  'luce', 'saetta', 'colpo', 'sguardo',
   // jingle (SR-MUSICA): inizio partita, inizio di uno schema nuovo, arrivo della tempesta
   'partita', 'schema', 'tempesta',
 ] as const;
@@ -299,6 +322,50 @@ export interface Bubble {
   leggera?: boolean;
   /** Chi l'ha soffiata, in cooperativa (SR-SPINTA): 1 o 2. */
   di?: 1 | 2;
+  /** Bolla fulmine (SR-GUARDIANO): scoppiata, lancia una saetta orizzontale. */
+  fulmine?: true;
+}
+
+/**
+ * Il Guardiano (SR-GUARDIANO): boss di passaggio davanti al portone del castello, grande il doppio
+ * (32 pixel). Posizione dell'angolo in alto a sinistra.
+ */
+export interface Guardiano {
+  x: number;
+  y: number;
+  vx: number;
+  /** Dove guarda: l'occhio è da questa parte, le spalle dall'altra. */
+  facing: Facing;
+  /** Fulmini che mancano per imbollarlo. */
+  vita: number;
+  /** Tick di lampo dopo un colpo. */
+  colpito: number;
+  /** Tick alla prossima palla di luce, al prossimo mostro, alla prossima girata possibile. */
+  sparo: number;
+  nascita: number;
+  girata: number;
+  /** Tick da quando è imbollato (0: libero). */
+  imbollato: number;
+}
+
+/** Palla di luce del Guardiano (SR-GUARDIANO): lenta, dritta verso dove era la rana. */
+export interface Luce {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+}
+
+/** Saetta di una bolla fulmine (SR-GUARDIANO): corre in orizzontale attraverso tutto. */
+export interface Saetta {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  /** Chi l'ha liberata. */
+  di: 1 | 2;
 }
 
 /** Proiettile sputato da Spruzzo. */
@@ -385,6 +452,8 @@ export interface ParsedLevel {
   acqua: number | null;
   /** Vento a raffiche che spinge in alto tutte le bolle (SR-VENTO). */
   vento: boolean;
+  /** Schema del Guardiano (SR-GUARDIANO). */
+  guardiano: boolean;
   /** Ordine dentro la parte della discesa, se lo schema lo fissa (SR-ATTI). */
   posto: number | null;
   /** ROWS stringhe di COLS caratteri: '#' ripiano, 'B' blocco, 'R' roccia friabile, '.' vuoto. */
@@ -521,6 +590,10 @@ export interface GameState {
   titolo: Titolo;
   /** Voce del menu del titolo col cursore. */
   menuVoce: number;
+  /** Il Guardiano, le sue palle di luce e le saette delle bolle fulmine (SR-GUARDIANO). */
+  guardiano: Guardiano | null;
+  luci: Luce[];
+  saette: Saetta[];
   /** Partita dimostrativa che si gioca da sola dietro il titolo (SR-DEMO); null fuori dal titolo. */
   demo: Demo | null;
   /** Quante demo sono partite: dà il seme della prossima (SR-DEMO). */

@@ -13,6 +13,9 @@ import {
   WALL_R, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
   TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, FRIABILE_COLPI, PELOSETTO_COLPI, PELOSETTO_ARRETRA,
   BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, VENTO_V, SPIRITO_VX, SPIRITO_VX_CASO, SPIRITO_VY,
+  type Guardiano, GUARDIANO_VITA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_GIRATA, GUARDIANO_FUGA,
+  GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO, SGUARDO_LUNGO, SGUARDO_ALTO, LUCE_V, LUCE_VITA, LUCI_MAX, SAETTA_V,
+  FULMINE_OGNI, FULMINI_MAX,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
   type Variant, VARIANTS, type Demo, type VoceMenu, DEMO_DURATA, DEMO_FINE, MENU_ATTESA,
@@ -123,7 +126,7 @@ export function createGame(seed: number): GameState {
   return {
     mode: 'title', variant: 'classic', menu: 'classic', randSeed: 0, modeTimer: 0, levelIndex: 0, loop: 0, level,
     levelTick: 0, hurry: false, score: 0, hiScore: 0, bastone: false, natale: false, crepe: {},
-    player: newPlayer(level), player2: null, score2: 0, titolo: 'attesa', menuVoce: 0, demo: null, demoConta: 0, allow2P: false,
+    player: newPlayer(level), player2: null, score2: 0, titolo: 'attesa', menuVoce: 0, demo: null, demoConta: 0, guardiano: null, luci: [], saette: [], allow2P: false,
     enemies: [], bubbles: [], items: [], seeds: [], powerups: [], waterBubbles: [], water: [],
     room: 0, rooms: [], transit: null, scroll: null,
     freeze: 0, popups: [], storm: null,
@@ -303,6 +306,9 @@ function startRooms(s: GameState, stanze: ParsedLevel[]): void {
   s.freeze = 0;
   s.popups = [];
   s.storm = null;
+  s.guardiano = stanze[0]?.guardiano ? nuovoGuardiano() : null;
+  s.luci = [];
+  s.saette = [];
   s.levelTick = 0;
   s.hurry = false;
   for (const p of players(s)) {
@@ -375,7 +381,7 @@ function doorCheck(s: GameState, p: Player, input: Input): void {
 
 /** Lo schema è finito solo quando tutte le stanze sono vuote, non solo quella corrente. */
 function tuttoVuoto(s: GameState): boolean {
-  if (s.enemies.length > 0 || s.bubbles.some((b) => b.trapped)) return false;
+  if (s.enemies.length > 0 || s.bubbles.some((b) => b.trapped) || s.guardiano !== null) return false;
   return s.rooms.every((r, i) => i === s.room || (r.enemies.length === 0 && !r.bubbles.some((b) => b.trapped)));
 }
 
@@ -781,7 +787,8 @@ function updateBubbles(s: GameState): void {
         s.bubbles.splice(i, 1);
         emit(s, 'escape');
       }
-    } else if (b.age >= T.BUBBLE_LIFE) {
+    } else if (b.age >= T.BUBBLE_LIFE && !b.fulmine) {
+      // le bolle fulmine restano finché qualcuno non le scoppia (SR-GUARDIANO)
       s.bubbles.splice(i, 1);
     }
   }
@@ -948,25 +955,215 @@ function popChain(s: GameState, start: Bubble, p: Player): void {
   if (k > 0) contaMostri(s, p, k);
   for (const b of chain) {
     if (b.trapped) {
-      const spec = ENEMY_SPEC[b.trapped.kind];
       addScore(s, p, each);
       popup(s, b.x, b.y, String(each));
       // come nell'originale il mostro sconfitto vola via lontano, girando, e dove atterra lascia il
       // premio (SR-SPIRITO): verso il lato opposto a chi l'ha scoppiato, con un po' di caso
-      const via: 1 | -1 = b.x + ENT / 2 >= p.x + ENT / 2 ? 1 : -1;
-      s.items.push({
-        id: s.nextId++, kind: spec.item, value: spec.value, age: 0,
-        x: b.x, y: b.y, vx: via * (SPIRITO_VX + randInt(s, SPIRITO_VX_CASO)), vy: SPIRITO_VY - randInt(s, 12), grounded: false,
-        spirito: b.trapped.kind,
-      });
+      mostroInVolo(s, b.trapped.kind, b.x, b.y, b.x + ENT / 2 >= p.x + ENT / 2 ? 1 : -1);
     }
     // ogni bolla rotta dal giocatore vale 10 punti, vuota o con un mostro dentro (SR-SCORE-10)
     addScore(s, p, BUBBLE_POINTS);
   }
   s.bubbles = s.bubbles.filter((b) => !inChain.has(b.id));
+  // le bolle fulmine liberano una saetta verso dove guarda chi le scoppia (SR-GUARDIANO)
+  for (const b of chain) {
+    if (!b.fulmine) continue;
+    s.saette.push({ id: s.nextId++, x: b.x, y: b.y, vx: p.facing * SAETTA_V, di: p === s.player2 ? 2 : 1 });
+    emit(s, 'saetta');
+  }
   // le catene non regalano più power-up: uno solo per livello, al punto bonus (SR-BONUS)
   emit(s, 'pop');
 }
+
+/** Mostro sconfitto che vola via verso `via` e dove atterra diventa il suo premio (SR-SPIRITO). */
+function mostroInVolo(s: GameState, kind: EnemyKind, x: number, y: number, via: 1 | -1): void {
+  const spec = ENEMY_SPEC[kind];
+  s.items.push({
+    id: s.nextId++, kind: spec.item, value: spec.value, age: 0,
+    x, y, vx: via * (SPIRITO_VX + randInt(s, SPIRITO_VX_CASO)), vy: SPIRITO_VY - randInt(s, 12), grounded: false,
+    spirito: kind,
+  });
+}
+
+// ---------------------------------------------------------------- il Guardiano (SR-GUARDIANO)
+
+/** Lato del Guardiano: il doppio degli altri mostri. */
+export const LATO_GUARDIANO = 2 * ENT;
+
+export function nuovoGuardiano(): Guardiano {
+  return {
+    x: CENTER_X - ENT / 2, y: 2 * TILE, vx: GUARDIANO_V, facing: -1, vita: GUARDIANO_VITA, colpito: 0,
+    sparo: GUARDIANO_SPARO, nascita: GUARDIANO_NASCITA, girata: 0, imbollato: 0,
+  };
+}
+
+/** Un corpo grande ENT (rana, bolla, saetta) tocca il Guardiano, con `rientro` di tolleranza? */
+function toccaGuardiano(g: Guardiano, b: { x: number; y: number }, rientro: number): boolean {
+  return b.x + ENT - rientro > g.x + rientro && b.x + rientro < g.x + LATO_GUARDIANO - rientro
+    && b.y + ENT - rientro > g.y + rientro && b.y + rientro < g.y + LATO_GUARDIANO - rientro;
+}
+
+/** Il giocatore 1 o 2. */
+function giocatore(s: GameState, di: 1 | 2 | undefined): Player {
+  return di === 2 && s.player2 ? s.player2 : s.player;
+}
+
+/**
+ * Il Guardiano a ogni tick: fluttua da un lato all'altro, si gira verso la rana più vicina (al più ogni
+ * GUARDIANO_GIRATA tick, così gli si può passare alle spalle), spara palle di luce, fa nascere Pelosetti
+ * e qualche pipistrello fino a GUARDIANO_MOSTRI_MAX mostri in campo, e col suo sguardo spegne le bolle
+ * che ha davanti. Imbollato sale piano; una rana che lo tocca lo scoppia, se no dopo GUARDIANO_FUGA ne
+ * esce con un terzo della vita. Fa entrare dal basso le bolle fulmine.
+ */
+function updateGuardiano(s: GameState): void {
+  const g = s.guardiano;
+  if (!g) return;
+  if (s.levelTick % FULMINE_OGNI === 0 && s.bubbles.filter((b) => b.fulmine).length < FULMINI_MAX) {
+    const col = 3 + randInt(s, COLS - 8);
+    s.bubbles.push({ id: s.nextId++, x: col * TILE, y: (ROWS - 3) * TILE, vx: 0, phase: 'float', age: 0, trapped: null, squash: 0, fulmine: true });
+  }
+  if (g.imbollato > 0) {
+    g.imbollato += 1;
+    g.y = Math.max(TOP_Y, g.y - 2);
+    const p = players(s).find((q) => inGioco(q) && toccaGuardiano(g, q, 2 * SUB));
+    if (p) {
+      sconfiggiGuardiano(s, p);
+      return;
+    }
+    if (g.imbollato >= GUARDIANO_FUGA) {
+      g.imbollato = 0;
+      g.vita = Math.ceil(GUARDIANO_VITA / 3);
+      g.vx = GUARDIANO_V;
+      emit(s, 'escape');
+    }
+    return;
+  }
+  g.x += g.vx;
+  if (g.x <= WALL_L + TILE) {
+    g.x = WALL_L + TILE;
+    g.vx = Math.abs(g.vx);
+  } else if (g.x >= WALL_R - ENT - TILE) {
+    g.x = WALL_R - ENT - TILE;
+    g.vx = -Math.abs(g.vx);
+  }
+  if (g.colpito > 0) g.colpito -= 1;
+  if (g.girata > 0) g.girata -= 1;
+  const centro = { x: g.x + ENT / 2, y: g.y + ENT / 2 };
+  const t = bersaglio(s, centro);
+  const lato: Facing = t.x >= centro.x ? 1 : -1;
+  if (lato !== g.facing && g.girata === 0) {
+    g.facing = lato;
+    g.girata = GUARDIANO_GIRATA;
+  }
+  g.sparo -= 1;
+  if (g.sparo <= 0) {
+    g.sparo = GUARDIANO_SPARO;
+    if (s.luci.length < LUCI_MAX) {
+      const ox = centro.x + g.facing * 12 * SUB;
+      const dx = t.x - ox;
+      const dy = t.y - centro.y;
+      const l = Math.hypot(dx, dy) || 1;
+      s.luci.push({ id: s.nextId++, x: ox, y: centro.y, vx: Math.round((dx / l) * LUCE_V), vy: Math.round((dy / l) * LUCE_V), age: 0 });
+      emit(s, 'luce');
+    }
+  }
+  g.nascita -= 1;
+  if (g.nascita <= 0) {
+    g.nascita = GUARDIANO_NASCITA;
+    if (s.enemies.length < GUARDIANO_MOSTRI_MAX) {
+      const kind: EnemyKind = randInt(s, 4) === 0 ? 'pipistrello' : 'pelosetto';
+      const e = makeEnemy(s, kind, g.x + ENT / 2, g.y + ENT, startsAngry(s));
+      s.enemies.push(e);
+      emit(s, 'spit');
+    }
+  }
+  // lo sguardo: davanti all'occhio le bolle svaniscono; addosso scoppiano. Non le bolle fulmine, né le piene
+  const fx0 = g.facing > 0 ? g.x + LATO_GUARDIANO : g.x - SGUARDO_LUNGO * SUB;
+  const fx1 = fx0 + SGUARDO_LUNGO * SUB;
+  const fy0 = g.y - SGUARDO_ALTO * SUB;
+  const fy1 = g.y + LATO_GUARDIANO + SGUARDO_ALTO * SUB;
+  const prima = s.bubbles.length;
+  s.bubbles = s.bubbles.filter((b) => {
+    if (b.trapped || b.fulmine) return true;
+    const cx = b.x + ENT / 2;
+    const cy = b.y + ENT / 2;
+    return !((cx >= fx0 && cx <= fx1 && cy >= fy0 && cy <= fy1) || toccaGuardiano(g, b, 2 * SUB));
+  });
+  if (s.bubbles.length < prima) emit(s, 'sguardo');
+}
+
+/** Il Guardiano scoppiato: premio grande, e tutti i mostri che restano volano via (SR-GUARDIANO). */
+function sconfiggiGuardiano(s: GameState, p: Player): void {
+  const g = s.guardiano;
+  if (!g) return;
+  addScore(s, p, GUARDIANO_PREMIO);
+  popup(s, g.x + ENT / 2, g.y + ENT / 2, String(GUARDIANO_PREMIO), T.POPUP_PREMI);
+  for (const e of s.enemies) mostroInVolo(s, e.kind, e.x, e.y, e.x >= p.x ? 1 : -1);
+  for (const b of s.bubbles) if (b.trapped) mostroInVolo(s, b.trapped.kind, b.x, b.y, b.x >= p.x ? 1 : -1);
+  s.enemies = [];
+  s.bubbles = s.bubbles.filter((b) => !b.trapped);
+  s.luci = [];
+  s.saette = [];
+  s.guardiano = null;
+  emit(s, 'pop');
+}
+
+/** Palle di luce: dritte e lente; una bolla che le prende le spegne, e chi l'ha soffiata fa punti. */
+function updateLuci(s: GameState): void {
+  for (let i = s.luci.length - 1; i >= 0; i--) {
+    const l = s.luci[i]!;
+    l.age += 1;
+    l.x += l.vx;
+    l.y += l.vy;
+    const fuori = l.x < WALL_L - ENT || l.x > WALL_R + ENT || l.y < -ENT || l.y > FIELD_H || l.age >= LUCE_VITA;
+    const b = s.bubbles.find((q) => !q.trapped && !q.fulmine && overlap(q, l, 3 * SUB));
+    if (b) {
+      addScore(s, giocatore(s, b.di), 100);
+      popup(s, l.x, l.y, '100');
+      s.bubbles = s.bubbles.filter((q) => q !== b);
+      emit(s, 'pop');
+    }
+    if (fuori || b) s.luci.splice(i, 1);
+  }
+}
+
+/**
+ * Saette: corrono in orizzontale attraverso tutto. Sconfiggono i mostri che incontrano; il Guardiano
+ * lo feriscono solo prendendolo di spalle (saetta che va nel verso in cui lui guarda), davanti le spegne.
+ */
+function updateSaette(s: GameState): void {
+  for (let i = s.saette.length - 1; i >= 0; i--) {
+    const z = s.saette[i]!;
+    z.x += z.vx;
+    const p = giocatore(s, z.di);
+    for (const e of s.enemies.filter((q) => !q.phased && overlap(q, z, 2 * SUB))) {
+      addScore(s, p, 1000);
+      popup(s, e.x, e.y, '1000');
+      mostroInVolo(s, e.kind, e.x, e.y, z.vx > 0 ? 1 : -1);
+      s.enemies = s.enemies.filter((q) => q !== e);
+    }
+    const g = s.guardiano;
+    let via = z.x < WALL_L - ENT || z.x > WALL_R + ENT;
+    if (g && g.imbollato === 0 && toccaGuardiano(g, z, 2 * SUB)) {
+      via = true;
+      if (Math.sign(z.vx) === g.facing) {
+        g.vita -= 1;
+        g.colpito = 24;
+        addScore(s, p, 1000);
+        emit(s, 'colpo');
+        if (g.vita <= 0) {
+          g.vita = 0;
+          g.imbollato = 1;
+          emit(s, 'trap');
+        }
+      } else {
+        emit(s, 'sguardo');
+      }
+    }
+    if (via) s.saette.splice(i, 1);
+  }
+}
+
 
 /**
  * Mostri sconfitti (SR-MOSTRI): a ogni soglia di MOSTRI_SOGLIA una notifica e un power-up al punto
@@ -1519,7 +1716,9 @@ function collisions(s: GameState): void {
     if (!inGioco(p) || p.invuln > 0 || s.dev.godMode || p.shieldTicks > 0) continue;
     const hit = s.enemies.some((e) => !e.phased && e.knock === 0 && e.stun === 0 && e.asleep === 0 && overlap(p, e, 4 * SUB))
       || s.seeds.some((sd) => overlap(p, sd, 5 * SUB))
-      || (s.storm !== null && overlap(p, s.storm, 4 * SUB));
+      || (s.storm !== null && overlap(p, s.storm, 4 * SUB))
+      || s.luci.some((l) => overlap(p, l, 5 * SUB))
+      || (s.guardiano !== null && s.guardiano.imbollato === 0 && toccaGuardiano(s.guardiano, p, 4 * SUB));
     if (hit) killPlayer(s, p);
   }
 }
@@ -1595,6 +1794,9 @@ function updateWorld(s: GameState, ins: readonly Turno[]): void {
     for (const e of s.enemies) updateEnemy(s, e);
     updateSeeds(s);
     updateStorm(s);
+    updateGuardiano(s);
+    updateLuci(s);
+    updateSaette(s);
   }
   updateWater(s, ins);
   collisions(s);
@@ -1813,7 +2015,8 @@ function levelRules(s: GameState): void {
     emit(s, 'hurry');
   }
   if (s.levelTick === T.POWER_SPAWN) spawnPowerUp(s, null);
-  if (!s.level.palestra && s.levelTick >= T.STORM && s.storm === null && players(s).some(inGioco)) {
+  // col Guardiano niente tempesta: la pressione la fa lui (SR-GUARDIANO)
+  if (!s.level.palestra && !s.level.guardiano && s.levelTick >= T.STORM && s.storm === null && players(s).some(inGioco)) {
     s.storm = { x: CENTER_X, y: -ENT };
     // il jingle del fulmine solo al primo arrivo, non quando ricompare cambiando stanza (SR-MUSICA)
     if (s.levelTick === T.STORM) emit(s, 'tempesta');

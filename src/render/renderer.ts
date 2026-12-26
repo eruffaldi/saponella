@@ -1,6 +1,6 @@
 /** Rendering Canvas 2D. Legge lo stato di gioco, non lo modifica mai. */
 import {
-  COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
+  COLS, ENT_PX, GUARDIANO_FUGA, GUARDIANO_VITA, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type Bubble, type EnemyKind, type Facing, type GameState, type ParsedLevel,
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
@@ -12,6 +12,7 @@ import { grassBlades, type Blade } from './grass';
 import { dripSpots, drips, type DripSpot } from './drips';
 import { bestScale, drawPixelText, fitText, measure, textBox, type Align } from './pixelfont';
 import { posaRana, type PosaRana } from './posa';
+import { G_LATO, pixelGuardiano, portone } from './guardiano';
 
 export const VIEW_W = 256;
 export const VIEW_H = 224;
@@ -119,6 +120,8 @@ const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
 export const SPIRITO_BODY = '#e8f4ff';
 /** Rana animata (SR-RANA-ANIM): prima riga delle zampe nello sprite, pixel bianchi degli occhi, palpebre, gola. */
 export const ZAMPE_RIGA = 13;
+/** Il portone del castello sullo sfondo dello schema del Guardiano (SR-GUARDIANO), già in pennellate. */
+export const PORTONE = portone(10 * TILE_PX, 9 * TILE_PX, 12 * TILE_PX, 16 * TILE_PX);
 const OCCHI_FROG = expand(SPRITES.frog);
 export const BIANCO_OCCHI: readonly (readonly [number, number])[] = OCCHI_FROG.slice(0, 6)
   .flatMap((riga, r) => [...riga].flatMap((ch, c) => (ch === 'w' ? [[c, r] as const] : [])));
@@ -311,6 +314,8 @@ export class Renderer {
         g.arc(x, y, 1 + (i % 3), 0, Math.PI * 2);
         g.fill();
       }
+      // il portone del castello sullo sfondo, dietro alle piattaforme (SR-GUARDIANO)
+      if (level.guardiano) for (const [x, y, l, h, col] of PORTONE) { g.fillStyle = col; g.fillRect(x, y, l, h); }
       level.grid.forEach((row, r) => {
         for (let col = 0; col < row.length; col++) {
           if (row.charAt(col) === ':') {
@@ -529,7 +534,7 @@ export class Renderer {
       alpha = 0.32;
       const limit = t.angry ? T.TRAP_TIME_ANGRY : T.TRAP_TIME;
       if (b.age > limit - 120 && (tick >> 3) & 1) tint = '255,70,90';
-    } else if (b.age > T.BUBBLE_LIFE - 90 && (tick >> 2) & 1) {
+    } else if (!b.fulmine && b.age > T.BUBBLE_LIFE - 90 && (tick >> 2) & 1) {
       return;
     }
     const r = b.phase === 'shot' ? 4 + Math.min(b.age, 8) * 0.45 : 7.5 + Math.sin((tick + b.id * 7) / 9) * 0.35;
@@ -777,7 +782,11 @@ export class Renderer {
         this.drawSprite(acqua ? 'goccia' : 'seme', acqua ? BODY.goccia : BODY.seme, px(sd.x), px(sd.y) + HUD_H + Math.round(Math.sin(sd.age / 3)), 0);
       }
       this.water(w);
-      for (const b of w.bubbles) this.bubble(b, w.tick);
+      for (const b of w.bubbles) {
+        this.bubble(b, w.tick);
+        if (b.fulmine) this.saettina(px(b.x), px(b.y) + HUD_H);
+      }
+      this.guardianoELuci(w);
       for (const p of players(w)) {
         if (isOut(p)) continue;
         this.player(p, bodyOf(w, p), w.tick, p === w.player2 ? 1 : 0);
@@ -872,6 +881,95 @@ export class Renderer {
       const h = ZAMPE_RIGA - GOLA_RIGA;
       g.drawImage(img, 0, GOLA_RIGA, 16, h, x - posa.gola, yc + GOLA_RIGA, 16 + 2 * posa.gola, h);
     }
+  }
+
+  /** La saetta gialla dentro una bolla fulmine (SR-GUARDIANO). */
+  private saettina(x: number, y: number): void {
+    const g = this.ctx;
+    if (!g) return;
+    g.fillStyle = '#ffe23c';
+    for (const [dx, dy, l] of [[9, 3, 2], [8, 4, 2], [7, 5, 2], [6, 6, 4], [8, 7, 2], [7, 8, 2], [6, 9, 2], [5, 10, 2]] as const) g.fillRect(x + dx, y + dy, l, 1);
+  }
+
+  /**
+   * Il Guardiano, le palle di luce e le saette (SR-GUARDIANO). Il Guardiano arrossisce a ogni fulmine,
+   * lampeggia di bianco quando è colpito, trema negli ultimi tre colpi; imbollato sta in una bolla
+   * grande. La sua vita è una barra a segmenti sul soffitto.
+   */
+  private guardianoELuci(w: GameState): void {
+    const g = this.ctx;
+    if (!g) return;
+    for (const l of w.luci) {
+      const x = px(l.x) + 8;
+      const y = px(l.y) + HUD_H + 8;
+      g.fillStyle = 'rgba(255,200,80,0.35)';
+      g.beginPath();
+      g.arc(x, y, 6, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#ffe678';
+      g.fillRect(x - 3, y - 3, 6, 6);
+      g.fillStyle = '#fffff0';
+      g.fillRect(x - 2, y - 2, 4, 4);
+    }
+    for (const z of w.saette) {
+      const x = px(z.x);
+      const y = px(z.y) + HUD_H + 8;
+      g.fillStyle = '#fff6a0';
+      for (let k = 0; k < 24; k += 2) g.fillRect(x - (z.vx > 0 ? k : -k) + 8, y + (((k >> 1) + w.tick) % 3) - 1, 2, 1);
+      g.fillStyle = '#ffffff';
+      g.fillRect(x + 6, y - 1, 4, 2);
+    }
+    const gd = w.guardiano;
+    if (!gd) return;
+    const rosso = 1 - gd.vita / GUARDIANO_VITA;
+    const trema = gd.imbollato === 0 && gd.vita <= 3 ? ((w.tick >> 1) & 1 ? 1 : -1) : 0;
+    const x = px(gd.x) + trema;
+    const y = px(gd.y) + HUD_H + (gd.imbollato === 0 ? Math.round(Math.sin(w.tick / 10)) : 0);
+    g.drawImage(this.guardianoImg(gd.facing, Math.round(rosso * GUARDIANO_VITA), gd.colpito > 0 && (gd.colpito >> 2) & 1 ? 1 : 0), x, y);
+    if (gd.imbollato > 0) {
+      // imbollato: una bolla grande che lo avvolge, e lampeggia quando sta per uscirne
+      const fine = gd.imbollato > GUARDIANO_FUGA - 120 && (w.tick >> 3) & 1;
+      g.strokeStyle = fine ? '#ff8aa0' : '#bfefff';
+      g.lineWidth = 1;
+      g.beginPath();
+      g.arc(x + 16, y + 16, 20, 0, Math.PI * 2);
+      g.stroke();
+      g.fillStyle = 'rgba(160,220,255,0.18)';
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.fillRect(x + 4, y + 2, 3, 2);
+    }
+    // la barra della vita sul soffitto, a segmenti
+    const seg = 5;
+    const tot = GUARDIANO_VITA * (seg + 1) - 1;
+    const bx = Math.round((VIEW_W - tot) / 2);
+    g.fillStyle = '#140c1e';
+    g.fillRect(bx - 2, HUD_H, tot + 4, 6);
+    for (let i = 0; i < GUARDIANO_VITA; i++) {
+      g.fillStyle = i < gd.vita ? '#e63042' : '#502e46';
+      g.fillRect(bx + i * (seg + 1), HUD_H + 1, seg, 4);
+    }
+  }
+
+  /** Le immagini del Guardiano, una per verso, rossore e lampo (SR-GUARDIANO). */
+  private readonly guardiani = new Map<string, HTMLCanvasElement>();
+  private guardianoImg(facing: 1 | -1, colpi: number, bianco: 0 | 1): HTMLCanvasElement {
+    const chiave = `${facing},${colpi},${bianco}`;
+    const fatto = this.guardiani.get(chiave);
+    if (fatto) return fatto;
+    const c = this.makeCanvas();
+    c.width = G_LATO;
+    c.height = G_LATO;
+    const g = c.getContext('2d');
+    if (g) {
+      pixelGuardiano(facing, colpi / GUARDIANO_VITA, bianco === 1).forEach((riga, y) => riga.forEach((col, x) => {
+        if (!col) return;
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
+      }));
+    }
+    this.guardiani.set(chiave, c);
+    return c;
   }
 
   /**
