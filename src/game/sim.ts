@@ -13,9 +13,9 @@ import {
   WALL_R, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
   TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, FRIABILE_COLPI, PELOSETTO_COLPI, PELOSETTO_ARRETRA,
   BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, VENTO_V, SPIRITO_VX, SPIRITO_VX_CASO, SPIRITO_VY,
-  type Guardiano, GUARDIANO_VITA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_GIRATA, GUARDIANO_FUGA,
-  GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO, SGUARDO_LUNGO, SGUARDO_ALTO, LUCE_V, LUCE_VITA, LUCI_MAX, SAETTA_V,
-  FULMINE_OGNI, FULMINI_MAX,
+  type Guardiano, GUARDIANO_VITA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_Y_MIN, GUARDIANO_Y_MAX, GUARDIANO_FUGA,
+  GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO, LUCE_V, LUCE_VITA, LUCI_MAX, SAETTA_V,
+  FULMINE_OGNI, FULMINI_MAX, FULMINE_QUOTA_MIN, FULMINE_QUOTA_RIGHE, FULMINE_VAGA,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
   type Variant, VARIANTS, type Demo, type VoceMenu, DEMO_DURATA, DEMO_FINE, MENU_ATTESA,
@@ -732,6 +732,22 @@ function updateBubbles(s: GameState): void {
       // nell'acqua la bolla risale fino al pelo e lì resta a galla, senza andare al soffitto (SR-ACQUA)
       b.y = Math.max(s.level.acqua * TILE - ENT / 2, b.y - FLOAT_V);
       b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
+    } else if (b.quota !== undefined && (b.vaga !== undefined || b.y <= b.quota)) {
+      // la bolla fulmine, arrivata alla sua quota, vaga per tutto il campo (SR-GUARDIANO): va di lato,
+      // a un muro o a un ripiano torna indietro e sceglie un'altra quota, verso cui sale o scende piano
+      b.vaga ??= randInt(s, 2) === 0 ? 1 : -1;
+      const nx = b.x + b.vaga * FULMINE_VAGA;
+      if (nx !== clampX(nx) || muroPerBolla(s, nx, b.y)) {
+        b.vaga = -b.vaga as 1 | -1;
+        b.quota = (FULMINE_QUOTA_MIN + randInt(s, FULMINE_QUOTA_RIGHE)) * TILE;
+      } else {
+        b.x = nx;
+      }
+      if (b.y !== b.quota) {
+        const ny = b.y + Math.sign(b.quota - b.y) * Math.min(FULMINE_VAGA, Math.abs(b.quota - b.y));
+        if (muroPerBolla(s, b.x, ny)) b.quota = b.y;
+        else b.y = ny;
+      }
     } else if (b.y !== TOP_Y) {
       const sale = b.leggera ? BOLLA_LEGGERA_V : FLOAT_V;
       // la roccia friabile: le bolle vuote che ci arrivano sotto la colpiscono e scoppiano (SR-FRIABILE)
@@ -749,8 +765,9 @@ function updateBubbles(s: GameState): void {
       if (muroPerBolla(s, b.x, b.y) || !muroPerBolla(s, nx, b.y)) b.x = nx;
     }
   }
-  // separazione orizzontale fra bolle fluttuanti (ordine stabile per id)
-  const fl = s.bubbles.filter((b) => b.phase === 'float');
+  // separazione orizzontale fra bolle fluttuanti (ordine stabile per id); le bolle fulmine che vagano
+  // non si spingono: passano oltre, così non si ammucchiano (SR-GUARDIANO)
+  const fl = s.bubbles.filter((b) => b.phase === 'float' && b.vaga === undefined);
   for (let i = 0; i < fl.length; i++) {
     for (let j = i + 1; j < fl.length; j++) {
       const a = fl[i];
@@ -816,7 +833,7 @@ function colonneBolla(x: number): [number, number] {
 }
 
 /** La bolla in (x, y) toccherebbe un tassello pieno? */
-function muroPerBolla(s: GameState, x: number, y: number): boolean {
+export function muroPerBolla(s: GameState, x: number, y: number): boolean {
   const [c0, c1] = colonneBolla(x);
   const r0 = Math.floor((y + 2 * SUB) / TILE);
   const r1 = Math.floor((y + ENT - 2 * SUB) / TILE);
@@ -992,8 +1009,8 @@ export const LATO_GUARDIANO = 2 * ENT;
 
 export function nuovoGuardiano(): Guardiano {
   return {
-    x: CENTER_X - ENT / 2, y: 2 * TILE, vx: GUARDIANO_V, facing: -1, vita: GUARDIANO_VITA, colpito: 0,
-    sparo: GUARDIANO_SPARO, nascita: GUARDIANO_NASCITA, girata: 0, imbollato: 0,
+    x: CENTER_X - ENT / 2, y: GUARDIANO_Y_MIN, vx: GUARDIANO_V, vy: GUARDIANO_V, facing: 1, vita: GUARDIANO_VITA, colpito: 0,
+    sparo: GUARDIANO_SPARO, nascita: GUARDIANO_NASCITA, imbollato: 0,
   };
 }
 
@@ -1009,18 +1026,18 @@ function giocatore(s: GameState, di: 1 | 2 | undefined): Player {
 }
 
 /**
- * Il Guardiano a ogni tick: fluttua da un lato all'altro, si gira verso la rana più vicina (al più ogni
- * GUARDIANO_GIRATA tick, così gli si può passare alle spalle), spara palle di luce, fa nascere Quadrotti
- * e qualche pipistrello fino a GUARDIANO_MOSTRI_MAX mostri in campo, e col suo sguardo spegne le bolle
- * che ha davanti. Imbollato sale piano; una rana che lo tocca lo scoppia, se no dopo GUARDIANO_FUGA ne
- * esce con un terzo della vita. Fa entrare dal basso le bolle fulmine.
+ * Il Guardiano a ogni tick: fluttua in diagonale per tutto il campo rimbalzando ai bordi, e guarda dove
+ * va, così gli si arriva alle spalle stando dietro di lui; spara palle di luce, fa nascere Quadrotti
+ * e qualche pipistrello fino a GUARDIANO_MOSTRI_MAX mostri in campo. Le bolle vuote non gli fanno niente. Imbollato sale piano; una rana che lo tocca lo scoppia, se no dopo GUARDIANO_FUGA ne
+ * esce con un terzo della vita. Fa entrare dal basso le bolle fulmine, che poi vagano per tutto il campo.
  */
 function updateGuardiano(s: GameState): void {
   const g = s.guardiano;
   if (!g) return;
   if (s.levelTick % FULMINE_OGNI === 0 && s.bubbles.filter((b) => b.fulmine).length < FULMINI_MAX) {
     const col = 3 + randInt(s, COLS - 8);
-    s.bubbles.push({ id: s.nextId++, x: col * TILE, y: (ROWS - 3) * TILE, vx: 0, phase: 'float', age: 0, trapped: null, squash: 0, fulmine: true });
+    const quota = (FULMINE_QUOTA_MIN + randInt(s, FULMINE_QUOTA_RIGHE)) * TILE;
+    s.bubbles.push({ id: s.nextId++, x: col * TILE, y: (ROWS - 3) * TILE, vx: 0, phase: 'float', age: 0, trapped: null, squash: 0, fulmine: true, quota });
   }
   if (g.imbollato > 0) {
     g.imbollato += 1;
@@ -1033,7 +1050,8 @@ function updateGuardiano(s: GameState): void {
     if (g.imbollato >= GUARDIANO_FUGA) {
       g.imbollato = 0;
       g.vita = Math.ceil(GUARDIANO_VITA / 3);
-      g.vx = GUARDIANO_V;
+      g.vx = g.facing * GUARDIANO_V;
+      g.vy = GUARDIANO_V;
       emit(s, 'escape');
     }
     return;
@@ -1046,15 +1064,18 @@ function updateGuardiano(s: GameState): void {
     g.x = WALL_R - ENT - TILE;
     g.vx = -Math.abs(g.vx);
   }
+  g.y += g.vy;
+  if (g.y <= GUARDIANO_Y_MIN) {
+    g.y = GUARDIANO_Y_MIN;
+    g.vy = Math.abs(g.vy);
+  } else if (g.y >= GUARDIANO_Y_MAX) {
+    g.y = GUARDIANO_Y_MAX;
+    g.vy = -Math.abs(g.vy);
+  }
+  g.facing = g.vx > 0 ? 1 : -1;
   if (g.colpito > 0) g.colpito -= 1;
-  if (g.girata > 0) g.girata -= 1;
   const centro = { x: g.x + ENT / 2, y: g.y + ENT / 2 };
   const t = bersaglio(s, centro);
-  const lato: Facing = t.x >= centro.x ? 1 : -1;
-  if (lato !== g.facing && g.girata === 0) {
-    g.facing = lato;
-    g.girata = GUARDIANO_GIRATA;
-  }
   g.sparo -= 1;
   if (g.sparo <= 0) {
     g.sparo = GUARDIANO_SPARO;
@@ -1077,19 +1098,7 @@ function updateGuardiano(s: GameState): void {
       emit(s, 'spit');
     }
   }
-  // lo sguardo: davanti all'occhio le bolle svaniscono; addosso scoppiano. Non le bolle fulmine, né le piene
-  const fx0 = g.facing > 0 ? g.x + LATO_GUARDIANO : g.x - SGUARDO_LUNGO * SUB;
-  const fx1 = fx0 + SGUARDO_LUNGO * SUB;
-  const fy0 = g.y - SGUARDO_ALTO * SUB;
-  const fy1 = g.y + LATO_GUARDIANO + SGUARDO_ALTO * SUB;
-  const prima = s.bubbles.length;
-  s.bubbles = s.bubbles.filter((b) => {
-    if (b.trapped || b.fulmine) return true;
-    const cx = b.x + ENT / 2;
-    const cy = b.y + ENT / 2;
-    return !((cx >= fx0 && cx <= fx1 && cy >= fy0 && cy <= fy1) || toccaGuardiano(g, b, 2 * SUB));
-  });
-  if (s.bubbles.length < prima) emit(s, 'sguardo');
+  // le bolle vuote gli arrivano addosso e non gli fanno niente: lo passano da parte a parte (SR-GUARDIANO)
 }
 
 /** Il Guardiano scoppiato: premio grande, e tutti i mostri che restano volano via (SR-GUARDIANO). */

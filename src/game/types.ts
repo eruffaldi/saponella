@@ -74,26 +74,30 @@ export const TICKS_PER_SEC = 60;
 
 /** Durate in tick (60 Hz). */
 /** Schermata d'inizio (SR-TITOLO, SR-DEMO). */
-/** Il Guardiano (SR-GUARDIANO): fulmini per imbollarlo, velocità, tempi, mostri in campo, sguardo. */
+/** Il Guardiano (SR-GUARDIANO): fulmini per imbollarlo, velocità, tempi, mostri in campo. */
 export const GUARDIANO_VITA = 12;
 export const GUARDIANO_V = 5;
-export const GUARDIANO_SPARO = 150;
-export const GUARDIANO_NASCITA = 480;
-export const GUARDIANO_GIRATA = 90;
+export const GUARDIANO_SPARO = 240;
+export const GUARDIANO_NASCITA = 720;
+/** Fin dove scende: la sua parte bassa resta sopra la testa di una rana a terra (riga 22). */
+export const GUARDIANO_Y_MIN = 2 * 128;
+export const GUARDIANO_Y_MAX = 18 * 128;
 /** Dopo tanto tempo imbollato ne esce, con un terzo della vita. */
 export const GUARDIANO_FUGA = 600;
 export const GUARDIANO_MOSTRI_MAX = 5;
 export const GUARDIANO_PREMIO = 10_000;
-/** Davanti all'occhio, per quanti pixel le bolle svaniscono, e quanto sopra e sotto. */
-export const SGUARDO_LUNGO = 48;
-export const SGUARDO_ALTO = 16;
 export const LUCE_V = 14;
 export const LUCE_VITA = 600;
-export const LUCI_MAX = 4;
+export const LUCI_MAX = 2;
 export const SAETTA_V = 96;
 /** Ogni quanti tick entra dal basso una bolla fulmine, e quante al più insieme. */
-export const FULMINE_OGNI = 210;
+export const FULMINE_OGNI = 150;
 export const FULMINI_MAX = 3;
+/** Fra quali righe le bolle fulmine si fermano a mezz'aria, alla quota scelta quando entrano. */
+export const FULMINE_QUOTA_MIN = 9;
+export const FULMINE_QUOTA_RIGHE = 12;
+/** Passo della bolla fulmine che vaga, in sottopixel a tick, di lato e verso la sua quota. */
+export const FULMINE_VAGA = 8;
 
 /** Volo del mostro sconfitto (SR-SPIRITO): spinta di lato (più un poco a caso) e verso l'alto. */
 export const SPIRITO_VX = 28;
@@ -324,6 +328,10 @@ export interface Bubble {
   di?: 1 | 2;
   /** Bolla fulmine (SR-GUARDIANO): scoppiata, lancia una saetta orizzontale. */
   fulmine?: true;
+  /** Bolla fulmine: l'altezza dove smette di salire e resta a mezz'aria (SR-GUARDIANO). */
+  quota?: number;
+  /** Bolla fulmine che vaga: verso in cui va di lato. */
+  vaga?: 1 | -1;
 }
 
 /**
@@ -334,16 +342,16 @@ export interface Guardiano {
   x: number;
   y: number;
   vx: number;
-  /** Dove guarda: l'occhio è da questa parte, le spalle dall'altra. */
+  vy: number;
+  /** Dove guarda, cioè dove va: l'occhio è da questa parte, le spalle dall'altra. */
   facing: Facing;
   /** Fulmini che mancano per imbollarlo. */
   vita: number;
   /** Tick di lampo dopo un colpo. */
   colpito: number;
-  /** Tick alla prossima palla di luce, al prossimo mostro, alla prossima girata possibile. */
+  /** Tick alla prossima palla di luce e al prossimo mostro. */
   sparo: number;
   nascita: number;
-  girata: number;
   /** Tick da quando è imbollato (0: libero). */
   imbollato: number;
 }

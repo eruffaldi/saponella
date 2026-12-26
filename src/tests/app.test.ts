@@ -21,7 +21,7 @@ import {
   devAddLife, devClearEnemies, devGoToGym, devToggleNight, devCycleFamily, devCycleLetter, devEnable, devForce, devGivePower,
   devGoToLevel, devRestart, devSetVariant, devStepLevel, devToggleGod, devTogglePanel,
   devToggleSelect, selectCount, selectLabel, activateShield, isOut, players, spawnOf,
-  NO_INPUT, POWER_SPEC, vociMenu, LATO_GUARDIANO, nuovoGuardiano, nuovaDemo, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, raffica, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
+  NO_INPUT, POWER_SPEC, vociMenu, LATO_GUARDIANO, nuovoGuardiano, muroPerBolla, nuovaDemo, PANNOCCHIA_VALUE, caricaSchema, ghiaccio, soglieVita, raffica, decineCentinaia, devConfirmSelect, devMoveCursor, inAcqua, raccoltoAttivo, selectTitle, breakWater, rampStep, chainValue, createGame, loadLevel, spawnPowerUp, standableSpots, startGame, step,
 } from '../game/sim';
 import {
   CENTER_X, COLS, ENT, FIELD_H, MAX_FALL, TOP_Y, GRAVITY, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE,
@@ -29,8 +29,8 @@ import {
   FRIABILE_COLPI, PELOSETTO_COLPI, BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
   type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, type Player, DEMO_DURATA, DEMO_FINE, MENU_ATTESA, SPIRITO_VX, SPIRITO_VY,
-  GUARDIANO_VITA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_GIRATA, GUARDIANO_FUGA, GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO,
-  SGUARDO_LUNGO, LUCE_V, LUCI_MAX, SAETTA_V, FULMINE_OGNI, FULMINI_MAX, type Saetta,
+  GUARDIANO_VITA, GUARDIANO_V, GUARDIANO_SPARO, GUARDIANO_NASCITA, GUARDIANO_Y_MIN, GUARDIANO_Y_MAX, GUARDIANO_FUGA, GUARDIANO_MOSTRI_MAX, GUARDIANO_PREMIO,
+  LUCE_V, LUCI_MAX, SAETTA_V, FULMINE_OGNI, FULMINI_MAX, FULMINE_QUOTA_MIN, FULMINE_QUOTA_RIGHE, FULMINE_VAGA, type Saetta, type Guardiano,
 } from '../game/types';
 import { G_LATO, pixelGuardiano, portone } from '../render/guardiano';
 import { pilota, schemiDemo } from '../game/demo';
@@ -6989,6 +6989,12 @@ function eventiDi(s: GameState, n: number): string[] {
   return visti;
 }
 
+/** Guardiano quasi fermo (un sottopixel a tick), che guarda nel verso dato: per provare lo sguardo e i colpi. */
+function fermo(g: Guardiano, facing: 1 | -1): void {
+  g.vx = facing;
+  g.vy = 0;
+}
+
 function saetta(s: GameState, x: number, y: number, vx: number, di: 1 | 2 = 1): Saetta {
   const z: Saetta = { id: s.nextId++, x, y, vx, di };
   s.saette.push(z);
@@ -7024,69 +7030,80 @@ describe('Il Guardiano del portone (v1.41)', () => {
     expect(parseLevel(CASTELLO[0]!).enemies.map((e) => e.kind).sort()).toEqual(['cubo', 'cubo', 'pipistrello']);
   });
 
-  it('SSR-GUARDIANO-02: fluttua in orizzontale di GUARDIANO_V a tick, alla stessa altezza, e torna indietro ai lati', () => {
+  it('SSR-GUARDIANO-02: fluttua in diagonale per tutto il campo, di GUARDIANO_V a tick per verso, e rimbalza ai bordi: in alto fino a GUARDIANO_Y_MIN, in basso fino a GUARDIANO_Y_MAX, sopra la testa della rana a terra', () => {
     const s = guardiano();
     const g = s.guardiano!;
-    const y = g.y;
     const x0 = g.x;
+    const y0 = g.y;
     run(s, 1);
     expect(Math.abs(g.x - x0)).toBe(GUARDIANO_V);
-    let min = Infinity;
-    let max = -Infinity;
-    for (let i = 0; i < 1500; i++) {
+    expect(Math.abs(g.y - y0)).toBe(GUARDIANO_V);
+    let [xmin, xmax, ymin, ymax] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < 3000; i++) {
       run(s, 1);
-      min = Math.min(min, g.x);
-      max = Math.max(max, g.x);
-      expect(g.y).toBe(y);
+      xmin = Math.min(xmin, g.x);
+      xmax = Math.max(xmax, g.x);
+      ymin = Math.min(ymin, g.y);
+      ymax = Math.max(ymax, g.y);
     }
-    expect(min).toBe(WALL_L + TILE);
-    expect(max).toBe(WALL_R - ENT - TILE);
+    expect([xmin, xmax]).toEqual([WALL_L + TILE, WALL_R - ENT - TILE]);
+    expect([ymin, ymax]).toEqual([GUARDIANO_Y_MIN, GUARDIANO_Y_MAX]);
+    // e continua ad andare su e giù: in alto rimbalza, non resta incollato
+    let giri = 0;
+    let verso = Math.sign(g.vy);
+    for (let i = 0; i < 2000; i++) {
+      run(s, 1);
+      if (Math.sign(g.vy) !== verso) { giri++; verso = Math.sign(g.vy); }
+    }
+    expect(giri).toBeGreaterThanOrEqual(4);
+    // il fondo del Guardiano più in basso lascia libere le due righe della rana sul pavimento
+    expect(GUARDIANO_Y_MAX + LATO_GUARDIANO).toBeLessThanOrEqual((ROWS - 3) * TILE);
   });
 
-  it('SSR-GUARDIANO-03: si gira verso la rana, ma non più spesso di una volta ogni GUARDIANO_GIRATA tick: gli si può passare alle spalle', () => {
+  it('SSR-GUARDIANO-03: guarda dove va: gira lo sguardo quando rimbalza di lato, non verso la rana; così gli si arriva alle spalle stando dietro di lui', () => {
     const s = guardiano();
     const g = s.guardiano!;
-    g.vx = 0;
-    s.player.x = WALL_R; // a destra
+    g.x = WALL_R - ENT - TILE - 2 * GUARDIANO_V;
+    g.vx = GUARDIANO_V;
+    s.player.x = WALL_L; // la rana è dietro: non si gira verso di lei
     run(s, 1);
     expect(g.facing).toBe(1);
-    expect(g.girata).toBe(GUARDIANO_GIRATA);
-    s.player.x = WALL_L; // subito a sinistra: per un po' gli resta alle spalle
-    run(s, GUARDIANO_GIRATA - 1);
-    expect(g.facing).toBe(1);
-    run(s, 1);
+    run(s, 2); // tocca il muro e torna indietro
+    expect(g.vx).toBe(-GUARDIANO_V);
+    expect(g.facing).toBe(-1);
+    s.player.x = WALL_R;
+    run(s, 30);
     expect(g.facing).toBe(-1);
   });
 
-  it('SSR-GUARDIANO-04: lo sguardo spegne le bolle che ha davanti o addosso, non quelle alle spalle, né le bolle fulmine o con un mostro', () => {
+  it('SSR-GUARDIANO-04: le bolle vuote gli arrivano addosso e non gli fanno niente: restano, lui non perde vita e non si ferma', () => {
     const s = guardiano();
     const g = s.guardiano!;
-    g.vx = 0;
-    s.player.x = WALL_R;
+    fermo(g, 1);
     run(s, 1);
-    expect(g.facing).toBe(1);
     s.bubbles = [];
-    const davanti = bubble(s, g.x + LATO_GUARDIANO + (SGUARDO_LUNGO * SUB) / 2 - ENT / 2, g.y + ENT / 2);
-    const lontana = bubble(s, g.x + LATO_GUARDIANO + SGUARDO_LUNGO * SUB + ENT, g.y + ENT / 2);
-    const dietro = bubble(s, g.x - 2 * ENT, g.y + ENT / 2);
-    const fulmine = bubble(s, davanti.x, davanti.y);
-    fulmine.fulmine = true;
-    const piena = bubble(s, davanti.x, davanti.y, { kind: 'pelosetto', angry: false });
-    for (const b of [davanti, lontana, dietro, fulmine, piena]) b.phase = 'float';
-    const visti = eventiDi(s, 1);
-    expect(s.bubbles).not.toContain(davanti);
-    expect(visti).toContain('sguardo');
-    for (const b of [lontana, dietro, fulmine, piena]) expect(s.bubbles).toContain(b);
+    const davanti = bubble(s, g.x + LATO_GUARDIANO + ENT / 2, g.y + ENT / 2);
     const addosso = bubble(s, g.x + ENT / 2, g.y + ENT / 2);
-    run(s, 1);
-    expect(s.bubbles).not.toContain(addosso);
+    for (const b of [davanti, addosso]) b.phase = 'float';
+    // una bolla soffiata che lo attraversa
+    const soffiata = bubble(s, g.x - ENT, g.y + ENT / 2);
+    soffiata.phase = 'shot';
+    soffiata.vx = 64;
+    const x = g.x;
+    const visti = eventiDi(s, 6);
+    for (const b of [davanti, addosso, soffiata]) expect(s.bubbles).toContain(b);
+    expect(soffiata.x).toBeGreaterThan(g.x - ENT);
+    expect(g.vita).toBe(GUARDIANO_VITA);
+    expect(g.imbollato).toBe(0);
+    expect(g.x).toBe(x + 6);
+    expect(visti).not.toContain('sguardo');
+    expect(visti).not.toContain('pop');
   });
 
   it('SSR-GUARDIANO-05: una saetta lo ferisce solo di spalle: un colpo, 1000 punti e il lampo; di fronte si spegne senza fargli niente', () => {
     const s = guardiano();
     const g = s.guardiano!;
-    g.vx = 0;
-    s.player.x = WALL_R;
+    fermo(g, 1);
     run(s, 1);
     const davanti = saetta(s, g.x + LATO_GUARDIANO + ENT, g.y + ENT / 2, -SAETTA_V);
     const visti = eventiDi(s, 5);
@@ -7106,8 +7123,7 @@ describe('Il Guardiano del portone (v1.41)', () => {
   it('SSR-GUARDIANO-06: al dodicesimo colpo resta imbollato e fermo; la rana che lo tocca lo scoppia: premio grande, i mostri volano via, e lo schema finisce', () => {
     const s = guardiano();
     const g = s.guardiano!;
-    g.vx = 0;
-    s.player.x = WALL_R;
+    fermo(g, 1);
     run(s, 1);
     const visti: string[] = [];
     for (let k = 0; k < GUARDIANO_VITA; k++) {
@@ -7146,6 +7162,8 @@ describe('Il Guardiano del portone (v1.41)', () => {
     g.vita = 0;
     g.imbollato = 1;
     g.vx = 0;
+    g.vy = -GUARDIANO_V;
+    g.facing = -1;
     s.player.x = WALL_L;
     s.player.y = 23 * TILE;
     run(s, GUARDIANO_FUGA - 2);
@@ -7153,7 +7171,9 @@ describe('Il Guardiano del portone (v1.41)', () => {
     const visti = eventiDi(s, 1);
     expect(g.imbollato).toBe(0);
     expect(g.vita).toBe(Math.ceil(GUARDIANO_VITA / 3));
-    expect(g.vx).toBe(GUARDIANO_V);
+    // riparte nel verso in cui guardava, scendendo: nella bolla era salito
+    expect(g.vx).toBe(-GUARDIANO_V);
+    expect(g.vy).toBe(GUARDIANO_V);
     expect(visti).toContain('escape');
   });
 
@@ -7234,6 +7254,42 @@ describe('Il Guardiano del portone (v1.41)', () => {
     // non scadono come le altre bolle: restano finché qualcuno non le scoppia
     expect(s.bubbles.filter((b) => b.fulmine && b.age > T.BUBBLE_LIFE)).not.toHaveLength(0);
     expect(s.bubbles.filter((b) => b.fulmine)).toHaveLength(FULMINI_MAX);
+    // arrivate alla quota vagano: di lato di FULMINE_VAGA a tick, sempre fra le righe delle quote, e
+    // girano tutto il campo, non restano al centro
+    const vaganti = s.bubbles.filter((q) => q.fulmine && q.vaga !== undefined);
+    expect(vaganti.length).toBeGreaterThan(0);
+    const b0 = vaganti[0]!;
+    let [xmin, xmax] = [Infinity, -Infinity];
+    let passi = 0;
+    const sueQuote = new Set<number>();
+    for (let i = 0; i < 3000; i++) {
+      const x = b0.x;
+      run(s, 1);
+      s.player.y = TOP_Y;
+      // sempre il suo passo (o fermo al rimbalzo), mai dentro un ripiano; a ogni rimbalzo un'altra quota
+      expect([0, FULMINE_VAGA]).toContain(Math.abs(b0.x - x));
+      expect(muroPerBolla(s, b0.x, b0.y)).toBe(false);
+      sueQuote.add(b0.quota!);
+      if (Math.abs(b0.x - x) === FULMINE_VAGA) passi++;
+      xmin = Math.min(xmin, b0.x);
+      xmax = Math.max(xmax, b0.x);
+      expect(b0.y).toBeGreaterThanOrEqual(FULMINE_QUOTA_MIN * TILE - FULMINE_VAGA);
+      expect(b0.y).toBeLessThanOrEqual((FULMINE_QUOTA_MIN + FULMINE_QUOTA_RIGHE) * TILE);
+      expect(b0.quota).toBeGreaterThanOrEqual(FULMINE_QUOTA_MIN * TILE);
+      expect(b0.quota).toBeLessThan((FULMINE_QUOTA_MIN + FULMINE_QUOTA_RIGHE) * TILE);
+    }
+    expect(passi).toBeGreaterThan(2400); // fermi solo ai rimbalzi
+    expect(sueQuote.size).toBeGreaterThanOrEqual(3);
+    expect(xmin).toBeLessThan(WALL_L + 4 * TILE);
+    expect(xmax).toBeGreaterThan(WALL_R - 4 * TILE);
+    const quote = new Set<number>();
+    for (let i = 0; i < 4000; i++) {
+      run(s, 1);
+      s.player.y = TOP_Y;
+      for (const b of s.bubbles) if (b.quota !== undefined) quote.add(b.quota);
+      s.bubbles = s.bubbles.filter((b) => !b.fulmine); // come se le scoppiasse: ne entrano altre, ognuna con la sua quota
+    }
+    expect(quote.size).toBeGreaterThan(4);
     const t = guardiano();
     const comparse: number[] = [];
     let nuova: { y: number } | undefined;
@@ -7288,16 +7344,14 @@ describe('Il Guardiano del portone (v1.41)', () => {
     expect(s.player.dead).toBeGreaterThan(0);
   });
 
-  it('SSR-GUARDIANO-12: in due giocatori si gira verso la rana più vicina e la saetta del secondo dà i punti al secondo', () => {
+  it('SSR-GUARDIANO-12: in due giocatori la saetta del secondo dà i punti al secondo', () => {
     const c = coop(livello('Portone'));
     c.enemies = [];
     c.dev.godMode = true;
     const g = c.guardiano!;
-    g.vx = 0;
+    fermo(g, 1);
     c.player.x = WALL_L;
     c.player.y = 23 * TILE;
-    c.player2!.x = g.x + LATO_GUARDIANO + 2 * ENT;
-    c.player2!.y = g.y;
     run(c, 1);
     expect(g.facing).toBe(1);
     const p1 = c.score;

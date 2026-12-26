@@ -262,11 +262,12 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
   La **Miniera**: gallerie a zig-zag e roccia friabile da rompere con tre bolle, nell'ordine giusto. Poi
   le **Stalattiti** e, in fondo, la **Tana**, una camera rotonda al buio.
 
-  Il palazzo si apre col **Portone**: davanti all'ingresso del castello fluttua il **Guardiano**, un
-  grande occhio che spara palle di luce (una bolla le spegne) e fa nascere Quadrotti e qualche pipistrello,
-  fino a cinque. Davanti al suo sguardo le bolle svaniscono. Si batte con le **bolle fulmine**, che salgono dal
-  fondo solo qui: scoppiata, una lancia una saetta nel verso in cui guardi, che sconfigge i mostri e ferisce
-  il Guardiano solo se lo prende **alle spalle**. Dopo dodici saette resta imbollato: toccalo per
+  Il palazzo si apre col **Portone**: davanti all'ingresso del castello il **Guardiano**, un grande
+  occhio, fluttua in diagonale per tutto il campo, spara palle di luce (una bolla le spegne) e fa nascere
+  Quadrotti e qualche pipistrello, fino a cinque. Guarda dove va; le bolle normali non gli fanno
+  niente. Si batte con le **bolle fulmine**, che solo qui salgono dal fondo e poi vagano per il campo:
+  scoppiata, una lancia una saetta nel verso in cui guardi, che sconfigge i mostri e ferisce il Guardiano
+  solo se lo prende **alle spalle**: stagli dietro. Dopo dodici saette resta imbollato: toccalo per
   scoppiarlo (10000 punti). La barra sul soffitto dice quanta vita gli resta.
 
 ### Nemici

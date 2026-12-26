@@ -71,6 +71,23 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.42.0 — 2026-12-26
+
+- **Il Guardiano si può battere.** Nella 1.41 era praticamente impossibile: stava sempre in alto, si
+  girava verso la rana, spegneva le bolle e le bolle fulmine finivano ammucchiate al centro del soffitto.
+  Ora:
+  - fluttua in diagonale per tutto il campo, rimbalzando ai bordi, e scende fin sopra la testa di una
+    rana a terra;
+  - guarda dove va e si gira solo quando rimbalza di lato: basta stargli dietro e lanciare la saetta
+    nella stessa direzione;
+  - le bolle normali gli arrivano addosso e non gli fanno niente: non svaniscono più davanti a lui;
+  - le bolle fulmine salgono dal fondo e poi vagano per tutto il campo a mezz'aria: vanno da un muro
+    all'altro, a ogni rimbalzo cambiano altezza e non si ammucchiano; ne entra una ogni due secondi e
+    mezzo, fino a tre;
+  - palle di luce più rare (ogni quattro secondi, al più due in campo) e mostri più radi (ogni dodici
+    secondi, sempre al massimo cinque).
+- 282 test; 21 difetti iniettati, tutti intercettati.
+
 ## 1.41.1 — 2026-12-26
 
 - **Il Guardiano fa nascere Quadrotti**, i camminatori del primo schema, al posto dei Pelosetti: i
