@@ -16,7 +16,7 @@ lo decide.
   dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
 - **Schermata d'inizio pulita, come nei cabinati**: solo il logo Saponella grande e una scritta che
   lampeggia, "PREMI UN TASTO"; dietro, in modalità demo, si gioca da sola una partita su uno schema
-  qualunque scelto a caso. Niente elenco dei comandi a schermo: va nella pausa e nella finestra dei tasti.
+  qualunque scelto a caso, esclusi quelli bui (non si apprezzano). Niente elenco dei comandi a schermo: va nella pausa e nella finestra dei tasti.
   Dopo il tasto, un menu corto: un giocatore, due giocatori, opzioni. I pulsanti in alto a destra restano.
 
 ### In discussione
