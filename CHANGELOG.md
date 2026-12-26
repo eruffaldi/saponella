@@ -71,6 +71,12 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.37.1 — 2026-12-26
+
+- **Stessi tasti in tutti i menu**: anche in OPZIONI le frecce spostano il cursore e BOLLA conferma. La
+  voce del gioco ora si legge GIOCO: CAMPAGNA (o CASUALE) e cambia con BOLLA.
+- 261 test; 4 difetti iniettati per mutazione, tutti intercettati.
+
 ## 1.37.0 — 2026-12-26
 
 - **ABOUT in due pagine**: dopo come è nato il gioco, un tasto porta a COME È FATTA, con architettura (un

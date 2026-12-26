@@ -73,7 +73,7 @@ export function etichettaVoce(s: GameState, v: VoceMenu): string {
     case 'uno': return '1 GIOCATORE';
     case 'due': return '2 GIOCATORI';
     case 'opzioni': return 'OPZIONI';
-    case 'gioco': return `< ${s.menu === 'classic' ? 'CAMPAGNA' : 'CASUALE'} >`;
+    case 'gioco': return `GIOCO: ${s.menu === 'classic' ? 'CAMPAGNA' : 'CASUALE'}`;
     case 'about': return 'ABOUT';
     case 'indietro': return 'INDIETRO';
   }

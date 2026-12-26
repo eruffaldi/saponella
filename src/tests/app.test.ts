@@ -984,19 +984,19 @@ describe('Schemi casuali', () => {
     expect([...seen].sort()).toEqual([...FAMILIES].sort());
   });
 
-  it('SSR-GAME-06: nelle opzioni del titolo < > cambia gioco; CASUALE genera schemi senza fine', () => {
+  it('SSR-GAME-06: nelle opzioni del titolo BOLLA sulla voce GIOCO cambia gioco; CASUALE genera schemi senza fine', () => {
     const s = createGame(11);
     const premi = (i: Partial<Input>): void => { step(s, inp(i)); step(s, NO_INPUT); };
     premi({ fire: true }); // dall'attesa al menu
     premi({ shield: true }); // giù: OPZIONI
     premi({ fire: true });
     expect(s.titolo).toBe('opzioni');
-    // il gioco scorre le due modalità in tondo, nei due sensi
-    premi({ right: true });
+    // BOLLA sulla voce del gioco passa da campagna a casuale e indietro
+    premi({ fire: true });
     expect(s.menu).toBe('random');
-    premi({ left: true });
+    premi({ fire: true });
     expect(s.menu).toBe('classic');
-    premi({ left: true });
+    premi({ fire: true });
     expect(s.menu).toBe('random');
     premi({ shield: true }); // ABOUT
     premi({ shield: true }); // INDIETRO
@@ -6284,7 +6284,7 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
     s.allow2P = false;
     expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', '1 GIOCATORE', 'OPZIONI', '< > SCEGLI   BOLLA CONFERMA']);
     s.titolo = 'opzioni';
-    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', '< CAMPAGNA >', 'ABOUT', 'INDIETRO', '40 schemi, dal più facile al più duro', '< > SCEGLI   BOLLA CONFERMA']);
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', 'GIOCO: CAMPAGNA', 'ABOUT', 'INDIETRO', '40 schemi, dal più facile al più duro', '< > SCEGLI   BOLLA CONFERMA']);
     // la firma è nell'angolo in basso a destra
     {
       const { ctx } = registratore();
@@ -6296,13 +6296,13 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
       expect(er.y + er.h).toBeGreaterThan(VIEW_H - 10);
     }
     s.menu = 'random';
-    expect(testiTitolo(s)).toContain('< CASUALE >');
+    expect(testiTitolo(s)).toContain('GIOCO: CASUALE');
     // la riga dei comandi sotto lo schermo non si mostra più: i tasti sono nella pausa e in COMANDI
     const html = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
     expect(html).toMatch(/#help\{flex:none;[^}]*display:none/);
   });
 
-  it('SSR-TITOLO-03: il cursore gira in tondo con SU, GIU\', sinistra e destra; da fermi si torna all\'attesa', () => {
+  it('SSR-TITOLO-03: in tutti i menu il cursore gira in tondo con SU, GIU\', sinistra e destra e BOLLA conferma; da fermi si torna all\'attesa', () => {
     const s = createGame(4);
     s.allow2P = true;
     const premi = (i: Partial<Input>): void => { step(s, inp(i)); step(s, NO_INPUT); };
@@ -6316,14 +6316,16 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
     expect(s.menuVoce).toBe(1);
     premi({ left: true });
     expect(s.menuVoce).toBe(0);
-    // nelle opzioni sinistra e destra cambiano il gioco, non la voce
+    // nelle opzioni gli stessi tasti: le frecce spostano il cursore e non cambiano il gioco
     premi({ jump: true });
     premi({ fire: true });
     expect(s.titolo).toBe('opzioni');
-    premi({ right: true });
-    expect([s.menuVoce, s.menu]).toEqual([0, 'random']);
-    premi({ fire: true }); // BOLLA sulla voce del gioco la cambia anche lei
-    expect(s.menu).toBe('classic');
+    for (const [dir, voce] of [['right', 'about'], ['right', 'indietro'], ['right', 'gioco'], ['left', 'indietro'], ['shield', 'gioco'], ['jump', 'indietro'], ['left', 'about'], ['jump', 'gioco']] as const) {
+      premi({ [dir]: true });
+      expect([vociMenu(s)[s.menuVoce], s.menu], `${dir}`).toEqual([voce, 'classic']);
+    }
+    premi({ fire: true }); // BOLLA sulla voce del gioco lo cambia
+    expect(s.menu).toBe('random');
     // fermi per quasi MENU_ATTESA: resta; un tasto azzera l'attesa
     run(s, MENU_ATTESA - 10);
     expect(s.titolo).toBe('opzioni');

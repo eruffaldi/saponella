@@ -1836,8 +1836,8 @@ export function vociMenu(s: GameState): VoceMenu[] {
 
 /**
  * Schermata d'inizio (SR-TITOLO). In attesa qualunque tasto apre il menu. Nel menu SU (salto) e GIU'
- * (scudo) spostano il cursore, come anche sinistra e destra; BOLLA conferma. Nelle opzioni sinistra e
- * destra cambiano il gioco; ABOUT mostra in due pagine come è nato il gioco e come è fatto;
+ * (scudo) spostano il cursore, come anche sinistra e destra, in tutti i menu; BOLLA conferma, e sulla
+ * voce del gioco lo cambia; ABOUT mostra in due pagine come è nato il gioco e come è fatto;
  * un tasto passa alla pagina dopo e poi chiude. Senza tasti per MENU_ATTESA si torna all'attesa. La demo va sempre avanti.
  */
 function titolo(s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean, pressedShield: boolean): void {
@@ -1873,22 +1873,20 @@ function titolo(s: GameState, input: Input, pressedJump: boolean, pressedFire: b
   }
   const voci = vociMenu(s);
   const voce = voci[s.menuVoce] ?? voci[0]!;
-  const nelleOpzioni = s.titolo === 'opzioni';
-  if (nelleOpzioni && voce === 'gioco' && (pl || pr || pressedFire)) {
-    const d = pr || pressedFire ? 1 : VARIANTS.length - 1;
-    s.menu = VARIANTS[(VARIANTS.indexOf(s.menu) + d) % VARIANTS.length] ?? 'classic';
-    emit(s, 'menu');
-    return;
-  }
-  const su = pressedJump || (pl && !nelleOpzioni);
-  const giu = pressedShield || (pr && !nelleOpzioni);
+  // stessi tasti in tutti i menu (v1.37.1): ogni freccia sposta il cursore, BOLLA conferma
+  const su = pressedJump || pl;
+  const giu = pressedShield || pr;
   if (su || giu) {
     s.menuVoce = (s.menuVoce + (giu ? 1 : voci.length - 1)) % voci.length;
     emit(s, 'menu');
     return;
   }
   if (!pressedFire) return;
-  if (voce === 'uno' || voce === 'due') {
+  if (voce === 'gioco') {
+    // la voce del gioco passa da campagna a casuale e viceversa
+    s.menu = VARIANTS[(VARIANTS.indexOf(s.menu) + 1) % VARIANTS.length] ?? 'classic';
+    emit(s, 'menu');
+  } else if (voce === 'uno' || voce === 'due') {
     startGame(s, s.menu, voce === 'due' ? 2 : 1);
   } else if (voce === 'opzioni') {
     s.titolo = 'opzioni';
