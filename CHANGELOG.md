@@ -21,7 +21,8 @@ lo decide.
   aperto, con pochi ripiani e tanto spazio libero; sullo sfondo un grande portone, il segno
   dell'ingresso al castello, e il boss davanti che fa da guardiano. Fa nascere soprattutto Pelosetti
   (coriacei, tre colpi) e ogni tanto un pipistrello, al massimo cinque mostri in campo insieme. Si
-  chiama Guardiano; per imbollarlo servono cinque fulmini presi di spalle. Prima di procedere, un
+  chiama Guardiano; per imbollarlo servono fulmini presi di spalle, più di cinque (cinque sono troppo
+  pochi; numero da decidere). Prima di procedere, un
   disegno del Guardiano e dello schema come anteprima.
 
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
