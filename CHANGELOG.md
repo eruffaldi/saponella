@@ -71,6 +71,17 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.38.0 — 2026-12-26
+
+- **Le musiche**: i sei jingle chiptune costruiti sul tema canticchiato dall'autore. Inizio partita,
+  inizio di ogni schema nuovo, morte, SBRIGATI, power-up preso (speed up) e arrivo della tempesta
+  (fulmine). Suonano una volta sola, al posto del suono breve di quegli eventi; spegnere l'audio li
+  ferma. La demo del titolo resta muta.
+- I jingle nascono nel gioco: il sintetizzatore Python del pacchetto è stato tradotto in TypeScript, con
+  gli stessi suoni dei WAV (identici dove non ci sono rumori casuali) e il file più pesante di soli 9 KB
+  invece di 1,6 MB. Il pacchetto originale (WAV, MIDI, sorgente) è nella cartella `musica/`.
+- 264 test; 15 difetti iniettati per mutazione, tutti intercettati.
+
 ## 1.37.1 — 2026-12-26
 
 - **Stessi tasti in tutti i menu**: anche in OPZIONI le frecce spostano il cursore e BOLLA conferma. La

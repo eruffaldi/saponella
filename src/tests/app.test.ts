@@ -57,7 +57,8 @@ import {
 } from '../render/matrix';
 import { BUBBLE_LIGHT, PLAYER_LIGHT, VISTO_LUCE, VISTO_RAGGIO, bubbleLife, nightLights, zoneViste } from '../render/night';
 import { ABOUT_COME, ABOUT_TESTO, devPanelLines, devPanelRect, scrollProgress } from '../render/texts';
-import { SFX } from '../audio/sfx';
+import { JINGLE_DI, SFX, Sfx } from '../audio/sfx';
+import { JINGLES, SR, jingle, type JingleName } from '../audio/jingle';
 import { BUBBLE_POINTS, CUBO_CHASE_EVERY, ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
 
@@ -576,7 +577,7 @@ describe('Nemici e regole di gioco', () => {
     step(s, inp({ fire: true }));
     expect(s.mode).toBe('intro');
     expect(s.player.lives).toBe(3);
-    expect(s.events).toContain('start');
+    expect(s.events).toContain('partita');
   });
 });
 
@@ -6605,5 +6606,136 @@ describe('Luce che resta, ABOUT e firma (v1.36)', () => {
     expect(v4[cella(prima.x, prima.y)]).toBe(0);
     // di giorno niente
     expect(zoneViste(playing(1))).toBeNull();
+  });
+});
+
+describe('Musiche (v1.38)', () => {
+  // valori presi dai WAV di riferimento di saponella-music (lunghezza in campioni a 44,1 kHz, RMS)
+  const RIFERIMENTO: Record<JingleName, { n: number; rms: number }> = {
+    partita: { n: 255193, rms: 0.2313 },
+    schema: { n: 78885, rms: 0.2819 },
+    morte: { n: 120391, rms: 0.3054 },
+    sbrigati: { n: 118405, rms: 0.2632 },
+    potere: { n: 118907, rms: 0.1801 },
+    fulmine: { n: 125022, rms: 0.1724 },
+  };
+
+  it('SSR-MUSICA-01: i sei jingle nascono nel gioco uguali ai WAV di riferimento', () => {
+    for (const n of JINGLES) {
+      const x = jingle(n);
+      const rif = RIFERIMENTO[n];
+      // stessa lunghezza al campione e stessa normalizzazione
+      expect(x.length, n).toBe(rif.n);
+      let max = 0;
+      let somma = 0;
+      for (const v of x) { max = Math.max(max, Math.abs(v)); somma += v * v; }
+      expect(max, n).toBeCloseTo(0.89, 3);
+      // stesso volume medio: esatto dove non ci sono rumori, vicino dove la batteria o il tuono sono casuali
+      const rms = Math.sqrt(somma / x.length);
+      expect(Math.abs(rms - rif.rms) / rif.rms, n).toBeLessThan(n === 'fulmine' ? 0.05 : 0.01);
+      // sempre gli stessi campioni
+      expect(jingle(n)).toEqual(x);
+    }
+    // senza i rumori casuali la parte musicale è sempre la stessa: impronta (RMS e somma pesata)
+    const IMPRONTA: Record<JingleName, [number, number]> = {
+      partita: [0.23045, 9.0578], schema: [0.28192, 11.0925], morte: [0.30202, 11.8181],
+      sbrigati: [0.26155, 11.0295], potere: [0.17941, 6.8931], fulmine: [0.22982, 9.1279],
+    };
+    for (const n of JINGLES) {
+      const x = jingle(n, { rumore: false });
+      let q = 0;
+      let a = 0;
+      for (let i = 0; i < x.length; i++) { q += x[i]! * x[i]!; a += Math.abs(x[i]!) * ((i % 97) + 1); }
+      expect(Math.sqrt(q / x.length), n).toBeCloseTo(IMPRONTA[n][0], 4);
+      expect(a / x.length, n).toBeCloseTo(IMPRONTA[n][1], 3);
+    }
+    // e dopo una prova senza rumori il rumore torna acceso
+    expect(jingle('morte')).toEqual(jingle('morte'));
+    expect(jingle('morte')).not.toEqual(jingle('morte', { rumore: false }));
+    expect(jingle('schema', { rumore: false })).toEqual(jingle('schema'));
+    // l'inizio schema non ha parti casuali: campione per campione come il WAV (16 bit)
+    const s = jingle('schema');
+    const wav: [number, number][] = [[1000, -10516], [5000, -5732], [20000, 13113], [40000, -12513], [60000, -8333], [75000, 324]];
+    for (const [i, v] of wav) expect(Math.abs(Math.round(s[i]! * 32767) - v), `campione ${i}`).toBeLessThanOrEqual(2);
+  });
+
+  it('SSR-MUSICA-02: la partita, lo schema nuovo, la morte, SBRIGATI, il power-up e la tempesta suonano il loro jingle', () => {
+    expect(JINGLE_DI).toEqual({ partita: 'partita', schema: 'schema', death: 'morte', hurry: 'sbrigati', powerup: 'potere', tempesta: 'fulmine' });
+    for (const ev of Object.keys(JINGLE_DI)) expect(SFX_NAMES as readonly string[]).toContain(ev);
+    // inizio partita: 'partita', non più 'start' (che resta per chi rientra in cooperativa)
+    const s = createGame(2);
+    startGame(s);
+    expect(s.events).toContain('partita');
+    expect(s.events).not.toContain('start');
+    // schema nuovo dopo uno completato
+    s.mode = 'clear';
+    s.modeTimer = 1;
+    step(s, NO_INPUT);
+    expect(s.levelIndex).toBe(1);
+    expect(s.events).toContain('schema');
+    // la tempesta: il jingle al suo primo arrivo, non quando ricompare cambiando stanza
+    const t = playing(livello('Scaffali'));
+    t.levelTick = T.STORM - 1;
+    step(t, NO_INPUT);
+    expect(t.storm).not.toBeNull();
+    expect(t.events).toContain('tempesta');
+    t.storm = null;
+    step(t, NO_INPUT);
+    expect(t.storm).not.toBeNull();
+    expect(t.events).not.toContain('tempesta');
+    // giro nuovo dopo la vittoria: schema
+    const v = playing();
+    v.mode = 'victory';
+    v.modeTimer = T.VICTORY_LOCK + 1;
+    step(v, inp({ fire: true }));
+    expect(v.events).toContain('schema');
+  });
+
+  it('SSR-MUSICA-03: il motore audio suona i jingle una volta sola e li ferma quando si spegne l\'audio', () => {
+    const log: string[] = [];
+    const sorgenti: { fermata: boolean }[] = [];
+    class FintoNodo { connect(): void {} }
+    class FintoContesto {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      createGain() { return Object.assign(new FintoNodo(), { gain: { value: 1, setValueAtTime() {}, exponentialRampToValueAtTime() {} } }); }
+      createOscillator() { log.push('oscillatore'); return Object.assign(new FintoNodo(), { type: '', frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, start() {}, stop() {} }); }
+      createBuffer(_c: number, n: number, sr: number) { log.push(`buffer ${n} ${sr}`); const d = new Float32Array(n); return { getChannelData: () => d, length: n }; }
+      createBufferSource() {
+        const src = Object.assign(new FintoNodo(), { buffer: null as unknown, onended: null as unknown, fermata: false, loop: false, start() { log.push('jingle'); }, stop() { this.fermata = true; } });
+        sorgenti.push(src);
+        return src;
+      }
+      resume() { return Promise.resolve(); }
+    }
+    const w = globalThis as unknown as { window?: unknown; setTimeout: typeof setTimeout };
+    const prima = w.window;
+    w.window = { AudioContext: FintoContesto };
+    try {
+      const sfx = new Sfx();
+      sfx.unlock();
+      sfx.play('death');
+      expect(log).toEqual([`buffer ${RIFERIMENTO.morte.n} ${SR}`, 'jingle']);
+      // un'altra morte usa lo stesso buffer, senza rigenerarlo
+      sfx.play('death');
+      expect(log.filter((l) => l.startsWith('buffer'))).toHaveLength(1);
+      // i suoni brevi restano oscillatori
+      sfx.play('jump');
+      expect(log).toContain('oscillatore');
+      // nessun jingle in loop
+      expect(sorgenti.every((x) => !(x as unknown as { loop: boolean }).loop)).toBe(true);
+      // spegnendo l'audio i jingle si fermano, e i nuovi non partono
+      sfx.muted = true;
+      expect(sorgenti.every((x) => x.fermata)).toBe(true);
+      const quanti = log.length;
+      sfx.play('hurry');
+      expect(log).toHaveLength(quanti);
+      sfx.muted = false;
+      sfx.play('hurry');
+      expect(log.at(-1)).toBe('jingle');
+    } finally {
+      w.window = prima;
+    }
   });
 });

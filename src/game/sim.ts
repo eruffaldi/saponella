@@ -236,7 +236,7 @@ export function startGame(s: GameState, variant: Variant = 'classic', giocatori:
     p.serie = 0;
     p.mostri = 0;
   }
-  emit(s, 'start');
+  emit(s, 'partita');
 }
 
 /** Nel giro 2+ della classica, o dallo schema 13 della casuale, i nemici partono arrabbiati. */
@@ -1784,6 +1784,8 @@ function levelRules(s: GameState): void {
   if (s.levelTick === T.POWER_SPAWN) spawnPowerUp(s, null);
   if (!s.level.palestra && s.levelTick >= T.STORM && s.storm === null && players(s).some(inGioco)) {
     s.storm = { x: CENTER_X, y: -ENT };
+    // il jingle del fulmine solo al primo arrivo, non quando ricompare cambiando stanza (SR-MUSICA)
+    if (s.levelTick === T.STORM) emit(s, 'tempesta');
   }
   if (!s.level.palestra && tuttoVuoto(s)) {
     // col bastone le bolle rimaste diventano torte (SR-BASTONE), che valgono più delle pannocchie
@@ -2000,6 +2002,7 @@ export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void
             const finito = s.level;
             const da = players(s).map((p) => ({ x: p.x, y: p.y }));
             loadLevel(s, s.levelIndex + 1);
+            emit(s, 'schema');
             s.scroll = { from: finito, da, t: 0 };
           } else {
             s.mode = 'victory';
@@ -2019,7 +2022,7 @@ export function step(s: GameState, input: Input, input2: Input = NO_INPUT): void
       if (s.modeTimer > T.VICTORY_LOCK && pressedAny) {
         s.loop += 1;
         loadLevel(s, 0);
-        emit(s, 'start');
+        emit(s, 'schema');
       }
       break;
   }

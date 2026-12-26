@@ -190,6 +190,8 @@ export const SFX_NAMES = [
   'jump', 'shoot', 'trap', 'pop', 'pickup', 'death',
   'clear', 'hurry', 'escape', 'start', 'bounce', 'powerup', 'spit', 'menu', 'shield', 'empty', 'stun',
   'water', 'splash', 'split', 'door', 'pianto', 'serie', 'crepa', 'frana', 'vento',
+  // jingle (SR-MUSICA): inizio partita, inizio di uno schema nuovo, arrivo della tempesta
+  'partita', 'schema', 'tempesta',
 ] as const;
 export type SfxName = (typeof SFX_NAMES)[number];
 

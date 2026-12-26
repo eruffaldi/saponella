@@ -141,6 +141,13 @@ il tuo punteggio ha **la cifra delle decine uguale a quella delle centinaia** (p
 bolla rotta vale 10 punti, quindi puoi allinearlo sparando bolle contro un muro prima di finire l'ultimo
 mostro. Due scritte a schermo dicono quale delle due regole è scattata.
 
+### Musiche
+
+Sei jingle chiptune costruiti sul tema canticchiato dall'autore: inizio partita, inizio di ogni schema,
+morte, SBRIGATI, power-up preso e arrivo della tempesta. Suonano una volta sola; M spegne l'audio e li
+ferma. Nascono nel gioco da un sintetizzatore tradotto da quello che ha prodotto i WAV della cartella
+`musica/`, così il file resta leggero.
+
 ### Natale
 
 Dall'8 dicembre al 6 gennaio il gioco si veste a festa da solo: neve che cade e sui ripiani, una ghirlanda
@@ -387,7 +394,8 @@ src/render/    backend a pixel (sprite ASCII → Canvas 2D, logica 256×224 a ×
                pixelfont.ts  font bitmap 5×7: glifi, misure, disegno a pixel interi, etichette SVG
                grass.ts, drips.ts  fili d'erba e gocce: funzioni pure del tempo, solo grafica
                natale.ts  tema di Natale: periodo, forzatura da indirizzo, neve e lucine (solo grafica)
-src/audio/     effetti sintetizzati con Web Audio
+src/audio/     effetti sintetizzati con Web Audio; jingle.ts  i sei jingle, sintetizzati come i WAV di musica/
+musica/        pacchetto delle musiche dell'autore: WAV di riferimento, MIDI, sintetizzatore Python (non nel gioco)
 src/keys.ts    schemi dei tasti (classico, mancino, 1UP, 2UP): tabelle predefinite come dati, assegnazione con conflitti, nomi
 src/gamepad.ts gamepad: mappatura standard, assegnazione ai giocatori, rimappatura (puro)
 src/controls.ts configurazione completa: preset, ripristini, disposizione touch, salvataggio versionato (puro)
@@ -407,7 +415,8 @@ Requisiti, tracciabilità, rischi e decisioni: [SPEC.md](SPEC.md).
 ## Attribuzioni e licenze
 
 Nessuna libreria, font, immagine o suono di terzi è incluso nel file finale: grafica (sprite ASCII disegnati
-per questo progetto), livelli ed effetti sonori (sintesi Web Audio) sono originali, e così il font a pixel
+per questo progetto), livelli, effetti sonori (sintesi Web Audio) e jingle (sul tema canticchiato
+dall'autore) sono originali, e così il font a pixel
 delle scritte, disegnato per il gioco. Solo la grafica Matrix usa i font monospazio del sistema.
 
 Strumenti di sviluppo (solo build/test, non distribuiti):

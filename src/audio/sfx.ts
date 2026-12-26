@@ -1,4 +1,5 @@
 import type { SfxName } from '../game/types';
+import { JINGLES, SR, jingle, type JingleName } from './jingle';
 
 /** Suono sintetizzato: sequenza di note con glissato esponenziale per nota. */
 export interface SfxDef {
@@ -42,14 +43,56 @@ export const SFX: Readonly<Record<SfxName, SfxDef>> = {
   frana: { wave: 'sawtooth', seq: [220, 165, 123, 98, 73], noteDur: 0.05, slide: 0.7, vol: 0.14 },
   // raffica della Grotta del Vento (SR-VENTO)
   vento: { wave: 'triangle', seq: [300, 420, 560, 700, 560], noteDur: 0.09, slide: 1.1, vol: 0.06 },
+  // eventi dei jingle (SR-MUSICA): suonano il jingle; queste note servono solo se il jingle non c'è
+  partita: { wave: 'triangle', seq: [392, 523, 659, 784], noteDur: 0.09, slide: 1, vol: 0.18 },
+  schema: { wave: 'square', seq: [659, 784, 1047], noteDur: 0.07, slide: 1, vol: 0.1 },
+  tempesta: { wave: 'sawtooth', seq: [220, 110], noteDur: 0.2, slide: 0.6, vol: 0.12 },
 };
+
+/**
+ * Eventi che suonano un jingle al posto del suono breve (SR-MUSICA): inizio partita, schema nuovo,
+ * morte, SBRIGATI, power-up preso, arrivo della tempesta. Gli altri eventi restano suoni brevi.
+ */
+export const JINGLE_DI: Readonly<Partial<Record<SfxName, JingleName>>> = {
+  partita: 'partita',
+  schema: 'schema',
+  death: 'morte',
+  hurry: 'sbrigati',
+  powerup: 'potere',
+  tempesta: 'fulmine',
+};
+
+/** Volume dei jingle rispetto ai suoni brevi. */
+export const JINGLE_VOL = 0.5;
 
 type AudioCtor = typeof AudioContext;
 
 export class Sfx {
   private ac: AudioContext | null = null;
   private master: GainNode | null = null;
-  muted = false;
+  private muto = false;
+  /** Jingle già generati, pronti da suonare. */
+  private readonly buffer = new Map<JingleName, AudioBuffer>();
+  /** Jingle che stanno suonando: si fermano se si spegne l'audio. */
+  private readonly attivi = new Set<AudioBufferSourceNode>();
+
+  get muted(): boolean {
+    return this.muto;
+  }
+
+  /** Spegnere l'audio ferma anche i jingle che stanno suonando. */
+  set muted(v: boolean) {
+    this.muto = v;
+    if (!v) return;
+    for (const src of this.attivi) {
+      try {
+        src.stop();
+      } catch {
+        // già fermo
+      }
+    }
+    this.attivi.clear();
+  }
 
   /** Da chiamare in un gestore di gesto utente (policy autoplay). */
   unlock(): void {
@@ -61,14 +104,51 @@ export class Sfx {
       this.master = this.ac.createGain();
       this.master.gain.value = 0.8;
       this.master.connect(this.ac.destination);
+      // i jingle si preparano un po' alla volta dopo lo sblocco, per non fermare il gioco
+      JINGLES.forEach((n, i) => setTimeout(() => this.prepara(n), 200 + i * 120));
     }
     void this.ac.resume();
+  }
+
+  /** Genera (una volta sola) il buffer di un jingle. */
+  private prepara(nome: JingleName): AudioBuffer | null {
+    const ac = this.ac;
+    if (!ac) return null;
+    const pronto = this.buffer.get(nome);
+    if (pronto) return pronto;
+    const x = jingle(nome);
+    const b = ac.createBuffer(1, x.length, SR);
+    b.getChannelData(0).set(x);
+    this.buffer.set(nome, b);
+    return b;
+  }
+
+  /** Suona un jingle una volta sola. */
+  private suonaJingle(nome: JingleName): void {
+    const ac = this.ac;
+    const master = this.master;
+    const b = this.prepara(nome);
+    if (!ac || !master || !b) return;
+    const src = ac.createBufferSource();
+    const g = ac.createGain();
+    g.gain.value = JINGLE_VOL;
+    src.buffer = b;
+    src.connect(g);
+    g.connect(master);
+    this.attivi.add(src);
+    src.onended = () => this.attivi.delete(src);
+    src.start();
   }
 
   play(name: SfxName): void {
     const ac = this.ac;
     const master = this.master;
     if (!ac || !master || this.muted || ac.state !== 'running') return;
+    const j = JINGLE_DI[name];
+    if (j) {
+      this.suonaJingle(j);
+      return;
+    }
     const d = SFX[name];
     let t = ac.currentTime;
     for (const f of d.seq) {
