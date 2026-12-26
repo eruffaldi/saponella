@@ -11,7 +11,7 @@ lo decide.
 
 ### Decise
 
-- **Boss di passaggio all'ingresso del castello** (in discussione a voce, 26 dicembre): primo schema del
+- **Il Guardiano, boss di passaggio all'ingresso del castello** (deciso a voce, 26 dicembre): primo schema del
   palazzo, subito dopo la cava. Un mostro originale ispirato all'idea del beholder (non quello di D&D):
   un grande occhio che fluttua, grosso il doppio degli altri. Spara palle di luce che si possono
   imbollare e ogni tanto fa nascere altri mostri. Deciso: si colpisce coi fulmini, e solo di spalle,
@@ -20,8 +20,9 @@ lo decide.
   svaniscono: il suo sguardo le spegne. Dopo un certo numero di colpi viene imbollato. Lo schema è
   aperto, con pochi ripiani e tanto spazio libero; sullo sfondo un grande portone, il segno
   dell'ingresso al castello, e il boss davanti che fa da guardiano. Fa nascere soprattutto Pelosetti
-  (coriacei, tre colpi) e ogni tanto un pipistrello, al massimo cinque mostri in campo insieme. Da
-  decidere quanti colpi servono e il nome.
+  (coriacei, tre colpi) e ogni tanto un pipistrello, al massimo cinque mostri in campo insieme. Si
+  chiama Guardiano; per imbollarlo servono cinque fulmini presi di spalle. Prima di procedere, un
+  disegno del Guardiano e dello schema come anteprima.
 
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
