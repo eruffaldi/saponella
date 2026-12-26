@@ -74,6 +74,11 @@ export const TICKS_PER_SEC = 60;
 
 /** Durate in tick (60 Hz). */
 /** Schermata d'inizio (SR-TITOLO, SR-DEMO). */
+/** Volo del mostro sconfitto (SR-SPIRITO): spinta di lato (più un poco a caso) e verso l'alto. */
+export const SPIRITO_VX = 28;
+export const SPIRITO_VX_CASO = 16;
+export const SPIRITO_VY = -60;
+
 export const DEMO_DURATA = 60 * 45;
 export const DEMO_FINE = 90;
 export const MENU_ATTESA = 60 * 30;
@@ -310,6 +315,8 @@ export interface Item extends Body {
   kind: ItemKind;
   value: number;
   age: number;
+  /** Mostro sconfitto che vola via girando: finché c'è, il premio non è ancora atterrato (SR-SPIRITO). */
+  spirito?: EnemyKind;
 }
 
 export interface PowerUp extends Body {

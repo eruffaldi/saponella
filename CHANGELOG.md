@@ -71,6 +71,18 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.39.0 — 2026-12-26
+
+- **Bolle che rispettano muri e ripiani**, come nell'originale: la bolla sparata si ferma davanti a un
+  tassello pieno; quella che sale si ferma sotto ripiani e blocchi e scivola verso il varco più vicino,
+  poi riprende a salire. Una bolla sparata mentre la rana attraversa un ripiano ne esce da sola.
+- **Il mostro scoppiato vola via**: la sua sagoma chiara, con un alone e una scia, gira su se stessa e
+  vola lontano dal lato opposto alla rana, sopra blocchi e ripiani, rimbalzando sui muri. Dove atterra
+  diventa il premio.
+- **Rana spinosa**: tre aculei sulla schiena, dal lato opposto agli occhi, quello che rompe le bolle che
+  arrivano da dietro.
+- 267 test; 14 difetti iniettati per mutazione, tutti intercettati.
+
 ## 1.38.0 — 2026-12-26
 
 - **Le musiche**: i sei jingle chiptune costruiti sul tema canticchiato dall'autore. Inizio partita,

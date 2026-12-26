@@ -114,6 +114,13 @@ export const ACQUA_VERA = { velo: 'rgba(40,130,215,0.42)', pelo: '#d8f6ff', rifl
 const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
 /** Opacità del velo dietro il titolo (SR-TITOLO). */
 /** Velo sopra la demo nell'attesa: la demo si vede bene, il logo resta leggibile (SR-TITOLO). */
+/** Aculei sulla schiena della rana (SR-SPINE): riga e colonna del bordo della schiena, e i due colori. */
+export const SPINE: readonly (readonly [number, number])[] = [[5, 1], [8, 0], [11, 1]];
+export const SPINE_BASE = '#c8dc58';
+export const SPINE_PUNTA = '#fffbe0';
+/** Colore della sagoma del mostro sconfitto in volo, e quanto gira a ogni tick (SR-SPIRITO). */
+export const SPIRITO_BODY = '#e8f4ff';
+export const SPIRITO_GIRO = 0.45;
 export const TITLE_VEIL = 0.35;
 /** Velo più scuro col menu aperto, perché le voci si leggano. */
 export const TITLE_VEIL_MENU = 0.6;
@@ -732,6 +739,10 @@ export class Renderer {
     } else {
       for (const it of w.items) {
         if (it.age <= 0) continue; // torta non ancora spuntata (SR-BASTONE)
+        if (it.spirito !== undefined) {
+          this.spirito(it.spirito, w.level.theme, px(it.x), px(it.y) + HUD_H, it.age, it.vx);
+          continue;
+        }
         if (it.age > T.ITEM_LIFE - 90 && (w.tick >> 2) & 1) continue;
         this.drawSprite(it.kind, BODY[it.kind], px(it.x), px(it.y) + HUD_H, 0);
       }
@@ -806,6 +817,7 @@ export class Renderer {
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
     const sp: SpriteName = p.grounded && p.vx !== 0 && (p.anim >> 3) & 1 ? 'frog2' : 'frog';
     this.drawSprite(sp, body, x, y, p.facing);
+    this.spine(x, y, p.facing);
     if (this.natale) this.cappello(x, y, p.facing);
     if (p.fireCd > T.FIRE_CD - 5) {
       // guance gonfie mentre soffia
@@ -813,6 +825,59 @@ export class Renderer {
       g.fillRect(x + (p.facing > 0 ? 13 : 1), y + 7, 2, 2);
     }
     if (p.piange > 0) this.lacrime(p, x, y);
+  }
+
+  /**
+   * Spine sulla schiena della rana (SR-SPINE): tre aculei chiari sul lato opposto agli occhi, quello
+   * con cui rompe le bolle che le arrivano da dietro (SR-SPINTA).
+   */
+  private spine(x: number, y: number, facing: Facing): void {
+    const g = this.ctx;
+    if (!g) return;
+    // colonna del bordo della schiena (lato sinistro dello sprite) alle righe degli aculei
+    for (const [r, bordo] of SPINE) {
+      const col = (c: number): number => (facing > 0 ? x + c : x + 15 - c);
+      // aculeo a triangolo, lungo tre pixel, col contorno scuro come il resto della rana
+      g.fillStyle = PALETTE.k ?? '#1a1026';
+      g.fillRect(col(bordo - 2), y + r - 1, 1, 1);
+      g.fillRect(col(bordo - 2), y + r + 1, 1, 1);
+      g.fillRect(col(bordo - 4), y + r, 1, 1);
+      g.fillStyle = SPINE_BASE;
+      g.fillRect(col(bordo - 1), y + r - 1, 1, 3);
+      g.fillRect(col(bordo - 2), y + r, 1, 1);
+      g.fillStyle = SPINE_PUNTA;
+      g.fillRect(col(bordo - 3), y + r, 1, 1);
+    }
+  }
+
+  /**
+   * Mostro sconfitto in volo (SR-SPIRITO): la sua sagoma chiara, con un alone, che gira su se stessa
+   * nel verso in cui vola e lascia dietro una scia; dove atterra diventa il premio.
+   */
+  private spirito(kind: EnemyKind, tema: number, x: number, y: number, eta: number, vx: number): void {
+    const g = this.ctx;
+    if (!g) return;
+    const sp = spriteOf(kind, tema)[0] ?? 'walker';
+    const verso = vx >= 0 ? 1 : -1;
+    // scia: due sagome più tenui dietro, dove è appena passato
+    for (const [k, a] of [[2, 0.18], [1, 0.32]] as const) {
+      g.save();
+      g.globalAlpha = a;
+      g.translate(x + 8 - verso * k * 5, y + 8 + k * 2);
+      g.rotate(verso * (eta - k * 2) * SPIRITO_GIRO);
+      g.drawImage(this.sprite(sp, SPIRITO_BODY), -8, -8);
+      g.restore();
+    }
+    g.save();
+    g.fillStyle = 'rgba(255,255,255,0.22)';
+    g.beginPath();
+    g.arc(x + 8, y + 8, 11, 0, Math.PI * 2);
+    g.fill();
+    g.globalAlpha = 0.85;
+    g.translate(x + 8, y + 8);
+    g.rotate(verso * eta * SPIRITO_GIRO);
+    g.drawImage(this.sprite(sp, SPIRITO_BODY), -8, -8);
+    g.restore();
   }
 
   /** Lacrime di chi è stato spinto dalla bolla del compagno (SR-SPINTA): due gocce che cadono dagli occhi. */

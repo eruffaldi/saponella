@@ -27,7 +27,7 @@ import {
   LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, WALK,
   FRIABILE_COLPI, PELOSETTO_COLPI, BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
-  type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, DEMO_DURATA, DEMO_FINE, MENU_ATTESA,
+  type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, DEMO_DURATA, DEMO_FINE, MENU_ATTESA, SPIRITO_VX, SPIRITO_VY,
 } from '../game/types';
 import { pilota, schemiDemo } from '../game/demo';
 import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
@@ -45,7 +45,7 @@ import {
 import { KeysDialog } from '../keysui';
 import { TouchLayoutUI, touchTransform } from '../touchui';
 import { InputController } from '../input';
-import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL, TITLE_VEIL_MENU, TITLE_VEIL_ABOUT } from '../render/renderer';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL, TITLE_VEIL_MENU, TITLE_VEIL_ABOUT, SPINE, SPINE_BASE } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
 import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
 import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
@@ -3825,6 +3825,9 @@ describe('Due giocatori', () => {
     expect(s.score2).toBe(chainValue(1) + BUBBLE_POINTS);
     // l'oggetto lasciato dalla bolla lo raccoglie chi ci passa sopra
     const it = s.items[0]!;
+    // il mostro in volo è già atterrato ed è diventato il premio (SR-SPIRITO)
+    expect(it.spirito).toBe('walker');
+    delete it.spirito;
     it.age = T.ITEM_GRACE;
     it.x = s.player.x;
     it.y = s.player.y;
@@ -6016,9 +6019,18 @@ describe('Cava a dungeon (v1.34)', () => {
     const piena = bubble(t, 12 * TILE, 16 * TILE, { kind: 'walker', angry: false });
     piena.phase = 'float';
     piena.age = 0;
-    for (let i = 0; i < 120; i++) step(t, NO_INPUT);
+    // la piena non entra mai nella roccia: ci si ferma sotto e poi la aggira di lato (SR-BOLLE-MURI)
+    let sotto = false;
+    for (let i = 0; i < 120; i++) {
+      step(t, NO_INPUT);
+      const r0 = Math.floor((piena.y + 2 * SUB) / TILE);
+      const c0 = Math.floor((piena.x + 3 * SUB) / TILE);
+      const c1 = Math.floor((piena.x + ENT - 3 * SUB) / TILE);
+      for (let c = c0; c <= c1; c++) expect(t.level.grid[r0]![c], `passo ${i}`).not.toBe('R');
+      if (piena.y === 11 * TILE - 2 * SUB) sotto = true;
+    }
     expect(t.bubbles).toContain(piena);
-    expect(piena.y).toBeGreaterThanOrEqual(11 * TILE);
+    expect(sotto).toBe(true);
     expect(t.crepe).toEqual({});
   });
 
@@ -6737,5 +6749,164 @@ describe('Musiche (v1.38)', () => {
     } finally {
       w.window = prima;
     }
+  });
+});
+
+describe('Bolle, mostri in volo e aculei (v1.39)', () => {
+  const stanza = (righe: Record<number, string>): GameState => {
+    const inner = Array.from({ length: ROWS }, (_, r) => (r === 0 || r === ROWS - 1 ? '#'.repeat(28) : '.'.repeat(28)));
+    for (const [r, t] of Object.entries(righe)) inner[Number(r)] = t;
+    if (!inner.some((r) => r.includes('P'))) inner[23] = '.P' + inner[23]!.slice(2);
+    const s = playing(1);
+    caricaSchema(s, { name: 'prova', theme: 4, inner });
+    s.enemies = [];
+    s.mode = 'clear';
+    s.modeTimer = 1e9;
+    s.player.invuln = 1e9;
+    return s;
+  };
+  const nelMuro = (s: GameState, b: Bubble): boolean => {
+    for (let r = Math.floor((b.y + 2 * SUB) / TILE); r <= Math.floor((b.y + ENT - 2 * SUB) / TILE); r++) {
+      for (let c = Math.floor((b.x + 3 * SUB) / TILE); c <= Math.floor((b.x + ENT - 3 * SUB) / TILE); c++) {
+        if (solidAt(s.level.grid, c, r)) return true;
+      }
+    }
+    return false;
+  };
+
+  it('SSR-BOLLE-MURI-01: come nell\'originale i tasselli pieni, ripiani compresi, fermano le bolle che salgono; ferme sotto scivolano verso il varco', () => {
+    // un ripiano largo con un varco a destra: la bolla ci arriva sotto, scivola e sale dal varco
+    const s = stanza({ 12: '######################......' });
+    const b = bubble(s, 8 * TILE, 18 * TILE, null);
+    b.phase = 'float';
+    let sotto = false;
+    for (let t = 0; t < 700 && b.y > TOP_Y; t++) {
+      step(s, NO_INPUT);
+      expect(nelMuro(s, b), `passo ${t}`).toBe(false);
+      if (b.y === 13 * TILE - 2 * SUB) sotto = true;
+    }
+    expect(sotto).toBe(true);
+    expect(b.y).toBe(TOP_Y);
+    expect(b.x).toBeGreaterThan(22 * TILE);
+    // anche una bolla piena: si ferma sotto e non attraversa
+    const t2 = stanza({ 12: '############################' });
+    const p = bubble(t2, 8 * TILE, 18 * TILE, { kind: 'walker', angry: false });
+    p.phase = 'float';
+    p.age = 0;
+    for (let t = 0; t < 120; t++) { step(t2, NO_INPUT); expect(nelMuro(t2, p)).toBe(false); }
+    expect(p.y).toBe(13 * TILE - 2 * SUB);
+  });
+
+  it('SSR-BOLLE-MURI-02: la bolla sparata si ferma davanti a un tassello pieno; quella nata dentro un ripiano ne esce', () => {
+    const s = stanza({ 22: '........B...................', 23: '.P......B...................' });
+    s.player.facing = 1;
+    run(s, 3);
+    step(s, inp({ fire: true }));
+    const b = s.bubbles[s.bubbles.length - 1]!;
+    for (let t = 0; t < 20; t++) { step(s, NO_INPUT); expect(nelMuro(s, b), `passo ${t}`).toBe(false); }
+    // la colonna di blocchi è alla colonna interna 8 (10 col muro): la bolla resta prima
+    expect(b.x + ENT - 3 * SUB).toBeLessThan(10 * TILE);
+    // nata dentro un ripiano (la rana lo stava attraversando saltando): sale fuori senza fermarsi
+    const t2 = stanza({ 15: '############################' });
+    const d = bubble(t2, 8 * TILE, 15 * TILE, null);
+    d.phase = 'float';
+    expect(nelMuro(t2, d)).toBe(true);
+    for (let t = 0; t < 40; t++) step(t2, NO_INPUT);
+    expect(nelMuro(t2, d)).toBe(false);
+    expect(d.y).toBeLessThan(14 * TILE);
+    // sotto il soffitto, andando verso il centro, non entra nei blocchi
+    const t3 = stanza({ 1: '..........BBBBBBBB..........' });
+    const e = bubble(t3, 8 * TILE, TOP_Y + 8 * SUB, null);
+    e.phase = 'float';
+    for (let t = 0; t < 200; t++) { step(t3, NO_INPUT); expect(nelMuro(t3, e), `passo ${t}`).toBe(false); }
+    expect(e.y).toBe(TOP_Y);
+    expect(e.x).toBeGreaterThan(9 * TILE);
+  });
+
+  it('SSR-SPIRITO-01: il mostro scoppiato vola via lontano girando, sopra i blocchi, e il premio nasce dove atterra', () => {
+    const s = playing(livello('Scaffali'));
+    s.enemies = [{ id: 999, kind: 'walker', x: 20 * TILE, y: 2 * TILE, vx: 0, vy: 0, grounded: false, facing: 1, angry: false, timer: 0, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 1e9 }];
+    s.player.invuln = 1e9;
+    const x0 = s.player.x;
+    bubble(s, x0 + 20, s.player.y - 4, { kind: 'walker', angry: false });
+    step(s, NO_INPUT);
+    const it = s.items[0]!;
+    expect(it.spirito).toBe('walker');
+    // via dalla rana che l'ha scoppiato
+    expect(it.vx).toBeGreaterThanOrEqual(SPIRITO_VX);
+    expect(it.vy).toBeLessThanOrEqual(SPIRITO_VY + 3);
+    // in volo non si raccoglie, nemmeno se passa sulla rana
+    const prima = s.score;
+    let atterra = -1;
+    for (let t = 0; t < 120 && atterra < 0; t++) {
+      step(s, NO_INPUT);
+      if (it.spirito === undefined) atterra = t;
+    }
+    expect(atterra).toBeGreaterThan(5);
+    expect(s.score).toBe(prima);
+    expect(it.grounded).toBe(true);
+    expect(it.vx).toBe(0);
+    // ha volato lontano: più di sei tasselli (sopra il palo del primo scaffale, che non l'ha fermato)
+    expect(it.x - x0).toBeGreaterThan(6 * TILE);
+    // scoppiato con la bolla a sinistra della rana, vola a sinistra
+    const sx = playing(livello('Scaffali'));
+    sx.enemies = [{ id: 999, kind: 'walker', x: 20 * TILE, y: 2 * TILE, vx: 0, vy: 0, grounded: false, facing: 1, angry: false, timer: 0, phased: false, knock: 0, knockVx: 0, knockVy: 0, stun: 0, asleep: 1e9 }];
+    sx.player.invuln = 1e9;
+    sx.player.x = 14 * TILE;
+    bubble(sx, sx.player.x - 20, sx.player.y - 4, { kind: 'walker', angry: false });
+    step(sx, NO_INPUT);
+    expect(sx.items[0]!.vx).toBeLessThanOrEqual(-SPIRITO_VX);
+    // e rimbalza sui muri del campo
+    const w = playing(livello('Scaffali'));
+    w.enemies = [];
+    w.items = [{ id: 1, kind: 'mela', value: 500, age: 0, x: WALL_R - 4, y: 4 * TILE, vx: 40, vy: -10, grounded: false, spirito: 'walker' }];
+    step(w, NO_INPUT);
+    expect(w.items[0]!.vx).toBe(-40);
+    expect(w.items[0]!.x).toBeLessThanOrEqual(WALL_R);
+    // il disegno: la sagoma chiara che gira, con l'alone; senza volo nessuna rotazione
+    const disegna = (t: GameState): string[] => { const { ctx, log } = registratore(); new Renderer(ctx, telaFinta()).draw(t, false); return log; };
+    const v = playing(livello('Scaffali'));
+    v.enemies = [];
+    v.items = [{ id: 1, kind: 'mela', value: 500, age: 5, x: 10 * TILE, y: 10 * TILE, vx: 30, vy: 0, grounded: false, spirito: 'walker' }];
+    const log = disegna(v);
+    // la sagoma e le due della scia, ognuna girata
+    expect(log.filter((l) => l.startsWith('rotate('))).toHaveLength(3);
+    expect(log).toContain('fillStyle=rgba(255,255,255,0.22)');
+    delete v.items[0]!.spirito;
+    expect(disegna(v).some((l) => l.startsWith('rotate('))).toBe(false);
+    // anche a caratteri: la sagoma del mostro al posto del premio
+    v.items[0]!.spirito = 'walker';
+    const m = registratore();
+    new MatrixRenderer(m.ctx, telaFinta()).draw(v, false);
+    expect(m.log.length).toBeGreaterThan(0);
+  });
+
+  it('SSR-SPINE-01: la rana ha gli aculei sulla schiena, dal lato opposto agli occhi', () => {
+    const s = playing();
+    s.player.invuln = 0;
+    s.player.x = 12 * TILE;
+    const x = 12 * 8;
+    const disegna = (facing: 1 | -1): string[] => {
+      s.player.facing = facing;
+      const { ctx, log } = registratore();
+      new Renderer(ctx, telaFinta()).draw(s, false);
+      const i = log.indexOf(`fillStyle=${SPINE_BASE}`);
+      expect(i, `aculei, verso ${facing}`).toBeGreaterThan(-1);
+      return log.slice(i, i + 12).filter((l) => l.startsWith('fillRect('));
+    };
+    // guardando a destra gli aculei stanno a sinistra del corpo, e viceversa
+    const xs = (rs: string[]): number[] => rs.map((r) => Number(r.slice(9).split(',')[0]));
+    expect(Math.max(...xs(disegna(1)))).toBeLessThan(x + 2);
+    expect(Math.min(...xs(disegna(-1)))).toBeGreaterThan(x + 13);
+    expect(SPINE).toHaveLength(3);
+    // anche a caratteri
+    const conta = (facing: 1 | -1, segno: string): number => {
+      s.player.facing = facing;
+      const m = registratore();
+      new MatrixRenderer(m.ctx, telaFinta()).draw(s, false);
+      return m.testi.filter((t) => t === segno).length;
+    };
+    expect(conta(1, '<') - conta(-1, '<')).toBe(3);
+    expect(conta(-1, '>') - conta(1, '>')).toBe(3);
   });
 });

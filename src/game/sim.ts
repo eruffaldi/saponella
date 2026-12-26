@@ -12,7 +12,7 @@ import {
   WALK, WALK_FAST, WALL_L,
   WALL_R, SERIE_PREMIO, SERIE_MAX, VITA_PRIMA, VITA_PASSO, MOSTRI_SOGLIA, MOSTRI_BASTONE, LAMPO_PREMIO_1, LAMPO_PREMIO_2,
   TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, FRIABILE_COLPI, PELOSETTO_COLPI, PELOSETTO_ARRETRA,
-  BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, VENTO_V,
+  BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, VENTO_V, SPIRITO_VX, SPIRITO_VX_CASO, SPIRITO_VY,
   type Body, type Bubble, type Enemy, type EnemyKind, type Facing, type GameState, type Input,
   type Dev, type Door, type ItemKind, type ParsedLevel, type Player, type PowerKind, type Powers, type SfxName,
   type Variant, VARIANTS, type Demo, type VoceMenu, DEMO_DURATA, DEMO_FINE, MENU_ATTESA,
@@ -677,6 +677,8 @@ function updateBubbles(s: GameState): void {
     b.age += 1;
     if (b.squash > 0) b.squash -= 1;
     if (b.phase === 'shot') {
+      const xPrima = b.x;
+      const dentro = muroPerBolla(s, xPrima, b.y);
       b.x += b.vx;
       if (b.x <= WALL_L || b.x >= WALL_R) {
         b.x = clampX(b.x);
@@ -684,6 +686,11 @@ function updateBubbles(s: GameState): void {
       }
       b.vx = b.vx > 0 ? Math.max(0, b.vx - BUBBLE_DECEL) : Math.min(0, b.vx + BUBBLE_DECEL);
       if (b.trapped === null && bollaSullaRoccia(s, b)) continue;
+      // un tassello pieno davanti ferma la bolla sparata (SR-BOLLE-MURI)
+      if (!dentro && muroPerBolla(s, b.x, b.y)) {
+        b.x = xPrima;
+        b.vx = 0;
+      }
       // si imbolla solo fuori dall'acqua: la bolla sparata nell'acqua non cattura (SR-ACQUA)
       if (b.trapped === null && !inAcqua(s.level, b)) {
         const idx = s.enemies.findIndex((e) => !e.phased && !inAcqua(s.level, e) && overlap(e, b, 2 * SUB));
@@ -714,28 +721,26 @@ function updateBubbles(s: GameState): void {
     } else if (raffica(s)) {
       // la raffica spinge in alto tutte le bolle: escono dalle aperture del soffitto e rientrano da
       // quelle del pavimento, ma la roccia le ferma come sempre (SR-VENTO)
-      bollaNellaGrotta(s, b, VENTO_V, true, (b.age >> 3) & 1 ? 3 : -3);
-    } else if (s.level.vento && b.y !== TOP_Y) {
-      // fra una raffica e l'altra: chi è già nell'apertura del soffitto finisce di uscire, le altre
-      // salgono fin sotto la roccia (SR-VENTO)
-      bollaNellaGrotta(s, b, b.leggera ? BOLLA_LEGGERA_V : FLOAT_V, b.y < TOP_Y - 2 * SUB, (b.age >> 4) & 1 ? 2 : -2);
+      bollaSale(s, b, VENTO_V, true, (b.age >> 3) & 1 ? 3 : -3);
     } else if (s.level.acqua !== null && b.y >= s.level.acqua * TILE - ENT / 2) {
       // nell'acqua la bolla risale fino al pelo e lì resta a galla, senza andare al soffitto (SR-ACQUA)
       b.y = Math.max(s.level.acqua * TILE - ENT / 2, b.y - FLOAT_V);
       b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
-    } else if (b.y > TOP_Y) {
+    } else if (b.y !== TOP_Y) {
       const sale = b.leggera ? BOLLA_LEGGERA_V : FLOAT_V;
-      const prima = b.y;
-      b.y = Math.max(TOP_Y, b.y - sale);
-      // la roccia friabile ferma le bolle anche da sotto: quelle vuote la colpiscono (SR-FRIABILE)
-      if (rocciaSopraBolla(s, b)) {
-        if (b.trapped === null && bollaSullaRoccia(s, b)) continue;
-        b.y = Math.max(prima, (Math.floor(b.y / TILE) + 1) * TILE);
+      // la roccia friabile: le bolle vuote che ci arrivano sotto la colpiscono e scoppiano (SR-FRIABILE)
+      if (b.trapped === null) {
+        const prima = b.y;
+        b.y -= sale;
+        if (bollaSullaRoccia(s, b)) continue;
+        b.y = prima;
       }
-      b.x = clampX(b.x + ((b.age >> 4) & 1 ? 2 : -2));
+      // i tasselli pieni le fermano e le fanno scivolare verso un varco (SR-BOLLE-MURI); nella grotta
+      // chi è già nell'apertura del soffitto finisce di uscire (SR-VENTO)
+      bollaSale(s, b, sale, s.level.vento && b.y < TOP_Y - 2 * SUB, (b.age >> 4) & 1 ? 2 : -2);
     } else if (b.x !== CENTER_X) {
       const nx = b.x < CENTER_X ? Math.min(CENTER_X, b.x + 4) : Math.max(CENTER_X, b.x - 4);
-      if (!s.level.vento || !muroPerBolla(s, nx, b.y)) b.x = nx;
+      if (muroPerBolla(s, b.x, b.y) || !muroPerBolla(s, nx, b.y)) b.x = nx;
     }
   }
   // separazione orizzontale fra bolle fluttuanti (ordine stabile per id)
@@ -748,11 +753,11 @@ function updateBubbles(s: GameState): void {
       const dx = c.x - a.x;
       if (Math.abs(dx) < 14 * SUB && Math.abs(c.y - a.y) < 14 * SUB) {
         const dir = dx > 0 || (dx === 0 && c.id > a.id) ? 1 : -1;
-        // nella grotta del vento la spinta fra bolle non le infila nella roccia (SR-VENTO)
+        // la spinta fra bolle non le infila nei tasselli pieni (SR-BOLLE-MURI)
         const ax = clampX(a.x - dir * 6);
         const cx = clampX(c.x + dir * 6);
-        if (!s.level.vento || !muroPerBolla(s, ax, a.y)) a.x = ax;
-        if (!s.level.vento || !muroPerBolla(s, cx, c.y)) c.x = cx;
+        if (!muroPerBolla(s, ax, a.y)) a.x = ax;
+        if (!muroPerBolla(s, cx, c.y)) c.x = cx;
       }
     }
   }
@@ -790,9 +795,12 @@ export function ghiaccio(s: GameState): boolean {
   return s.natale && s.variant === 'classic' && s.levelIndex === 1 && !s.level.palestra;
 }
 
-/** Tassello che ferma le bolle nella grotta: blocchi e roccia, e il soffitto e il pavimento chiusi (SR-VENTO). */
-function muroGrotta(grid: readonly string[], c: number, r: number): boolean {
-  return blockAt(grid, c, r) || ((r === 0 || r === ROWS - 1) && solidAt(grid, c, r));
+/**
+ * Tassello che ferma le bolle (SR-BOLLE-MURI, v1.39): come nel gioco originale ogni tassello pieno,
+ * ripiani compresi, le ferma da ogni lato; fuori dal campo ai lati ci sono i muri.
+ */
+function muroBolla(grid: readonly string[], c: number, r: number): boolean {
+  return solidAt(grid, c, r);
 }
 
 /** Colonne occupate da una bolla, con un piccolo margine ai lati. */
@@ -800,28 +808,34 @@ function colonneBolla(x: number): [number, number] {
   return [Math.floor((x + 3 * SUB) / TILE), Math.floor((x + ENT - 3 * SUB) / TILE)];
 }
 
-/** La bolla in (x, y) toccherebbe la roccia della grotta? */
+/** La bolla in (x, y) toccherebbe un tassello pieno? */
 function muroPerBolla(s: GameState, x: number, y: number): boolean {
   const [c0, c1] = colonneBolla(x);
   const r0 = Math.floor((y + 2 * SUB) / TILE);
   const r1 = Math.floor((y + ENT - 2 * SUB) / TILE);
-  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (muroGrotta(s.level.grid, c, r)) return true;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (muroBolla(s.level.grid, c, r)) return true;
   return false;
 }
 
 /**
- * Bolla che sale nella grotta del vento (SR-VENTO): la roccia la ferma; ferma sotto la roccia scivola
- * verso il varco libero più vicino. Con `esce` passa dalle aperture del soffitto e rientra dal fondo,
- * altrimenti si ferma sotto il soffitto come le altre bolle.
+ * Bolla che sale (SR-BOLLE-MURI, SR-VENTO): i tasselli pieni la fermano; ferma sotto un tassello
+ * scivola verso il varco libero più vicino. Con `esce` (raffiche del vento) passa dalle aperture del
+ * soffitto e rientra dal fondo, altrimenti si ferma sotto il soffitto. Una bolla nata dentro un
+ * tassello (sparata saltando attraverso un ripiano) ne esce senza fermarsi.
  */
-function bollaNellaGrotta(s: GameState, b: Bubble, v: number, esce: boolean, oscilla: number): void {
+function bollaSale(s: GameState, b: Bubble, v: number, esce: boolean, oscilla: number): void {
   const g = s.level.grid;
   const [c0, c1] = colonneBolla(b.x);
   const prima = b.y;
+  if (muroPerBolla(s, b.x, prima)) {
+    b.y = esce ? prima - v : Math.max(TOP_Y, prima - v);
+    if (esce && b.y + ENT < 0) b.y += FIELD_H + ENT;
+    return;
+  }
   let ny = prima - v;
   let ferma: number | null = null;
   for (let r = Math.floor((prima + 2 * SUB - 1) / TILE); r >= Math.floor((ny + 2 * SUB) / TILE); r--) {
-    if (muroGrotta(g, c0, r) || muroGrotta(g, c1, r)) {
+    if (muroBolla(g, c0, r) || muroBolla(g, c1, r)) {
       ferma = r;
       ny = Math.min(prima, (r + 1) * TILE - 2 * SUB);
       break;
@@ -832,11 +846,11 @@ function bollaNellaGrotta(s: GameState, b: Bubble, v: number, esce: boolean, osc
   if (esce && b.y + ENT < 0) b.y += FIELD_H + ENT;
   let dx = oscilla;
   if (ferma !== null) {
-    // cerca il varco largo due colonne più vicino, a sinistra o a destra, e ci scivola
+    // cerca il varco largo due colonne più vicino nella riga, a sinistra o a destra, e ci scivola
     let verso = 0;
-    for (let k = 1; k <= 8 && verso === 0; k++) {
-      if (!muroGrotta(g, c0 - k, ferma) && !muroGrotta(g, c0 - k + 1, ferma)) verso = -1;
-      else if (!muroGrotta(g, c1 + k, ferma) && !muroGrotta(g, c1 + k - 1, ferma)) verso = 1;
+    for (let k = 1; k <= COLS && verso === 0; k++) {
+      if (!muroBolla(g, c0 - k, ferma) && !muroBolla(g, c0 - k + 1, ferma)) verso = -1;
+      else if (!muroBolla(g, c1 + k, ferma) && !muroBolla(g, c1 + k - 1, ferma)) verso = 1;
     }
     dx = verso * 12;
   }
@@ -863,9 +877,6 @@ function rocciaToccata(s: GameState, b: Bubble): number | null {
   return null;
 }
 
-function rocciaSopraBolla(s: GameState, b: Bubble): boolean {
-  return rocciaToccata(s, b) !== null;
-}
 
 /**
  * Bolla vuota contro la roccia friabile (SR-FRIABILE): scoppia e la crepa; al terzo colpo la roccia
@@ -940,9 +951,13 @@ function popChain(s: GameState, start: Bubble, p: Player): void {
       const spec = ENEMY_SPEC[b.trapped.kind];
       addScore(s, p, each);
       popup(s, b.x, b.y, String(each));
+      // come nell'originale il mostro sconfitto vola via lontano, girando, e dove atterra lascia il
+      // premio (SR-SPIRITO): verso il lato opposto a chi l'ha scoppiato, con un po' di caso
+      const via: 1 | -1 = b.x + ENT / 2 >= p.x + ENT / 2 ? 1 : -1;
       s.items.push({
         id: s.nextId++, kind: spec.item, value: spec.value, age: 0,
-        x: b.x, y: b.y, vx: (randInt(s, 2) === 0 ? -1 : 1) * (8 + randInt(s, 16)), vy: -40, grounded: false,
+        x: b.x, y: b.y, vx: via * (SPIRITO_VX + randInt(s, SPIRITO_VX_CASO)), vy: SPIRITO_VY - randInt(s, 12), grounded: false,
+        spirito: b.trapped.kind,
       });
     }
     // ogni bolla rotta dal giocatore vale 10 punti, vuota o con un mostro dentro (SR-SCORE-10)
@@ -1515,6 +1530,22 @@ function updateItems(s: GameState): void {
     if (!it) continue;
     it.age += 1;
     if (it.age <= 0) continue; // non ancora comparso (SR-BASTONE)
+    if (it.spirito !== undefined) {
+      // il mostro in volo passa sopra a blocchi e ripiani, rimbalza solo sui muri del campo, e
+      // diventa il premio quando atterra cadendo; prima non si raccoglie (SR-SPIRITO)
+      it.vy = Math.min(it.vy + GRAVITY, MAX_FALL);
+      moveVertical(it, s.level.grid);
+      it.x += it.vx;
+      if (it.x <= WALL_L || it.x >= WALL_R) {
+        it.x = clampX(it.x);
+        it.vx = -it.vx;
+      }
+      if (it.grounded) {
+        delete it.spirito;
+        it.vx = 0;
+      }
+      continue;
+    }
     if (it.grounded) it.vx = 0;
     if (moveBody(it, s.level.grid)) it.vx = -it.vx;
     const p = it.age >= T.ITEM_GRACE ? players(s).find((q) => inGioco(q) && overlap(q, it, 2 * SUB)) : undefined;

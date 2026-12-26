@@ -235,6 +235,11 @@ export class MatrixRenderer {
     const g = this.ctx;
     if (!g) return;
     for (const it of s.items) {
+      if (it.spirito !== undefined) {
+        // il mostro sconfitto in volo (SR-SPIRITO): la sua sagoma fredda che si gira di continuo
+        this.art(ENEMY_ART[it.spirito], px(it.x), px(it.y) + HUD_H, GREEN.cold, (it.age >> 2) & 1 ? 1 : -1);
+        continue;
+      }
       if (it.age > T.ITEM_LIFE - 90 && (s.tick >> 2) & 1) continue;
       this.glyph(ITEM_GLYPH[it.kind], px(it.x) + 8, px(it.y) + HUD_H + 9, 10, GREEN.gold);
     }
@@ -299,6 +304,8 @@ export class MatrixRenderer {
     }
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
     this.art(PLAYER_ART, x, y, colore, p.facing);
+    // aculei sulla schiena (SR-SPINE), dalla parte opposta allo sguardo
+    for (const dy of [5, 9, 13]) this.glyph(p.facing > 0 ? '<' : '>', p.facing > 0 ? x - 2 : x + 18, y + dy, 6, GREEN.gold);
     if (p.shieldTicks > 0) {
       // aura dello scudo: un anello di glifi che si allarga
       const k = 1 - p.shieldTicks / SHIELD_TICKS;
