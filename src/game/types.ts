@@ -461,7 +461,7 @@ export interface Scroll {
   t: number;
 }
 
-export type Titolo = 'attesa' | 'menu' | 'opzioni' | 'about';
+export type Titolo = 'attesa' | 'menu' | 'opzioni' | 'about' | 'about2';
 
 /** Voci dei menu del titolo (SR-TITOLO). */
 export type VoceMenu = 'uno' | 'due' | 'opzioni' | 'gioco' | 'about' | 'indietro';
@@ -507,7 +507,7 @@ export interface GameState {
   /**
    * Schermata d'inizio (SR-TITOLO): 'attesa' col solo logo e PREMI UN TASTO sopra la demo; 'menu' con
    * un giocatore, due giocatori e opzioni; 'opzioni' con la scelta del gioco (campagna o casuale) e
-   * ABOUT; 'about' col testo su come è nato il gioco.
+   * ABOUT; 'about' col testo su come è nato il gioco, 'about2' con come è fatto.
    */
   titolo: Titolo;
   /** Voce del menu del titolo col cursore. */

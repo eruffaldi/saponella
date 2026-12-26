@@ -98,9 +98,36 @@ export const ABOUT_TESTO: readonly string[] = [
   'E PROVATO.',
 ];
 
+/**
+ * Seconda pagina di ABOUT (SR-TITOLO): come è fatto il gioco. Le righe che finiscono coi due punti sono
+ * titoletti, disegnati in un altro colore.
+ */
+export const ABOUT_COME: readonly string[] = [
+  'ARCHITETTURA:',
+  'UN SOLO FILE HTML, TYPESCRIPT,',
+  'NESSUNA LIBRERIA, GIRA OFFLINE.',
+  'ENGINE:',
+  'SIMULAZIONE DETERMINISTICA A 60',
+  'PASSI AL SECONDO, FISICA A INTERI.',
+  'DUE RENDERING (TASTO T):',
+  'PIXEL ART E MATRICE A CARATTERI,',
+  'SULLO STESSO STATO DI GIOCO.',
+  'VERIFICA:',
+  'REQUISITI TRACCIATI, RISCHI,',
+  'CENTINAIA DI TEST E MUTAZIONI.',
+];
+
+/** Pagine di ABOUT: titolo e righe. */
+export function paginaAbout(s: GameState): { titolo: string; righe: readonly string[] } | null {
+  if (s.titolo === 'about') return { titolo: 'SAPONELLA', righe: ABOUT_TESTO };
+  if (s.titolo === 'about2') return { titolo: 'COME È FATTA', righe: ABOUT_COME };
+  return null;
+}
+
 /** Una sola riga d'aiuto sotto il menu del titolo. */
 export function aiutoMenu(s: GameState): string {
-  if (s.titolo === 'about') return s.allow2P ? 'UN TASTO PER TORNARE' : 'UN PULSANTE PER TORNARE';
+  if (s.titolo === 'about') return s.allow2P ? 'UN TASTO: COME È FATTA' : 'UN PULSANTE: COME È FATTA';
+  if (s.titolo === 'about2') return s.allow2P ? 'UN TASTO PER TORNARE' : 'UN PULSANTE PER TORNARE';
   return s.allow2P ? "SU GIU' SCEGLI   BOLLA CONFERMA" : '< > SCEGLI   BOLLA CONFERMA';
 }
 

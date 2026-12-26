@@ -5,7 +5,7 @@ import {
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
 import { ghiaccio, isOut, raffica, players, selectCount, selectLabel, selectTitle, vociMenu } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti, invitoTitolo, etichettaVoce, aiutoMenu, FIRMA, ABOUT_TESTO } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti, invitoTitolo, etichettaVoce, aiutoMenu, FIRMA, paginaAbout } from './texts';
 import { fiocchi, LUCINE, lucinaAccesa, tasselliInnevati } from './natale';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
@@ -1139,10 +1139,11 @@ export class Renderer {
         const menu = s.titolo !== 'attesa';
         // firma nell'angolo in basso a destra, su tutte le schermate del titolo
         const firma = (): void => this.text(FIRMA, VIEW_W - 5, VIEW_H - 6, 1, '#8fe8ff', 'right');
-        if (s.titolo === 'about') {
+        const about = paginaAbout(s);
+        if (about) {
           this.veil(TITLE_VEIL_ABOUT);
-          this.text('SAPONELLA', 128, 34, 2, '#8fe8ff');
-          ABOUT_TESTO.forEach((r, i) => { if (r) this.text(r, 128, 58 + i * 11, 1, '#ffffff'); });
+          this.text(about.titolo, 128, 34, 2, '#8fe8ff');
+          about.righe.forEach((r, i) => { if (r) this.text(r, 128, 58 + i * 11, 1, r.endsWith(':') ? '#ffd23f' : '#ffffff'); });
           this.text(aiutoMenu(s), 128, 206, 1, '#6f7cb0');
           firma();
           break;

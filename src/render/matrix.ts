@@ -8,7 +8,7 @@ import {
   type EnemyKind, type Facing, type GameState, type ItemKind, type ParsedLevel, type PowerKind,
 } from '../game/types';
 import { isOut, players, selectCount, selectLabel, selectTitle, vociMenu } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle, scrollProgress, invitoTitolo, etichettaVoce, aiutoMenu, FIRMA, ABOUT_TESTO } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle, scrollProgress, invitoTitolo, etichettaVoce, aiutoMenu, FIRMA, paginaAbout } from './texts';
 import { drawNight } from './night';
 import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
 
@@ -355,10 +355,11 @@ export class MatrixRenderer {
         // schermata pulita (SR-TITOLO): logo e invito sopra la demo; il menu dopo un tasto
         const menu = s.titolo !== 'attesa';
         const firma = (): void => this.text(FIRMA, VIEW_W - 5, VIEW_H - 6, 7, GREEN.mid, 'right');
-        if (s.titolo === 'about') {
+        const about = paginaAbout(s);
+        if (about) {
           this.veil(0.85);
-          this.text('SAPONELLA', 128, 34, 14, GREEN.bright, 'center', true);
-          ABOUT_TESTO.forEach((r, i) => { if (r) this.text(r, 128, 58 + i * 11, 7, GREEN.head); });
+          this.text(about.titolo, 128, 34, 14, GREEN.bright, 'center', true);
+          about.righe.forEach((r, i) => { if (r) this.text(r, 128, 58 + i * 11, 7, r.endsWith(':') ? GREEN.gold : GREEN.head); });
           this.text(aiutoMenu(s), 128, 206, 6, GREEN.dim);
           firma();
           break;

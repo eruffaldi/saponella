@@ -56,7 +56,7 @@ import {
   ENEMY_ART, ITEM_GLYPH, MatrixRenderer, PLAYER_ART, POWER_GLYPH, STORM_ART, rainGlyph,
 } from '../render/matrix';
 import { BUBBLE_LIGHT, PLAYER_LIGHT, VISTO_LUCE, VISTO_RAGGIO, bubbleLife, nightLights, zoneViste } from '../render/night';
-import { ABOUT_TESTO, devPanelLines, devPanelRect, scrollProgress } from '../render/texts';
+import { ABOUT_COME, ABOUT_TESTO, devPanelLines, devPanelRect, scrollProgress } from '../render/texts';
 import { SFX } from '../audio/sfx';
 import { BUBBLE_POINTS, CUBO_CHASE_EVERY, ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
@@ -6485,7 +6485,7 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
 });
 
 describe('Luce che resta, ABOUT e firma (v1.36)', () => {
-  it('SSR-TITOLO-04: nelle opzioni ABOUT mostra il testo su come è nato il gioco, sopra la demo; un tasto torna alle opzioni', () => {
+  it('SSR-TITOLO-04: nelle opzioni ABOUT mostra in due pagine come è nato il gioco e come è fatto, sopra la demo; un tasto va avanti e poi torna alle opzioni', () => {
     const s = createGame(12);
     const premi = (i: Partial<Input>): void => { step(s, inp(i)); step(s, NO_INPUT); };
     premi({ fire: true });
@@ -6508,21 +6508,52 @@ describe('Luce che resta, ABOUT e firma (v1.36)', () => {
     r.textLog = [];
     r.draw(s, false);
     const scritte = r.textLog.filter((t) => t.text !== '' && t.zone !== 'popup' && t.y > HUD_H);
-    expect(scritte.map((t) => t.text)).toEqual(['SAPONELLA', ...ABOUT_TESTO.filter(Boolean), 'UN PULSANTE PER TORNARE', 'ER']);
+    expect(scritte.map((t) => t.text)).toEqual(['SAPONELLA', ...ABOUT_TESTO.filter(Boolean), 'UN PULSANTE: COME È FATTA', 'ER']);
     for (let i = 0; i < scritte.length; i++) for (let j = i + 1; j < scritte.length; j++) {
       expect(siToccano(scritte[i]!, scritte[j]!), `'${scritte[i]!.text}' / '${scritte[j]!.text}'`).toBe(false);
     }
     expect(log).toContain(`fillStyle=rgba(8,6,24,${TITLE_VEIL_ABOUT})`);
-    // il testo resta finché non si preme qualcosa; poi si torna alle opzioni, sulla voce ABOUT
+    // ogni pagina resta finché non si preme qualcosa; poi la seconda, poi le opzioni sulla voce ABOUT
     run(s, 600);
     expect(s.titolo).toBe('about');
     premi({ left: true });
+    expect(s.titolo).toBe('about2');
+    run(s, 600);
+    expect(s.titolo).toBe('about2');
+    // la seconda pagina: architettura, engine, due rendering, verifica
+    const come = ABOUT_COME.join(' ');
+    for (const parola of ['ARCHITETTURA:', 'ENGINE:', 'DUE RENDERING', 'VERIFICA:', 'TYPESCRIPT', 'DETERMINISTICA', 'PIXEL ART', 'MATRICE', 'TEST']) expect(come).toContain(parola);
+    for (const r of ABOUT_COME) {
+      expect(missingGlyphs(r), r).toEqual([]);
+      expect(measure(r, 1), r).toBeLessThanOrEqual(VIEW_W - 16);
+    }
+    {
+      const reg = registratore();
+      const rr = new Renderer(reg.ctx, telaFinta());
+      rr.textLog = [];
+      rr.draw(s, false);
+      const sc = rr.textLog.filter((t) => t.text !== '' && t.zone !== 'popup' && t.y > HUD_H);
+      expect(sc.map((t) => t.text)).toEqual(['COME È FATTA', ...ABOUT_COME, 'UN PULSANTE PER TORNARE', 'ER']);
+      for (let i = 0; i < sc.length; i++) for (let j = i + 1; j < sc.length; j++) {
+        expect(siToccano(sc[i]!, sc[j]!), `'${sc[i]!.text}' / '${sc[j]!.text}'`).toBe(false);
+      }
+      // i titoletti in giallo: il disegno del primo titoletto compare tale e quale, col suo colore
+      const atteso = registratore();
+      drawPixelText(atteso.ctx, 'ARCHITETTURA:', 128, 58, 1, '#ffd23f', 'center', '#0b0820', true);
+      const seq = atteso.log.join('\n');
+      expect(reg.log.join('\n')).toContain(seq);
+    }
+    premi({ fire: true });
     expect([s.titolo, vociMenu(s)[s.menuVoce]]).toEqual(['opzioni', 'about']);
     // anche il disegno a caratteri lo mostra
     s.titolo = 'about';
     const m = registratore();
     new MatrixRenderer(m.ctx, telaFinta()).draw(s, false);
     expect(m.log.join('\n')).toContain('BUBBLE BOBBLE');
+    s.titolo = 'about2';
+    const m2 = registratore();
+    new MatrixRenderer(m2.ctx, telaFinta()).draw(s, false);
+    expect(m2.log.join('\n')).toContain('ARCHITETTURA:');
   });
 
   it('SSR-NIGHT-07: di notte le zone già illuminate dalla rana restano rischiarate, fino al cambio di schema', () => {

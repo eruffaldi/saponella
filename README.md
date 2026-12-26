@@ -296,8 +296,8 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
 Come nei cabinati: il logo e PREMI UN TASTO (sul telefono TOCCA UN PULSANTE), e dietro una demo che si
 gioca da sola su uno schema a caso, mai buio. Un tasto apre il menu: 1 GIOCATORE, 2 GIOCATORI (dove c'è
 una tastiera per due) e OPZIONI, dove si sceglie fra CAMPAGNA e CASUALE. SU e GIU' scelgono, BOLLA
-conferma. Dopo 30 secondi senza tasti si torna alla demo. In OPZIONI c'è anche ABOUT, con due parole su come è nato il gioco:
-un omaggio voluto a Bubble Bobble.
+conferma. Dopo 30 secondi senza tasti si torna alla demo. In OPZIONI c'è anche ABOUT, in due pagine: come è nato il gioco, un omaggio voluto a Bubble Bobble,
+e come è fatto.
 
 ### Power-up
 

@@ -71,6 +71,14 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.37.0 — 2026-12-26
+
+- **ABOUT in due pagine**: dopo come è nato il gioco, un tasto porta a COME È FATTA, con architettura (un
+  solo file HTML in TypeScript, senza librerie), engine (simulazione deterministica a 60 passi al secondo,
+  fisica a interi), i due rendering (pixel art e matrice a caratteri, tasto T) e la verifica (requisiti
+  tracciati, rischi, test e mutazioni).
+- 261 test; 5 difetti iniettati per mutazione, tutti intercettati.
+
 ## 1.36.0 — 2026-12-26
 
 - **Di notte quello che hai visto resta rischiarato**: dove la rana è passata, il buio si alza e resta un

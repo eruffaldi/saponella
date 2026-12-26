@@ -1837,7 +1837,8 @@ export function vociMenu(s: GameState): VoceMenu[] {
 /**
  * Schermata d'inizio (SR-TITOLO). In attesa qualunque tasto apre il menu. Nel menu SU (salto) e GIU'
  * (scudo) spostano il cursore, come anche sinistra e destra; BOLLA conferma. Nelle opzioni sinistra e
- * destra cambiano il gioco; ABOUT mostra il testo su come è nato il gioco, che un tasto chiude. Senza tasti per MENU_ATTESA si torna all'attesa. La demo va sempre avanti.
+ * destra cambiano il gioco; ABOUT mostra in due pagine come è nato il gioco e come è fatto;
+ * un tasto passa alla pagina dopo e poi chiude. Senza tasti per MENU_ATTESA si torna all'attesa. La demo va sempre avanti.
  */
 function titolo(s: GameState, input: Input, pressedJump: boolean, pressedFire: boolean, pressedShield: boolean): void {
   passoDemo(s);
@@ -1858,9 +1859,12 @@ function titolo(s: GameState, input: Input, pressedJump: boolean, pressedFire: b
     tornaAlTitolo(s);
     return;
   }
-  if (s.titolo === 'about') {
-    // il testo resta finché non si preme un tasto, poi si torna alle opzioni sulla voce ABOUT
-    if (qualcosa) {
+  if (s.titolo === 'about' || s.titolo === 'about2') {
+    // ogni pagina resta finché non si preme un tasto: dalla prima alla seconda, poi alle opzioni sulla voce ABOUT
+    if (qualcosa && s.titolo === 'about') {
+      s.titolo = 'about2';
+      emit(s, 'menu');
+    } else if (qualcosa) {
       s.titolo = 'opzioni';
       s.menuVoce = vociMenu(s).indexOf('about');
       emit(s, 'menu');
