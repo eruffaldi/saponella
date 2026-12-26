@@ -176,7 +176,8 @@ del livello, c'è la stanza in cui sei (per esempio `L12 2/3`). Il primo schema 
 Alcuni schemi sono **al buio** (in campagna Nicchie, Camere e Cattedrale; nella casuale uno ogni cinque).
 Si vede solo attorno alla rana, la cui luce è costante, e attorno alle **bolle**: ogni bolla fa luce, ma si
 spegne man mano che invecchia, quindi a volte conviene sparare solo per illuminare. Una bolla con un
-nemico dentro si spegne mentre si avvicina il momento della fuga. Coi comandi di sviluppo, **N** accende e
+nemico dentro si spegne mentre si avvicina il momento della fuga. Dove la rana è già passata, il buio si
+alza e resta solo un velo leggero, finché non si cambia schema o stanza. Coi comandi di sviluppo, **N** accende e
 spegne la notte su qualunque schema.
 
 ### Grafica Matrix
@@ -295,7 +296,8 @@ pronti il prato, l'acqua e la cava, e gli schemi non ancora assegnati vengono pr
 Come nei cabinati: il logo e PREMI UN TASTO (sul telefono TOCCA UN PULSANTE), e dietro una demo che si
 gioca da sola su uno schema a caso, mai buio. Un tasto apre il menu: 1 GIOCATORE, 2 GIOCATORI (dove c'è
 una tastiera per due) e OPZIONI, dove si sceglie fra CAMPAGNA e CASUALE. SU e GIU' scelgono, BOLLA
-conferma. Dopo 30 secondi senza tasti si torna alla demo.
+conferma. Dopo 30 secondi senza tasti si torna alla demo. In OPZIONI c'è anche ABOUT, con due parole su come è nato il gioco:
+un omaggio voluto a Bubble Bobble.
 
 ### Power-up
 

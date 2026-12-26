@@ -74,12 +74,33 @@ export function etichettaVoce(s: GameState, v: VoceMenu): string {
     case 'due': return '2 GIOCATORI';
     case 'opzioni': return 'OPZIONI';
     case 'gioco': return `< ${s.menu === 'classic' ? 'CAMPAGNA' : 'CASUALE'} >`;
+    case 'about': return 'ABOUT';
     case 'indietro': return 'INDIETRO';
   }
 }
 
+/** Firma nell'angolo della schermata d'inizio (SR-TITOLO). */
+export const FIRMA = 'ER';
+
+/** Testo della voce ABOUT (SR-TITOLO): come è nato il gioco. Righe da 32 caratteri al più. */
+export const ABOUT_TESTO: readonly string[] = [
+  'SAPONELLA È UN OMAGGIO VOLUTO',
+  'A BUBBLE BOBBLE, UNO DEI GIOCHI',
+  'DELLA MIA INFANZIA.',
+  '',
+  'NON NE È UNA COPIA MA UNA',
+  'RIVISITAZIONE, CON SCHEMI,',
+  'MOSTRI E REGOLE NUOVE.',
+  '',
+  'È NATA PER GIOCO, PARLANDONE',
+  'A VOCE CON CLAUDE: OGNI SCHEMA',
+  'DISCUSSO INSIEME, POI SCRITTO',
+  'E PROVATO.',
+];
+
 /** Una sola riga d'aiuto sotto il menu del titolo. */
 export function aiutoMenu(s: GameState): string {
+  if (s.titolo === 'about') return s.allow2P ? 'UN TASTO PER TORNARE' : 'UN PULSANTE PER TORNARE';
   return s.allow2P ? "SU GIU' SCEGLI   BOLLA CONFERMA" : '< > SCEGLI   BOLLA CONFERMA';
 }
 

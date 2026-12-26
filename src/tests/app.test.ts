@@ -45,7 +45,7 @@ import {
 import { KeysDialog } from '../keysui';
 import { TouchLayoutUI, touchTransform } from '../touchui';
 import { InputController } from '../input';
-import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL, TITLE_VEIL_MENU } from '../render/renderer';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL, TITLE_VEIL_MENU, TITLE_VEIL_ABOUT } from '../render/renderer';
 import { PIEGA_PX, grassBlades } from '../render/grass';
 import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
 import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
@@ -55,8 +55,8 @@ import {
 import {
   ENEMY_ART, ITEM_GLYPH, MatrixRenderer, PLAYER_ART, POWER_GLYPH, STORM_ART, rainGlyph,
 } from '../render/matrix';
-import { BUBBLE_LIGHT, PLAYER_LIGHT, bubbleLife, nightLights } from '../render/night';
-import { devPanelLines, devPanelRect, scrollProgress } from '../render/texts';
+import { BUBBLE_LIGHT, PLAYER_LIGHT, VISTO_LUCE, VISTO_RAGGIO, bubbleLife, nightLights, zoneViste } from '../render/night';
+import { ABOUT_TESTO, devPanelLines, devPanelRect, scrollProgress } from '../render/texts';
 import { SFX } from '../audio/sfx';
 import { BUBBLE_POINTS, CUBO_CHASE_EVERY, ENEMY_SPEC } from '../game/sim';
 import { assembleHtml, buildHtml, decodeBase64, encodeBase64 } from '../../scripts/bundle';
@@ -998,6 +998,7 @@ describe('Schemi casuali', () => {
     expect(s.menu).toBe('classic');
     premi({ left: true });
     expect(s.menu).toBe('random');
+    premi({ shield: true }); // ABOUT
     premi({ shield: true }); // INDIETRO
     premi({ fire: true });
     expect([s.titolo, vociMenu(s)[s.menuVoce]]).toEqual(['menu', 'opzioni']);
@@ -6271,18 +6272,29 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
     const s = createGame(4);
     step(s, NO_INPUT);
     s.tick = 32; // invito acceso
-    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'TOCCA UN PULSANTE']);
-    s.tick = 0; // invito spento: resta solo il logo
-    expect(testiTitolo(s)).toEqual(['SAPONELLA']);
+    // la firma ER sta nell'angolo in basso a destra, su ogni schermata del titolo
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', 'TOCCA UN PULSANTE']);
+    s.tick = 0; // invito spento: restano il logo e la firma
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER']);
     s.allow2P = true;
     s.tick = 32;
-    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'PREMI UN TASTO']);
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', 'PREMI UN TASTO']);
     s.titolo = 'menu';
-    expect(testiTitolo(s)).toEqual(['SAPONELLA', '1 GIOCATORE', '2 GIOCATORI', 'OPZIONI', "SU GIU' SCEGLI   BOLLA CONFERMA"]);
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', '1 GIOCATORE', '2 GIOCATORI', 'OPZIONI', "SU GIU' SCEGLI   BOLLA CONFERMA"]);
     s.allow2P = false;
-    expect(testiTitolo(s)).toEqual(['SAPONELLA', '1 GIOCATORE', 'OPZIONI', '< > SCEGLI   BOLLA CONFERMA']);
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', '1 GIOCATORE', 'OPZIONI', '< > SCEGLI   BOLLA CONFERMA']);
     s.titolo = 'opzioni';
-    expect(testiTitolo(s)).toEqual(['SAPONELLA', '< CAMPAGNA >', 'INDIETRO', '40 schemi, dal più facile al più duro', '< > SCEGLI   BOLLA CONFERMA']);
+    expect(testiTitolo(s)).toEqual(['SAPONELLA', 'ER', '< CAMPAGNA >', 'ABOUT', 'INDIETRO', '40 schemi, dal più facile al più duro', '< > SCEGLI   BOLLA CONFERMA']);
+    // la firma è nell'angolo in basso a destra
+    {
+      const { ctx } = registratore();
+      const r = new Renderer(ctx, telaFinta());
+      r.textLog = [];
+      r.draw(s, false);
+      const er = r.textLog.find((t) => t.text === 'ER')!;
+      expect(er.x + er.w).toBeGreaterThan(VIEW_W - 8);
+      expect(er.y + er.h).toBeGreaterThan(VIEW_H - 10);
+    }
     s.menu = 'random';
     expect(testiTitolo(s)).toContain('< CASUALE >');
     // la riga dei comandi sotto lo schermo non si mostra più: i tasti sono nella pausa e in COMANDI
@@ -6469,5 +6481,96 @@ describe('Schermata d\'inizio e demo (v1.35)', () => {
       return log;
     };
     expect(m(s)).not.toEqual(m({ ...s, demo: null }));
+  });
+});
+
+describe('Luce che resta, ABOUT e firma (v1.36)', () => {
+  it('SSR-TITOLO-04: nelle opzioni ABOUT mostra il testo su come è nato il gioco, sopra la demo; un tasto torna alle opzioni', () => {
+    const s = createGame(12);
+    const premi = (i: Partial<Input>): void => { step(s, inp(i)); step(s, NO_INPUT); };
+    premi({ fire: true });
+    premi({ shield: true }); // OPZIONI
+    premi({ fire: true });
+    expect(vociMenu(s)).toEqual(['gioco', 'about', 'indietro']);
+    premi({ shield: true });
+    premi({ fire: true });
+    expect(s.titolo).toBe('about');
+    expect(s.demo).not.toBeNull();
+    // il testo: omaggio voluto a Bubble Bobble, gioco dell'infanzia, rivisitazione, nato con Claude
+    const testo = ABOUT_TESTO.join(' ');
+    for (const parola of ['OMAGGIO', 'BUBBLE BOBBLE', 'INFANZIA', 'RIVISITAZIONE', 'CLAUDE']) expect(testo).toContain(parola);
+    for (const r of ABOUT_TESTO) {
+      expect(missingGlyphs(r), r).toEqual([]);
+      expect(measure(r, 1), r).toBeLessThanOrEqual(VIEW_W - 16);
+    }
+    const { ctx, log } = registratore();
+    const r = new Renderer(ctx, telaFinta());
+    r.textLog = [];
+    r.draw(s, false);
+    const scritte = r.textLog.filter((t) => t.text !== '' && t.zone !== 'popup' && t.y > HUD_H);
+    expect(scritte.map((t) => t.text)).toEqual(['SAPONELLA', ...ABOUT_TESTO.filter(Boolean), 'UN PULSANTE PER TORNARE', 'ER']);
+    for (let i = 0; i < scritte.length; i++) for (let j = i + 1; j < scritte.length; j++) {
+      expect(siToccano(scritte[i]!, scritte[j]!), `'${scritte[i]!.text}' / '${scritte[j]!.text}'`).toBe(false);
+    }
+    expect(log).toContain(`fillStyle=rgba(8,6,24,${TITLE_VEIL_ABOUT})`);
+    // il testo resta finché non si preme qualcosa; poi si torna alle opzioni, sulla voce ABOUT
+    run(s, 600);
+    expect(s.titolo).toBe('about');
+    premi({ left: true });
+    expect([s.titolo, vociMenu(s)[s.menuVoce]]).toEqual(['opzioni', 'about']);
+    // anche il disegno a caratteri lo mostra
+    s.titolo = 'about';
+    const m = registratore();
+    new MatrixRenderer(m.ctx, telaFinta()).draw(s, false);
+    expect(m.log.join('\n')).toContain('BUBBLE BOBBLE');
+  });
+
+  it('SSR-NIGHT-07: di notte le zone già illuminate dalla rana restano rischiarate, fino al cambio di schema', () => {
+    const tana = livello('Tana');
+    const s = playing(tana);
+    expect(s.level.notte).toBe(true);
+    const cella = (x: number, y: number): number => Math.floor((y + ENT / 2) / TILE) * COLS + Math.floor((x + ENT / 2) / TILE);
+    const prima = { x: s.player.x, y: s.player.y };
+    const v1 = zoneViste(s)!;
+    expect(v1[cella(prima.x, prima.y)]).toBe(1);
+    const accese = v1.reduce((a, b) => a + b, 0);
+    // un cerchio di raggio VISTO_RAGGIO tasselli attorno alla rana (meno quel che esce dal campo)
+    expect(accese).toBeGreaterThan(20);
+    // un cerchio, non un quadrato: con raggio 4 sono 49 celle al più
+    expect(VISTO_RAGGIO).toBe(4);
+    expect(accese).toBeLessThanOrEqual(49);
+    // la rana si sposta lontano: la zona di prima resta vista, la nuova si aggiunge
+    s.player.x = prima.x > CENTER_X ? WALL_L : WALL_R - ENT;
+    s.levelTick += 10;
+    const v2 = zoneViste(s)!;
+    expect(v2[cella(prima.x, prima.y)]).toBe(1);
+    expect(v2[cella(s.player.x, s.player.y)]).toBe(1);
+    expect(v2.reduce((a, b) => a + b, 0)).toBeGreaterThan(accese);
+    // nella maschera del buio le zone viste tolgono buio, con un velo leggero
+    const tele: string[][] = [];
+    const fabbrica = (): HTMLCanvasElement => {
+      const r = registratore();
+      tele.push(r.log);
+      return { width: 0, height: 0, getContext: () => r.ctx } as unknown as HTMLCanvasElement;
+    };
+    new Renderer(registratore().ctx, fabbrica).draw(s, false);
+    const velo = tele.find((l) => l.includes('globalCompositeOperation=destination-out'))!;
+    const dopo = velo.slice(velo.indexOf('globalCompositeOperation=destination-out'));
+    expect(dopo).toContain(`fillStyle=rgba(0,0,0,${VISTO_LUCE})`);
+    expect(dopo.filter((c) => c.startsWith('fillRect(')).length).toBe(v2.reduce((a, b) => a + b, 0));
+    // da morta la rana non rischiara di nuovo, ma il visto resta
+    s.player.dead = 10;
+    const dove = { x: s.player.x, y: s.player.y };
+    s.player.y = dove.y > FIELD_H / 2 ? 3 * TILE : 20 * TILE;
+    const v3 = zoneViste(s)!;
+    expect(v3[cella(prima.x, prima.y)]).toBe(1);
+    expect(v3[cella(s.player.x, s.player.y)]).toBe(0);
+    // schema nuovo, o partita nuova sullo stesso schema: si riparte dal buio
+    const altro = playing(tana);
+    altro.player.x = prima.x > CENTER_X ? WALL_L : WALL_R - ENT;
+    const v4 = zoneViste(altro)!;
+    expect(v4[cella(prima.x, prima.y)]).toBe(0);
+    // di giorno niente
+    expect(zoneViste(playing(1))).toBeNull();
   });
 });

@@ -15,6 +15,10 @@ lo decide.
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
   dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
 
+- **Imbocco della tana, bolle dei Pelosetti**: salgono veloci, finiscono tutte in alto dentro la roccia
+  del soffitto delle camere e lì restano. Proposta del committente: togliere il blocco in alto, così la
+  rana che le scoppia ricade e i mostri che ne escono cadono giù. Da sistemare più avanti, insieme.
+
 ### In discussione
 
 - **Un colore per ogni schema**, dentro la famiglia di colori della sua parte. Il Fiore e Primo tuffo ce
@@ -66,6 +70,15 @@ sono premi rari al punto bonus.
 
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
+
+## 1.36.0 — 2026-12-26
+
+- **Di notte quello che hai visto resta rischiarato**: dove la rana è passata, il buio si alza e resta un
+  velo leggero, finché non cambi schema o stanza. Così la Tana e gli altri schemi bui sono meno duri.
+- **Firma ER** nell'angolo in basso a destra della schermata d'inizio.
+- **ABOUT** nelle opzioni: un testo sopra la demo su come è nato il gioco, omaggio voluto a Bubble Bobble,
+  uno dei giochi dell'infanzia dell'autore, e sua rivisitazione. Un tasto torna alle opzioni.
+- 261 test; 15 difetti iniettati per mutazione, tutti intercettati.
 
 ## 1.35.0 — 2026-12-26
 

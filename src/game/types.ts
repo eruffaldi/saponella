@@ -461,10 +461,10 @@ export interface Scroll {
   t: number;
 }
 
-export type Titolo = 'attesa' | 'menu' | 'opzioni';
+export type Titolo = 'attesa' | 'menu' | 'opzioni' | 'about';
 
 /** Voci dei menu del titolo (SR-TITOLO). */
-export type VoceMenu = 'uno' | 'due' | 'opzioni' | 'gioco' | 'indietro';
+export type VoceMenu = 'uno' | 'due' | 'opzioni' | 'gioco' | 'about' | 'indietro';
 
 /** Partita dimostrativa del titolo (SR-DEMO): uno schema a caso giocato da una rana guidata dal computer. */
 export interface Demo {
@@ -506,7 +506,8 @@ export interface GameState {
   score2: number;
   /**
    * Schermata d'inizio (SR-TITOLO): 'attesa' col solo logo e PREMI UN TASTO sopra la demo; 'menu' con
-   * un giocatore, due giocatori e opzioni; 'opzioni' con la scelta del gioco (campagna o casuale).
+   * un giocatore, due giocatori e opzioni; 'opzioni' con la scelta del gioco (campagna o casuale) e
+   * ABOUT; 'about' col testo su come è nato il gioco.
    */
   titolo: Titolo;
   /** Voce del menu del titolo col cursore. */

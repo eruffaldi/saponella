@@ -5,7 +5,7 @@ import {
 } from '../game/types';
 import { ANGRY_BODY, BODY, EYES, FROG2_BODY, FROZEN_BODY, PALETTE, POWER_LOOK, SPRITES, expand, type SpriteName } from './sprites';
 import { ghiaccio, isOut, raffica, players, selectCount, selectLabel, selectTitle, vociMenu } from '../game/sim';
-import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti, invitoTitolo, etichettaVoce, aiutoMenu } from './texts';
+import { DEV_LINE, curtain, devPanelLines, devPanelRect, scrollProgress, finalScore, introTitle, levelTag, menuSubtitle, mostriSconfitti, invitoTitolo, etichettaVoce, aiutoMenu, FIRMA, ABOUT_TESTO } from './texts';
 import { fiocchi, LUCINE, lucinaAccesa, tasselliInnevati } from './natale';
 import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
@@ -117,6 +117,8 @@ const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
 export const TITLE_VEIL = 0.35;
 /** Velo più scuro col menu aperto, perché le voci si leggano. */
 export const TITLE_VEIL_MENU = 0.6;
+/** Velo ancora più scuro sotto il testo di ABOUT, che è lungo. */
+export const TITLE_VEIL_ABOUT = 0.8;
 /** Ombra del rifugio dietro la tenda (SR-TENDA). */
 export const GROTTA = 'rgba(4,10,24,0.45)';
 
@@ -1135,8 +1137,19 @@ export class Renderer {
       case 'title': {
         // schermata pulita come nei cabinati (SR-TITOLO): logo e invito sopra la demo; il menu dopo un tasto
         const menu = s.titolo !== 'attesa';
+        // firma nell'angolo in basso a destra, su tutte le schermate del titolo
+        const firma = (): void => this.text(FIRMA, VIEW_W - 5, VIEW_H - 6, 1, '#8fe8ff', 'right');
+        if (s.titolo === 'about') {
+          this.veil(TITLE_VEIL_ABOUT);
+          this.text('SAPONELLA', 128, 34, 2, '#8fe8ff');
+          ABOUT_TESTO.forEach((r, i) => { if (r) this.text(r, 128, 58 + i * 11, 1, '#ffffff'); });
+          this.text(aiutoMenu(s), 128, 206, 1, '#6f7cb0');
+          firma();
+          break;
+        }
         this.veil(menu ? TITLE_VEIL_MENU : TITLE_VEIL);
         this.text('SAPONELLA', 128, menu ? 58 : 82, 4, '#8fe8ff');
+        firma();
         if (!menu) {
           if (blink) this.text(invitoTitolo(s), 128, 152, 1, '#ffd23f');
           break;

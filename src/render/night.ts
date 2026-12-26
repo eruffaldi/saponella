@@ -2,9 +2,10 @@
  * Modalità notte (SR-NIGHT). Solo presentazione: la simulazione non sa che è notte. Lo schema è al
  * buio; c'è luce attorno al giocatore (costante) e attorno a ogni bolla (si spegne man mano che la
  * bolla invecchia). Le bolle con un nemico dentro si spengono man mano che si avvicina la sua fuga:
- * è anche un avviso.
+ * è anche un avviso. Dalla v1.36 le zone già illuminate dalla rana restano rischiarate (memoria di
+ * quello che si è visto), finché non si cambia schema o stanza.
  */
-import { ENT_PX, SUB, T, type Bubble, type GameState } from '../game/types';
+import { COLS, ENT_PX, ROWS, SUB, T, TILE, TILE_PX, type Bubble, type GameState } from '../game/types';
 import { HUD_H, SCALE, VIEW_H, VIEW_W } from './renderer';
 
 /** Una sorgente di luce, in pixel logici dello schermo. */
@@ -20,6 +21,42 @@ export const PLAYER_LIGHT = 46;
 export const BUBBLE_LIGHT = 30;
 /** Buio: opacità del velo notturno. */
 export const DARKNESS = 0.94;
+
+/** Raggio, in tasselli, della zona attorno alla rana che resta rischiarata dopo il suo passaggio. */
+export const VISTO_RAGGIO = 4;
+/** Quanto buio toglie una zona già vista (1 = tutto): resta un velo, la luce viva si distingue. */
+export const VISTO_LUCE = 0.68;
+
+/** Memoria di quello che si è visto nello schema corrente: un tassello per cella. */
+let visto: { chiave: string; tick: number; celle: Uint8Array } | null = null;
+
+/**
+ * Celle già illuminate dalla rana nello schema notturno corrente (1 = vista), aggiornate con la sua
+ * posizione di adesso. Si azzera cambiando schema, stanza o giro, e quando il tempo dello schema
+ * ricomincia (partita nuova). Null fuori dalla notte. Condivisa dai due modi di disegno.
+ */
+export function zoneViste(s: GameState): Uint8Array | null {
+  if (!s.level.notte || s.mode === 'title') return null;
+  const chiave = `${s.levelIndex}:${s.room}:${s.loop}:${s.level.name}`;
+  if (!visto || visto.chiave !== chiave || s.levelTick < visto.tick) {
+    visto = { chiave, tick: s.levelTick, celle: new Uint8Array(COLS * ROWS) };
+  }
+  visto.tick = s.levelTick;
+  for (const p of s.player2 ? [s.player, s.player2] : [s.player]) {
+    if (p.lives <= 0 || p.dead > 0) continue;
+    const cc = Math.floor((p.x + ENT_PX * SUB / 2) / TILE);
+    const cr = Math.floor((p.y + ENT_PX * SUB / 2) / TILE);
+    for (let dr = -VISTO_RAGGIO; dr <= VISTO_RAGGIO; dr++) {
+      for (let dc = -VISTO_RAGGIO; dc <= VISTO_RAGGIO; dc++) {
+        const r = cr + dr;
+        const c = cc + dc;
+        if (dr * dr + dc * dc > VISTO_RAGGIO * VISTO_RAGGIO || r < 0 || r >= ROWS || c < 0 || c >= COLS) continue;
+        visto.celle[r * COLS + c] = 1;
+      }
+    }
+  }
+  return visto.celle;
+}
 
 /** Frazione di vita rimasta a una bolla (1 appena nata, 0 alla fine). */
 export function bubbleLife(b: Bubble): number {
@@ -62,6 +99,14 @@ export function drawNight(g: CanvasRenderingContext2D, mask: HTMLCanvasElement |
   m.fillStyle = `rgba(${tinta},${DARKNESS})`;
   m.fillRect(0, HUD_H, VIEW_W, VIEW_H - HUD_H);
   m.globalCompositeOperation = 'destination-out';
+  // le zone già viste restano rischiarate
+  const viste = zoneViste(s);
+  if (viste) {
+    m.fillStyle = `rgba(0,0,0,${VISTO_LUCE})`;
+    for (let i = 0; i < viste.length; i++) {
+      if (viste[i]) m.fillRect((i % COLS) * TILE_PX, HUD_H + Math.floor(i / COLS) * TILE_PX, TILE_PX, TILE_PX);
+    }
+  }
   for (const l of luci) {
     const grad = m.createRadialGradient(l.x, l.y, l.r * 0.3, l.x, l.y, l.r);
     grad.addColorStop(0, 'rgba(0,0,0,1)');
