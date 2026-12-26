@@ -7,6 +7,7 @@ import {
   COLS, ENT_PX, ROWS, SHIELD_RADIUS, SHIELD_TICKS, SUB, T, TILE_PX,
   type EnemyKind, type Facing, type GameState, type ItemKind, type ParsedLevel, type PowerKind,
 } from '../game/types';
+import { posaRana } from './posa';
 import { isOut, players, selectCount, selectLabel, selectTitle, vociMenu } from '../game/sim';
 import { DEV_LINE, curtain, devPanelLines, devPanelRect, finalScore, introTitle, levelTag, menuSubtitle, scrollProgress, invitoTitolo, etichettaVoce, aiutoMenu, FIRMA, paginaAbout } from './texts';
 import { drawNight } from './night';
@@ -303,9 +304,9 @@ export class MatrixRenderer {
       return;
     }
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
-    this.art(PLAYER_ART, x, y, colore, p.facing);
-    // aculei sulla schiena (SR-SPINE), dalla parte opposta allo sguardo
-    for (const dy of [5, 9, 13]) this.glyph(p.facing > 0 ? '<' : '>', p.facing > 0 ? x - 2 : x + 18, y + dy, 6, GREEN.gold);
+    // il sobbalzo del passo e il respiro da ferma (SR-RANA-ANIM)
+    const posa = posaRana(p, s.tick, 0, p === s.player2 ? 1 : 0);
+    this.art(PLAYER_ART, x, y + posa.tutto + posa.corpo, colore, p.facing);
     if (p.shieldTicks > 0) {
       // aura dello scudo: un anello di glifi che si allarga
       const k = 1 - p.shieldTicks / SHIELD_TICKS;

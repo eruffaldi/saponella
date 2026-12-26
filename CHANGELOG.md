@@ -71,6 +71,16 @@ sono premi rari al punto bonus.
 Deciso: il "fulmine" è il temporale. Da decidere quando si inseriranno: dove debutta ciascuna modalità e
 con che frequenza escono i premi rari.
 
+## 1.40.0 — 2026-12-26
+
+- **Rana animata**: camminando il passo ha quattro tempi, con le zampe che si alternano e un piccolo
+  sobbalzo; ferma respira, sbatte le palpebre ogni tanto e, se resta ferma un paio di secondi, si gonfia
+  come le rane vere. Le due rane respirano e sbattono le palpebre ciascuna col suo ritmo.
+- Via gli aculei sulla schiena della 1.39: sembravano posticci. La schiena rompe sempre le bolle che
+  arrivano da dietro.
+- 268 test; 10 difetti iniettati per mutazione, tutti intercettati. Misurata la coverage del codice:
+  righe 89%, rami 83,5% (94% e 87% senza il file di avvio).
+
 ## 1.39.0 — 2026-12-26
 
 - **Bolle che rispettano muri e ripiani**, come nell'originale: la bolla sparata si ferma davanti a un

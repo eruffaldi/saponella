@@ -1,6 +1,6 @@
 {
   "name": "saponella",
-  "version": "1.39.0",
+  "version": "1.40.0",
   "private": true,
   "type": "module",
   "description": "Platform arcade a bolle, single-file HTML in TypeScript",
@@ -9,11 +9,13 @@
     "test": "tsc --noEmit && vitest run",
     "build": "tsx scripts/bundle.ts",
     "package": "tsx scripts/bundle.ts",
-    "dev": "tsx scripts/bundle.ts --watch --serve"
+    "dev": "tsx scripts/bundle.ts --watch --serve",
+    "coverage": "vitest run --testTimeout=120000 --coverage --coverage.provider=v8 --coverage.include='src/**/*.ts' --coverage.exclude='src/tests/**' --coverage.reporter=text-summary"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.20.2",
+    "@vitest/coverage-v8": "^5.0.0",
     "esbuild": "^0.28.2",
     "jsdom": "^30.0.1",
     "tsx": "^4.23.13",

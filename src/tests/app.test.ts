@@ -27,10 +27,10 @@ import {
   LAMPO_PREMIO_1, LAMPO_PREMIO_2, TORTE, TORTA_VALUE, SPINTA_V, GHIACCIO_ACC, GHIACCIO_ATTRITO, WALK,
   FRIABILE_COLPI, PELOSETTO_COLPI, BOLLA_LEGGERA_V, VENTO_PRIMA, VENTO_RAFFICA, VENTO_CICLO, HOP_V, ENEMY_KINDS, ITEM_KINDS, JUMP_V, MAX_ENEMIES, KNOCK_TICKS, RAMP_MAX, RAMP_STEP, WATER_DROPS, WATER_EVERY, SEED_V, SHIELD_MAX, SHIELD_START, SHIELD_TICKS, STUN_TICKS,
   TICKS_PER_SEC, START_LIVES, MAX_LIVES, MAX_POWERUPS, POWER_KINDS, ROWS, SFX_NAMES, SUB, T, TILE, WALL_L, WALL_R,
-  type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, DEMO_DURATA, DEMO_FINE, MENU_ATTESA, SPIRITO_VX, SPIRITO_VY,
+  type Bubble, type Enemy, type EnemyKind, type GameState, type Input, type PowerKind, type Player, DEMO_DURATA, DEMO_FINE, MENU_ATTESA, SPIRITO_VX, SPIRITO_VY,
 } from '../game/types';
 import { pilota, schemiDemo } from '../game/demo';
-import { POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
+import { BODY, POWER_LOOK, SPRITES, SPRITE_NAMES, PALETTE, expand } from '../render/sprites';
 import {
   ACTIONS, DEV_KEYS, RESERVED, SLOTS, assegna, confermaUscita, defaultKeys, helpLine, keyName, problems, specTable, unbind,
 } from '../keys';
@@ -45,7 +45,8 @@ import {
 import { KeysDialog } from '../keysui';
 import { TouchLayoutUI, touchTransform } from '../touchui';
 import { InputController } from '../input';
-import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL, TITLE_VEIL_MENU, TITLE_VEIL_ABOUT, SPINE, SPINE_BASE } from '../render/renderer';
+import { HUD_H, Renderer, VIEW_W, VIEW_H, type DrawnText, GROTTA, filiDelTema, TITLE_VEIL, TITLE_VEIL_MENU, TITLE_VEIL_ABOUT, ZAMPE_RIGA, BIANCO_OCCHI } from '../render/renderer';
+import { BATTITO, GOLA_DOPO, GOLA_DURA, GOLA_OGNI, PALPEBRE, PASSO_TEMPO, RESPIRO, posaRana } from '../render/posa';
 import { PIEGA_PX, grassBlades } from '../render/grass';
 import { FORMA, SCHIZZO, cadutaTick, dripSpots, drips } from '../render/drips';
 import { fasciaDi, spriteOf, temaDi } from '../render/renderer';
@@ -6880,33 +6881,75 @@ describe('Bolle, mostri in volo e aculei (v1.39)', () => {
     new MatrixRenderer(m.ctx, telaFinta()).draw(v, false);
     expect(m.log.length).toBeGreaterThan(0);
   });
+});
 
-  it('SSR-SPINE-01: la rana ha gli aculei sulla schiena, dal lato opposto agli occhi', () => {
+describe('Rana animata (v1.40)', () => {
+  const rana = (over: Partial<Player> = {}): Player => ({ ...createGame(1).player, grounded: true, vx: 0, dead: 0, anim: 0, ...over });
+
+  it('SSR-RANA-ANIM-01: camminando le zampe si alternano col sobbalzo; ferma respira e dopo un po\' si gonfia; sbatte le palpebre', () => {
+    // cammina: quattro tempi di PASSO_TEMPO tick, nei tempi dispari zampe aperte e un pixel più su
+    const passi = [0, 1, 2, 3].map((k) => posaRana(rana({ vx: 20, anim: k * PASSO_TEMPO }), 10, 0));
+    expect(passi.map((q) => [q.sprite, q.tutto])).toEqual([['frog', 0], ['frog2', -1], ['frog', 0], ['frog2', -1]]);
+    expect(passi.every((q) => q.corpo === 0 && q.gola === 0)).toBe(true);
+    // ferma: il corpo si abbassa di un pixel per metà respiro, le zampe no
+    const ferma = rana();
+    expect(posaRana(ferma, 10, 10).corpo).toBe(0);
+    expect(posaRana(ferma, 10 + RESPIRO / 2, 10).corpo).toBe(1);
+    expect(posaRana(ferma, 10, 10).tutto).toBe(0);
+    // la gola: non prima di GOLA_DOPO, poi ogni GOLA_OGNI per GOLA_DURA tick, piena nel mezzo
+    expect(posaRana(ferma, 10, GOLA_DOPO - 1).gola).toBe(0);
+    expect(posaRana(ferma, 10, GOLA_DOPO).gola).toBe(1);
+    expect(posaRana(ferma, 10, GOLA_DOPO + 10).gola).toBe(2);
+    expect(posaRana(ferma, 10, GOLA_DOPO + GOLA_DURA - 1).gola).toBe(1);
+    expect(posaRana(ferma, 10, GOLA_DOPO + GOLA_DURA).gola).toBe(0);
+    expect(posaRana(ferma, 10, GOLA_DOPO + GOLA_OGNI + 10).gola).toBe(2);
+    // palpebre: chiuse per PALPEBRE tick ogni BATTITO, sfasate fra le due rane
+    const chiusi = (seme: number): number => Array.from({ length: BATTITO }, (_, t) => posaRana(ferma, t, 0, seme).occhiChiusi).filter(Boolean).length;
+    expect(chiusi(0)).toBe(PALPEBRE);
+    expect(posaRana(ferma, 0, 0, 0).occhiChiusi).not.toBe(posaRana(ferma, 0, 0, 1).occhiChiusi);
+    // in aria e da morta nessuna posa
+    expect(posaRana(rana({ grounded: false, vx: 20, anim: 4 }), 40, 0)).toMatchObject({ sprite: 'frog', corpo: 0, tutto: 0, gola: 0 });
+    expect(posaRana(rana({ dead: 5 }), 40, 500)).toMatchObject({ corpo: 0, gola: 0 });
+  });
+
+  it('SSR-RANA-ANIM-02: il disegno tiene le zampe a terra, chiude gli occhi e gonfia la pancia; la gola aspetta che la rana stia ferma', () => {
     const s = playing();
-    s.player.invuln = 0;
-    s.player.x = 12 * TILE;
+    s.enemies = [];
+    Object.assign(s.player, { x: 12 * TILE, invuln: 0, grounded: true, vx: 0 });
     const x = 12 * 8;
-    const disegna = (facing: 1 | -1): string[] => {
-      s.player.facing = facing;
-      const { ctx, log } = registratore();
-      new Renderer(ctx, telaFinta()).draw(s, false);
-      const i = log.indexOf(`fillStyle=${SPINE_BASE}`);
-      expect(i, `aculei, verso ${facing}`).toBeGreaterThan(-1);
-      return log.slice(i, i + 12).filter((l) => l.startsWith('fillRect('));
-    };
-    // guardando a destra gli aculei stanno a sinistra del corpo, e viceversa
-    const xs = (rs: string[]): number[] => rs.map((r) => Number(r.slice(9).split(',')[0]));
-    expect(Math.max(...xs(disegna(1)))).toBeLessThan(x + 2);
-    expect(Math.min(...xs(disegna(-1)))).toBeGreaterThan(x + 13);
-    expect(SPINE).toHaveLength(3);
-    // anche a caratteri
-    const conta = (facing: 1 | -1, segno: string): number => {
-      s.player.facing = facing;
-      const m = registratore();
-      new MatrixRenderer(m.ctx, telaFinta()).draw(s, false);
-      return m.testi.filter((t) => t === segno).length;
-    };
-    expect(conta(1, '<') - conta(-1, '<')).toBe(3);
-    expect(conta(-1, '>') - conta(1, '>')).toBe(3);
+    const r = registratore();
+    const rr = new Renderer(r.ctx, telaFinta());
+    const disegna = (tick: number): string[] => { s.tick = tick; r.log.length = 0; rr.draw(s, false); return [...r.log]; };
+    const y0 = s.player.y / SUB + HUD_H;
+    // al respiro basso: zampe a y+13, corpo un pixel più giù
+    const tBasso = RESPIRO / 2 + 1;
+    expect(posaRana(s.player, tBasso, 0).occhiChiusi).toBe(false);
+    disegna(0);
+    const log = disegna(tBasso);
+    expect(log).toContain(`drawImage(·,0.00,${ZAMPE_RIGA.toFixed(2)},16.00,3.00,${x.toFixed(2)},${(y0 + ZAMPE_RIGA).toFixed(2)},16.00,3.00)`);
+    expect(log).toContain(`drawImage(·,0.00,0.00,16.00,${ZAMPE_RIGA.toFixed(2)},${x.toFixed(2)},${(y0 + 1).toFixed(2)},16.00,${ZAMPE_RIGA.toFixed(2)})`);
+    // palpebre chiuse: un pixel del colore della rana su ogni bianco degli occhi
+    const chiusi = disegna(BATTITO);
+    expect(BIANCO_OCCHI.length).toBeGreaterThan(8);
+    const i = chiusi.indexOf(`fillStyle=${BODY.frog}`);
+    expect(i).toBeGreaterThan(-1);
+    expect(chiusi.slice(i + 1, i + 1 + BIANCO_OCCHI.length).every((l) => l.startsWith('fillRect('))).toBe(true);
+    // la pancia si gonfia solo dopo che è rimasta ferma GOLA_DOPO tick: allargata di un pixel per lato
+    const gonfia = `,${(x - 2).toFixed(2)},`;
+    expect(disegna(GOLA_DOPO - 1).some((l) => l.startsWith('drawImage(') && l.includes(gonfia))).toBe(false);
+    expect(disegna(GOLA_DOPO + 10).some((l) => l.startsWith('drawImage(') && l.includes(gonfia))).toBe(true);
+    // la rana si muove: il conto riparte (senza, a questo tick sarebbe gonfia del tutto)
+    s.player.vx = 20;
+    disegna(GOLA_DOPO + 5);
+    s.player.vx = 0;
+    expect(disegna(GOLA_DOPO + 10).some((l) => l.startsWith('drawImage(') && l.includes(gonfia))).toBe(false);
+    expect(disegna(GOLA_DOPO + 5 + GOLA_DOPO + 10).some((l) => l.startsWith('drawImage(') && l.includes(gonfia))).toBe(true);
+    // anche a caratteri la rana respira
+    const m = (tick: number): string[] => { s.tick = tick; const q = registratore(); new MatrixRenderer(q.ctx, telaFinta()).draw(s, false); return q.log; };
+    const sx = 12 * 8;
+    const occhi = (log: string[], dy: number): boolean => log.some((l) => l.startsWith('fillText(') && l.endsWith(`,${(sx + 4).toFixed(2)},${(y0 + 4 + dy).toFixed(2)})`));
+    expect(occhi(m(1), 0)).toBe(true);
+    expect(occhi(m(1 + RESPIRO / 2), 1)).toBe(true);
+    expect(occhi(m(1 + RESPIRO / 2), 0)).toBe(false);
   });
 });

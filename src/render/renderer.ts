@@ -11,6 +11,7 @@ import { drawNight } from './night';
 import { grassBlades, type Blade } from './grass';
 import { dripSpots, drips, type DripSpot } from './drips';
 import { bestScale, drawPixelText, fitText, measure, textBox, type Align } from './pixelfont';
+import { posaRana, type PosaRana } from './posa';
 
 export const VIEW_W = 256;
 export const VIEW_H = 224;
@@ -114,12 +115,16 @@ export const ACQUA_VERA = { velo: 'rgba(40,130,215,0.42)', pelo: '#d8f6ff', rifl
 const TENDA = ['#3fcf8f', '#2a9a6a'] as const;
 /** Opacità del velo dietro il titolo (SR-TITOLO). */
 /** Velo sopra la demo nell'attesa: la demo si vede bene, il logo resta leggibile (SR-TITOLO). */
-/** Aculei sulla schiena della rana (SR-SPINE): riga e colonna del bordo della schiena, e i due colori. */
-export const SPINE: readonly (readonly [number, number])[] = [[5, 1], [8, 0], [11, 1]];
-export const SPINE_BASE = '#c8dc58';
-export const SPINE_PUNTA = '#fffbe0';
 /** Colore della sagoma del mostro sconfitto in volo, e quanto gira a ogni tick (SR-SPIRITO). */
 export const SPIRITO_BODY = '#e8f4ff';
+/** Rana animata (SR-RANA-ANIM): prima riga delle zampe nello sprite, pixel bianchi degli occhi, palpebre, gola. */
+export const ZAMPE_RIGA = 13;
+const OCCHI_FROG = expand(SPRITES.frog);
+export const BIANCO_OCCHI: readonly (readonly [number, number])[] = OCCHI_FROG.slice(0, 6)
+  .flatMap((riga, r) => [...riga].flatMap((ch, c) => (ch === 'w' ? [[c, r] as const] : [])));
+export const PALPEBRA_RIGA = 3;
+export const PALPEBRA: readonly (readonly [number, number])[] = [[3, 6], [9, 12]];
+export const GOLA_RIGA = 8;
 export const SPIRITO_GIRO = 0.45;
 export const TITLE_VEIL = 0.35;
 /** Velo più scuro col menu aperto, perché le voci si leggano. */
@@ -775,7 +780,7 @@ export class Renderer {
       for (const b of w.bubbles) this.bubble(b, w.tick);
       for (const p of players(w)) {
         if (isOut(p)) continue;
-        this.player(p, bodyOf(w, p));
+        this.player(p, bodyOf(w, p), w.tick, p === w.player2 ? 1 : 0);
         this.shieldAura(p);
       }
       this.acquaVera(w.level, w.tick, HUD_H);
@@ -800,12 +805,16 @@ export class Renderer {
     if (s.dev.enabled && s.dev.select) this.devSelect(s);
   }
 
-  private player(p: GameState['player'], body: string): void {
+  /** Da quale tick ogni rana è ferma a terra (SR-RANA-ANIM): serve alla gola che si gonfia. */
+  private readonly fermaDal = new WeakMap<GameState['player'], number>();
+
+  private player(p: GameState['player'], body: string, tick = 0, seme = 0): void {
     const g = this.ctx;
     if (!g) return;
     const x = px(p.x);
-    const y = px(p.y) + HUD_H;
+    const y0 = px(p.y) + HUD_H;
     if (p.dead > 0) {
+      const y = y0;
       g.save();
       g.translate(x + 8, y + 8);
       g.rotate((T.DEATH - p.dead) * 0.35);
@@ -814,10 +823,14 @@ export class Renderer {
       g.restore();
       return;
     }
+    // da quanto è ferma a terra
+    const ferma = p.grounded && p.vx === 0;
+    const dal = this.fermaDal.get(p);
+    if (!ferma || dal === undefined || dal > tick) this.fermaDal.set(p, tick);
+    const posa = posaRana(p, tick, ferma ? tick - (this.fermaDal.get(p) ?? tick) : 0, seme);
     if (p.invuln > 0 && (p.invuln >> 2) & 1) return;
-    const sp: SpriteName = p.grounded && p.vx !== 0 && (p.anim >> 3) & 1 ? 'frog2' : 'frog';
-    this.drawSprite(sp, body, x, y, p.facing);
-    this.spine(x, y, p.facing);
+    const y = y0 + posa.tutto + posa.corpo;
+    this.rana(posa, body, x, y0 + posa.tutto, p.facing);
     if (this.natale) this.cappello(x, y, p.facing);
     if (p.fireCd > T.FIRE_CD - 5) {
       // guance gonfie mentre soffia
@@ -828,25 +841,36 @@ export class Renderer {
   }
 
   /**
-   * Spine sulla schiena della rana (SR-SPINE): tre aculei chiari sul lato opposto agli occhi, quello
-   * con cui rompe le bolle che le arrivano da dietro (SR-SPINTA).
+   * La rana nella sua posa (SR-RANA-ANIM): zampe ferme a terra e corpo che respira o sobbalza,
+   * occhi aperti o palpebre chiuse, gola gonfia.
    */
-  private spine(x: number, y: number, facing: Facing): void {
+  private rana(posa: PosaRana, body: string, x: number, y: number, facing: Facing): void {
     const g = this.ctx;
     if (!g) return;
-    // colonna del bordo della schiena (lato sinistro dello sprite) alle righe degli aculei
-    for (const [r, bordo] of SPINE) {
-      const col = (c: number): number => (facing > 0 ? x + c : x + 15 - c);
-      // aculeo a triangolo, lungo tre pixel, col contorno scuro come il resto della rana
-      g.fillStyle = PALETTE.k ?? '#1a1026';
-      g.fillRect(col(bordo - 2), y + r - 1, 1, 1);
-      g.fillRect(col(bordo - 2), y + r + 1, 1, 1);
-      g.fillRect(col(bordo - 4), y + r, 1, 1);
-      g.fillStyle = SPINE_BASE;
-      g.fillRect(col(bordo - 1), y + r - 1, 1, 3);
-      g.fillRect(col(bordo - 2), y + r, 1, 1);
-      g.fillStyle = SPINE_PUNTA;
-      g.fillRect(col(bordo - 3), y + r, 1, 1);
+    const img = this.sprite(posa.sprite, body);
+    // zampe (ultime tre righe) al loro posto, il corpo sopra, spostato del respiro
+    g.drawImage(img, 0, ZAMPE_RIGA, 16, 16 - ZAMPE_RIGA, x, y + ZAMPE_RIGA, 16, 16 - ZAMPE_RIGA);
+    const yc = y + posa.corpo;
+    g.drawImage(img, 0, 0, 16, ZAMPE_RIGA, x, yc, 16, ZAMPE_RIGA);
+    if (posa.occhiChiusi) {
+      // palpebre: il bianco degli occhi si copre del colore della rana, con una riga scura
+      g.fillStyle = body;
+      for (const [c, r] of BIANCO_OCCHI) g.fillRect(x + c, yc + r, 1, 1);
+      g.fillStyle = PALETTE.k ?? '#000';
+      for (const [c0, c1] of PALPEBRA) g.fillRect(x + c0, yc + PALPEBRA_RIGA, c1 - c0 + 1, 1);
+    } else {
+      const eyes = EYES.frog;
+      if (eyes) {
+        g.fillStyle = PALETTE.k ?? '#000';
+        const xs = facing > 0 ? eyes.right : eyes.left;
+        g.fillRect(x + xs[0], yc + eyes.y, eyes.w, eyes.h);
+        g.fillRect(x + xs[1], yc + eyes.y, eyes.w, eyes.h);
+      }
+    }
+    if (posa.gola > 0) {
+      // la rana si gonfia: la pancia (dalla riga GOLA_RIGA in giù) si allarga di uno o due pixel per lato
+      const h = ZAMPE_RIGA - GOLA_RIGA;
+      g.drawImage(img, 0, GOLA_RIGA, 16, h, x - posa.gola, yc + GOLA_RIGA, 16 + 2 * posa.gola, h);
     }
   }
 

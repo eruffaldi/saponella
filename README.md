@@ -113,7 +113,7 @@ fuori tutti e due. L'HUD è da sala giochi: 1UP a sinistra, livello e record al 
 
 Un po' di conflitto, come nell'originale: la bolla che soffi contro il compagno, se lo prende **davanti**,
 lo **spinge** nella sua direzione e lo fa **piangere** un po'; se lo prende **alle spalle** scoppia sulla
-schiena (10 punti a lui): è il lato con gli aculei. Solo le bolle vuote; la tua bolla non tocca te.
+schiena (10 punti a lui). Solo le bolle vuote; la tua bolla non tocca te.
 
 Sul telefono la modalità non compare: i comandi touch sono per uno.
 
