@@ -11,6 +11,12 @@ lo decide.
 
 ### Decise
 
+- **Boss di passaggio all'ingresso del castello** (in discussione a voce, 26 dicembre): primo schema del
+  palazzo, subito dopo la cava. Un mostro originale ispirato all'idea del beholder (non quello di D&D):
+  un grande occhio che fluttua, grosso il doppio degli altri. Spara palle di luce che si possono
+  imbollare e ogni tanto fa nascere altri mostri. Da decidere come si sconfigge, quali mostri genera e il
+  nome.
+
 - **Rassegna delle ultime due parti della discesa**, come quella fatta per il prato e per la cava:
   disegnare gli schemi del palazzo sotterraneo (9) e della base finale (4), e ridistribuire quelli
   dell'acqua (oggi 10 invece di 6) e quelli ancora da assegnare (oggi 16). La cava è fatta (1.29).
